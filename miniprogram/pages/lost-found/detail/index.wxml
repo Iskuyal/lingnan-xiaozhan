@@ -9,7 +9,7 @@
   <block wx:elif="{{post !== null}}">
     <view class="nav">
       <view class="nav-title">帖子详情</view>
-      <view class="nav-sub">公开信息 · 归属以人工核验为准</view>
+      <view class="nav-sub">{{post.isOwner ? '这是我发布的' : '公开信息 · 归属以人工核验为准'}}</view>
     </view>
 
     <view class="card">
@@ -24,11 +24,14 @@
         <text>{{post.timeRange.start}} ~ {{post.timeRange.end}}</text>
         <text>{{post.locationArea}}</text>
       </view>
+      <view class="card-desc" wx:if="{{post.status === 'closed'}}">关闭原因：{{post.closeReason === '' ? '未填写' : post.closeReason}}</view>
+      <view class="card-desc" wx:if="{{post.status === 'resolved'}}">双方已确认交接，帖子已结案，不再出现在可认领列表与候选里。</view>
     </view>
 
     <view wx:if="{{post.isOwner}}" class="card">
       <view class="card-head"><text class="badge badge-warn">仅你可见</text></view>
       <view class="card-desc">核验特征：{{post.verificationTraits || '（未填写）'}}</view>
+      <view class="field-hint">只有你能读到这条特征；服务端另外读取它做受控比较与审计，不回传认领人。</view>
     </view>
 
     <block wx:if="{{post.isOwner}}">
@@ -46,12 +49,16 @@
             <view wx:for="{{item.uncertainties}}" wx:key="*this" class="evidence-line"><text class="evidence-tag evidence-unc">不确定</text>{{item}}</view>
           </view>
           <view class="btn-row" style="margin-top:20rpx">
-            <button class="btn btn-ghost" data-id="{{item.candidatePostId}}" bindtap="openCandidate">查看对方帖子</button>
+            <button class="btn btn-ghost" data-id="{{item.candidatePostId}}" bindtap="openCandidate">查看这条帖子</button>
           </view>
         </view>
       </view>
-      <view class="btn-row">
+      <view class="btn-row" wx:if="{{post.status === 'open' || post.status === 'verifying' || post.status === 'matching'}}">
+        <button class="btn btn-primary" bindtap="goClaim">处理申请</button>
         <button class="btn btn-plain" bindtap="closeCurrent">关闭帖子</button>
+      </view>
+      <view class="btn-row">
+        <button class="btn btn-plain" bindtap="goMine">返回我的发布</button>
         <button class="btn btn-plain" bindtap="deleteCurrent">删除</button>
       </view>
     </block>
@@ -59,9 +66,13 @@
     <block wx:else>
       <view class="note-info">发布者未公开联系方式；请通过认领申请核验身份，由发布者确认后再交接。</view>
       <view class="btn-row" wx:if="{{post.status === 'open' || post.status === 'verifying' || post.status === 'matching'}}">
-        <button id="lost-found-claim-entry" class="btn btn-primary" bindtap="goClaim">我要认领</button>
+        <button id="lost-found-claim-entry" class="btn btn-primary" bindtap="goClaim">这是我的，去认领</button>
+        <button class="btn btn-plain" bindtap="goMine">去我的认领</button>
       </view>
-      <view class="note">贵重物品请在线下公共场所交接，必要时联系校方保卫处；本平台不承诺担保，也不自动判定归属。</view>
+      <view class="btn-row" wx:if="{{post.status === 'draft'}}">
+        <button class="btn btn-plain" bindtap="goMine">返回我的发布</button>
+      </view>
+      <view class="note">贵重物品请在线下公共场所交接（团队约定的公共见面点）；本平台不承诺担保，也不自动判定归属。</view>
     </block>
   </block>
 </view>

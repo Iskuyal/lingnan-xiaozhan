@@ -67,6 +67,9 @@ async function readPost(db: Db, postId: string): Promise<(PostRecord & { _id: st
   }
 }
 
+/** 供 claims/matches 复用的公开视图（字段白名单只在这一处维护）。 */
+export { publicView as publicPostView };
+
 const DAILY_POST_LIMIT = 10;
 
 /** 同一天内本人已创建(含草稿)的帖子数——原型阶段的轻量限流(框架 T6)。 */
@@ -82,8 +85,21 @@ export async function createPost(
   input: PostInput,
   ctx: { now: number },
   status: 'open' | 'draft' = 'open',
+  options: { clientToken?: string } = {},
 ): Promise<LostFoundResponse> {
   if (status !== 'open' && status !== 'draft') return fail('invalid_request', '状态非法');
+
+  // 幂等:同一账号 + 同一客户端编号只允许一条帖。
+  // 客户端在网络中断后重试时会带上同一个 clientToken,服务端据此认出「这是同一次发布」,
+  // 而不是写第二条。编号只在账号内唯一——不同账号用同一串不能串号。
+  const clientToken = typeof options.clientToken === 'string' ? options.clientToken.trim().slice(0, 80) : '';
+  if (clientToken !== '') {
+    const existing = await findByClientToken(db, openid, clientToken);
+    if (existing !== null) {
+      return ok({ postId: existing.postId, post: publicView(existing), duplicate: true });
+    }
+  }
+
   if (await postsCreatedToday(db, openid, ctx.now) >= DAILY_POST_LIMIT) {
     return fail('conflict', '今天发布已达上限(' + String(DAILY_POST_LIMIT) + ' 条)');
   }
@@ -94,6 +110,7 @@ export async function createPost(
   const post: PostRecord = {
     postId,
     ownerOpenId: openid,
+    clientToken,
     type: input.type as 'lost' | 'found',
     category: input.category as PostRecord['category'],
     title: (input.title as string).trim(),
@@ -116,10 +133,45 @@ export async function createPost(
     consentAt: now,
     deletePlanAt: null,
   };
-  await db.collection(POSTS).add({ data: { ...post, _id: postId } });
-  await db.collection(PRIVATE).add({ data: { ...privateRecord, _id: postId } });
+  // 先写私密表再写公开表:公开表是「这条帖存在」的唯一证据,列表与详情都读它。
+  // 顺序反过来时,私密表失败会留下一条能被列表读到的孤儿帖(阶段一 D3-6 复现)。
+  try {
+    await db.collection(PRIVATE).add({ data: { ...privateRecord, _id: postId } });
+  } catch {
+    return fail('internal', '发布没有完成，内容没有保存，请重试');
+  }
+  try {
+    await db.collection(POSTS).add({ data: { ...post, _id: postId } });
+  } catch {
+    // 公开表写失败:把刚写的私密行清掉,不留半成品。
+    await removeQuietly(db, PRIVATE, postId);
+    return fail('internal', '发布没有完成，内容没有保存，请重试');
+  }
   await record(db, { actorOpenId: openid, action: 'createPost', postId, summary: `${post.type}·${post.category}` });
-  return ok({ postId, post: publicView(post) });
+  return ok({ postId, post: publicView(post), duplicate: false });
+}
+
+/** 按客户端编号找本人已有的帖(幂等重试用)。查不到返回 null。 */
+async function findByClientToken(
+  db: Db,
+  openid: string,
+  clientToken: string,
+): Promise<(PostRecord & { _id: string }) | null> {
+  try {
+    const result = await db.collection(POSTS).where({ ownerOpenId: openid, clientToken }).get();
+    const rows = (result.data as (PostRecord & { _id: string })[]).filter((post) => !post.deleted);
+    return rows.length > 0 ? rows[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+async function removeQuietly(db: Db, collection: string, id: string): Promise<void> {
+  try {
+    await db.collection(collection).doc(id).remove();
+  } catch {
+    // 补偿失败不改变返回值:调用方已经拿到「没成功」,残留由后台清理。
+  }
 }
 
 export async function updatePost(
@@ -200,20 +252,41 @@ export async function closePost(
   if (post === null || post.deleted) return fail('not_found', '帖子不存在或已删除');
   if (post.ownerOpenId !== openid) return fail('forbidden', '只能关闭自己的帖子');
   if (!canTransitionPost(post.status, 'closed')) return fail('conflict', '当前状态不可关闭');
+  const trimmed = typeof reason === 'string' ? reason.trim().slice(0, 100) : '';
+  // 关闭原因会和帖子一起公开:先发干净帖再写成手机号,是绕过 T2 的旁路(阶段一 D5)。
+  // 拒绝时不回显用户写的号码——那等于把敏感串又抄进响应与日志。
+  if (trimmed !== '' && hasContactToken(trimmed)) {
+    return fail('invalid_request', '关闭原因里包含联系方式，请改成不含联系方式的说法');
+  }
+  // 条件更新:以读到的 version 为条件,别人先改了(例如并发确认结案)就不覆盖。
+  const updated = await db.collection(POSTS).where({ postId, version: post.version, status: post.status }).update({
+    data: {
+      status: 'closed',
+      closeReason: trimmed,
+      closedAt: ctx.now,
+      version: post.version + 1,
+      updatedAt: ctx.now,
+    },
+  });
+  if (updated === undefined || updated.stats === undefined || updated.stats.updated !== 1) {
+    return fail('conflict', '状态已变化，请刷新后重试');
+  }
   post.status = 'closed';
-  post.closeReason = typeof reason === 'string' && reason.trim() !== '' ? reason.trim().slice(0, 100) : '';
+  post.closeReason = trimmed;
   post.closedAt = ctx.now;
   post.version += 1;
-  await db.collection(POSTS).doc(postId).update({
-    data: { status: post.status, closeReason: post.closeReason, closedAt: post.closedAt, version: post.version, updatedAt: ctx.now },
-  });
-  await record(db, { actorOpenId: openid, action: 'closePost', postId, summary: `关闭:${post.closeReason}` });
+  await record(db, { actorOpenId: openid, action: 'closePost', postId, summary: `关闭:${trimmed}` });
   return ok({ post: publicView(post) });
 }
 
 export async function getPost(db: Db, openid: string, postId: string): Promise<LostFoundResponse> {
   const post = await readPost(db, postId);
   if (post === null || post.deleted) return fail('not_found', '帖子不存在或已删除');
+  // 草稿只有作者能读。listPosts 用 isPostActive 排除了草稿,详情却不判状态,
+  // 于是「列表看不到、详情直达能读」——同一份数据两个口径(阶段一 D2)。
+  if (post.status === 'draft' && post.ownerOpenId !== openid) {
+    return fail('forbidden', '这条内容还没有公开');
+  }
   const view = publicView(post);
   if (post.ownerOpenId === openid) {
     try {

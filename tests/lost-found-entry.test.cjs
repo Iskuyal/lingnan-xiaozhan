@@ -1,3 +1,10 @@
+/**
+ * 云函数入口测试:用 vm 加载构建产物,把 wx-server-sdk 换成桩。
+ *
+ * 受控闸门默认关闭(阶段二),所以这里显式注入一个「已开启且覆盖被测账号」的闸门——
+ * 测试要验的是权限与审计,不是受控开关本身;开关行为见
+ * tests/lost-found-phase2-access.test.cjs。
+ */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -5,6 +12,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 const { createDb, allRows } = require('./lost-found-db-stub.cjs');
+
+const OPEN_GATE = { enabled: true, allowlist: ['owner-test', 'other-test', 'unrelated-test'] };
 
 function loadEntry(db, openid) {
   const filename = path.resolve('dist/cloudfunctions/lost-found/index.js');
@@ -17,7 +26,7 @@ function loadEntry(db, openid) {
       return localRequire(name);
     },
   }, { filename });
-  return moduleExports.main;
+  return (input) => moduleExports.main({ ...input, __gate: OPEN_GATE });
 }
 
 test('候选反馈云函数入口：拒绝其他账号，使用可信帖主身份写审计', async () => {

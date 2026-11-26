@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+/**
+ * 阶段二关键复验:一条命令跑完，可从任意干净检出复跑。
+ *
+ * 为什么要一个聚合脚本：阶段二要 Codex 独立复验的东西横跨数据层、页面编排、
+ * 评测口径和文档链接；分开记命令，复验的人容易漏掉其中一项，而漏掉的那项
+ * 恰好是隐私或并发。这里把每项都跑一遍并逐项打印结论，任何一项失败即非零退出。
+ *
+ * 用法：
+ *   node scripts/verify-lost-found-phase2.cjs          # 全量（会先构建）
+ *   node scripts/verify-lost-found-phase2.cjs --fast    # 跳过 typecheck/build，只跑用例
+ *
+ * 覆盖：
+ *  1. typecheck / build（--fast 时跳过）
+ *  2. 受控入口与发布：tests/lost-found-phase2-access.test.cjs
+ *  3. 认领与交接：tests/lost-found-phase2-claim.test.cjs
+ *  4. 页面行为：tests/lost-found-phase2-pages.test.cjs
+ *  5. 既有失物招领回归：entry / flow / validate-state-security
+ *  6. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
+ *  7. 文档链接：docs:check
+ */
+'use strict';
+
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const FAST = process.argv.includes('--fast');
+
+const steps = [
+  ...(FAST ? [] : [
+    { name: 'typecheck', command: ['npm', 'run', 'typecheck'] },
+    { name: 'build', command: ['npm', 'run', 'build'] },
+  ]),
+  { name: '受控入口与发布（20 项）', command: ['node', '--test', 'tests/lost-found-phase2-access.test.cjs'] },
+  { name: '认领与交接（18 项）', command: ['node', '--test', 'tests/lost-found-phase2-claim.test.cjs'] },
+  { name: '页面行为（23 项）', command: ['node', '--test', 'tests/lost-found-phase2-pages.test.cjs'] },
+  {
+    name: '既有失物招领回归（31 项）',
+    command: ['node', '--test',
+      'tests/lost-found-entry.test.cjs',
+      'tests/lost-found-flow.test.cjs',
+      'tests/lost-found-validate-state-security.test.cjs'],
+  },
+  { name: '规则评测 recall', command: ['node', 'scripts/eval-lost-found.cjs', 'recall'] },
+  { name: '评测口径回归（4 项）', command: ['node', '--test', 'tests/lost-found-eval.test.cjs'] },
+  { name: '文档检查', command: ['node', 'scripts/check-docs.mjs'] },
+];
+
+function run(argv) {
+  const [bin, ...args] = argv;
+  // Windows 上 npm 是 .cmd,必须经过 shell;其余直接用 node。
+  const useShell = bin === 'npm';
+  return spawnSync(useShell ? 'npm.cmd' : bin, args, {
+    cwd: ROOT,
+    shell: useShell,
+    encoding: 'utf8',
+    timeout: 900000,
+    env: { ...process.env, npm_config_color: 'never' },
+  });
+}
+
+function summarize(output) {
+  const tests = /ℹ tests (\d+)/.exec(output);
+  const pass = /ℹ pass (\d+)/.exec(output);
+  const fail = /ℹ fail (\d+)/.exec(output);
+  if (tests === null) return '';
+  return `tests=${tests[1]} pass=${pass === null ? '?' : pass[1]} fail=${fail === null ? '?' : fail[1]}`;
+}
+
+let failed = 0;
+console.log(`失物招领阶段二关键复验（${FAST ? 'fast' : 'full'}）\n`);
+
+for (const step of steps) {
+  const result = run(step.command);
+  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+  const ok = result.status === 0;
+  if (!ok) failed += 1;
+  const extra = summarize(output);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${step.name}${extra === '' ? '' : `  ${extra}`}`);
+  if (!ok) {
+    // 只打最后 40 行:足够定位,又不至于把整篇输出灌进终端。
+    const lines = output.trimEnd().split('\n');
+    console.log(lines.slice(-40).map((line) => `    ${line}`).join('\n'));
+  }
+}
+
+console.log('');
+if (failed === 0) {
+  console.log(`全部通过：${steps.length} 项。`);
+  process.exit(0);
+}
+console.log(`${failed} 项失败，共 ${steps.length} 项。`);
+process.exit(1);

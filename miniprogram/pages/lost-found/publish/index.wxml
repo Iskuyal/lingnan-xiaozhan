@@ -71,7 +71,21 @@
     </view>
   </view>
 
-  <view class="note" wx:if="{{error !== ''}}">{{error}}</view>
+  <!-- 两类失败各有固定外观,不混用(设计 25 屏):
+       pending = 结果待核实(琥珀);rejected = 未提交 · 需修改(品牌红描边)。 -->
+  <view class="note" wx:if="{{failure === 'pending'}}">
+    <view>这次操作的结果还没确认：网络在提交过程中中断，无法判断服务端是否已经写入。</view>
+    <view class="field-hint">请先核对「我的发布」；核对完成、确认没有这次内容之后，才能用同一份输入重试。</view>
+    <view class="btn-row">
+      <button class="btn btn-plain" bindtap="checkAfterPending">刷新查看我的发布</button>
+      <button class="btn btn-plain {{retryLocked ? 'btn-disabled' : ''}}" disabled="{{retryLocked}}" bindtap="submit">{{editIsDraft ? '重新发布' : '重新提交'}}</button>
+    </view>
+  </view>
+  <view class="note" wx:elif="{{failure === 'rejected'}}">
+    <view>未提交 · 需修改：{{error}}</view>
+    <view class="field-hint">这些内容确定没有写入。按提示修改后可以直接重新提交，不需要先刷新。</view>
+  </view>
+  <view class="note" wx:elif="{{error !== ''}}">{{error}}</view>
 
   <view class="btn-row">
     <button class="btn btn-plain" bindtap="saveDraft">存草稿</button>

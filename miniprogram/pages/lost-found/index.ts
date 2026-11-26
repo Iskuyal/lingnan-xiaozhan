@@ -22,6 +22,9 @@ Page({
     posts: [] as PostView[],
     loading: false,
     error: '',
+    /** 受控闸门关闭或账号未受邀:整页换成「暂未开放」,不展示任何帖子。 */
+    gateBlocked: false,
+    gateMessage: '',
   },
 
   onLoad() {
@@ -38,10 +41,16 @@ Page({
     })
       .then((result) => {
         if (!result.ok) {
+          // forbidden 是受控拒绝,不是「读取失败」:换整页说明,不给重试按钮
+          // ——重试也不会变,只会让未授权账号反复打接口。
+          if (result.failureClass === 'forbidden') {
+            this.setData({ loading: false, gateBlocked: true, gateMessage: userMessage(result), posts: [] });
+            return;
+          }
           this.setData({ loading: false, error: userMessage(result), posts: [] });
           return;
         }
-        this.setData({ loading: false, posts: postsOf(result) });
+        this.setData({ loading: false, gateBlocked: false, posts: postsOf(result) });
       })
       .catch((error) => {
         this.setData({ loading: false, error: transportMessage(error), posts: [] });
@@ -78,5 +87,12 @@ Page({
 
   goMine() {
     wx.navigateTo({ url: '/pages/lost-found/mine/index' });
+  },
+
+  /** 受控拒绝页的出口:回校园页(那里也不显示第三张卡片)。 */
+  goCampus() {
+    wx.navigateBack({
+      fail: () => wx.switchTab({ url: '/pages/campus/index' }),
+    });
   },
 });

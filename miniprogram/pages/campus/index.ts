@@ -1,12 +1,17 @@
 import { school } from '../../services/school';
 import { listNews, formatSyncTime, messageOf, RECENT_LIMIT, SOURCE_LABEL } from '../../services/news/index';
 import { NewsListItem, NewsSourceMeta } from '../../services/news/types';
+import { listPosts } from '../../services/lost-found/index';
 
 /**
  * 校园聚合页（设计图 19）：学校资料、两个资料入口、最近资讯与出处。
  *
  * 资讯来自云端已同步的条目（services/news 只读），读取失败保留可重试的错误态，
  * 不换成假新闻、不用 web-view 打开未授权页面。
+ *
+ * 失物招领是受控第三卡片：可见性以**服务端**答复为准——这里发一次最轻的读取，
+ * 被拒（forbidden）就不渲染卡片、也不留占位。受控开关关闭或账号未受邀时，
+ * 学生看不到「有这个功能」。
  */
 type NewsStatus = 'loading' | 'ready' | 'empty' | 'error';
 
@@ -22,9 +27,21 @@ Page({
     sourceLabel: SOURCE_LABEL,
     syncedAtText: '',
     newsError: '',
+    lostFoundVisible: false,
   },
   onLoad() {
+    this.checkLostFoundEntry();
     return this.loadNews();
+  },
+  onShow() {
+    // 受控名单可能在测试期间变动;每次回到校园页重查一次(轻量,只读一页列表)。
+    this.checkLostFoundEntry();
+  },
+  /** 用一次最小读取问服务端「这个账号能不能用失物招领」。 */
+  checkLostFoundEntry() {
+    return listPosts({ page: 0, pageSize: 1 })
+      .then((result) => this.setData({ lostFoundVisible: result.ok }))
+      .catch(() => this.setData({ lostFoundVisible: false }));
   },
   loadNews() {
     this.setData({ newsStatus: 'loading', newsError: '' });

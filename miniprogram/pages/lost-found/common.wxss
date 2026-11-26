@@ -16,6 +16,8 @@
 .seg-item.on { background: var(--brand, #c41c23); color: #fff; font-weight: 600; }
 
 .filters { display: flex; gap: 16rpx; margin: 24rpx 32rpx 0; }
+/* 类别换行容器:320px 下不能横向裁切,五个类别必须完整可见可选(设计 14 屏) */
+.chip-row { flex-wrap: wrap; }
 .chip {
   flex-shrink: 0; border: 1rpx solid var(--glass-line, rgba(255,255,255,0.62));
   background: var(--glass-strong, rgba(255,255,255,0.72));
@@ -81,3 +83,17 @@
 .mini-primary { background: var(--brand, #c41c23); color: #fff; }
 .mini-ghost { border: 1rpx solid var(--brand, #c41c23); color: var(--brand, #c41c23); background: transparent; }
 .mini-warn { border: 1rpx solid var(--warn, #9a5b1e); color: var(--warn, #9a5b1e); background: transparent; }
+
+/* 页签(设计 26/27 屏):我的发布 / 我的认领 */
+.tab-line { display: flex; gap: 32rpx; margin: 24rpx 32rpx 0; border-bottom: 1rpx solid var(--glass-line, rgba(255,255,255,0.62)); }
+.tab { font-size: 26rpx; padding: 0 0 8rpx; color: var(--text-2, #6b5d57); min-height: 88rpx; display: flex; align-items: center; }
+.tab.on { color: var(--brand, #c41c23); font-weight: 600; border-bottom: 4rpx solid var(--brand, #c41c23); }
+
+/* 只读状态行:已确认过的一方不再出现可点按钮 */
+.readonly-line { margin-top: 16rpx; font-size: 23rpx; color: var(--text-2, #6b5d57); }
+
+/* 受控入口未开放时的说明块(设计 13 屏状态 3) */
+.gate-off { margin: 24rpx 32rpx 0; background: var(--warn-soft, rgba(255,244,228,0.86)); border: 1rpx solid var(--warn-line, rgba(214,160,90,0.55));
+  border-radius: 24rpx; padding: 24rpx; font-size: 26rpx; color: var(--warn, #9a5b1e); line-height: 1.7; }
+.gate-title { font-size: 30rpx; font-weight: 600; color: var(--text, #2b2422); }
+.gate-copy { margin-top: 12rpx; font-size: 24rpx; color: var(--text-2, #6b5d57); line-height: 1.7; }

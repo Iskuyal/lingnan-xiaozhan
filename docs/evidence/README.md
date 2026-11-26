@@ -4,6 +4,7 @@
 
 | 记录 | 入口 |
 | --- | --- |
+| 2026-11-26 失物招领受控体验阶段 2：五类写操作核对、受控入口、幂等发布、并发确认与候选失效、D4 按案例隔离评测 | [红转绿证据、双宽截图与复验脚本](lost-found-controlled-experience-phase2/README.md) |
 | 2026-11-26 失物招领受控体验阶段 1（修订）：13 项缺陷复现、并发旧快照机制、12 屏设计图（390/320px） | [定位、命令与走读](lost-found-controlled-experience-phase1/README.md) |
 | 2026-11-14 岭南红三人交付集成复跑 | [审查版本、10项跨模块检查及A/B/C扩展原生回归](lingnan-ui-implementation/integration-2026-11-14/README.md) |
 | 2026-10-30 额度恢复、5次稳定性复测、真实AI补录与783项回归、扩展页复查 | [结果与版本边界](ai-resume-2026-10-30/README.md) |

@@ -53,6 +53,26 @@ export interface ClaimView {
   updatedAt: number;
   claimantConfirmedAt: number | null;
   ownerConfirmedAt: number | null;
+  /** 「我的认领」列表用:帖子摘要只有公开三项,不带私密特征与作者身份。 */
+  postTitle?: string;
+  postStatus?: string;
+  postCategory?: string;
+}
+
+/**
+ * 已通过之后能做什么——由确认字段决定,不看 claim 状态。
+ *
+ * 三个分支的 claim.status 都是 accepted,差别只在谁已经确认过:
+ * - 双方都未确认 → 可以确认;
+ * - 仅对方已确认 → 还可以确认(这是最后一次点击);
+ * - 仅自己已确认 → 只读,再点不会推进流程。
+ */
+export type HandoverAction = 'confirm' | 'readonly';
+
+export function handoverAction(claim: ClaimView, role: 'owner' | 'claimant'): HandoverAction {
+  if (claim.status !== 'accepted') return 'readonly';
+  const mine = role === 'owner' ? claim.ownerConfirmedAt : claim.claimantConfirmedAt;
+  return mine === null ? 'confirm' : 'readonly';
 }
 
 export interface MatchView {

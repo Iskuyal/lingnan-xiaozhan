@@ -4,18 +4,28 @@
     <view class="nav-sub">发布与认领都在这里跟进</view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty"><view class="empty-text">正在读取…</view></view>
-
-  <view wx:elif="{{error !== ''}}" class="empty">
-    <view class="empty-icon">⚠️</view>
-    <view class="empty-text">{{error}}</view>
-    <view class="btn-row"><button class="btn btn-plain" bindtap="refresh">重试</button></view>
+  <view class="tab-line">
+    <view class="tab {{tab === 'posts' ? 'on' : ''}}" data-tab="posts" bindtap="switchTab">我的发布</view>
+    <view class="tab {{tab === 'claims' ? 'on' : ''}}" data-tab="claims" bindtap="switchTab">我的认领</view>
   </view>
 
-  <block wx:else>
-    <view wx:if="{{posts.length === 0}}" class="empty">
+  <!-- 读取失败:保留上次内容,只在顶部插一条可重试的错误条 -->
+  <view wx:if="{{error !== ''}}" class="note">
+    <view>{{error}}</view>
+    <view class="btn-row"><button class="btn btn-plain" bindtap="refresh">重新加载</button></view>
+  </view>
+
+  <view wx:if="{{actionError !== ''}}" class="note">{{actionError}}</view>
+
+  <view wx:if="{{loading && posts.length === 0 && claims.length === 0}}" class="empty">
+    <view class="empty-text">正在读取…</view>
+  </view>
+
+  <block wx:if="{{tab === 'posts'}}">
+    <view wx:if="{{!loading && error === '' && posts.length === 0}}" class="empty">
       <view class="empty-icon">🗂️</view>
       <view class="empty-text">还没有发布记录</view>
+      <view class="btn-row"><button class="btn btn-primary" bindtap="goPublish">+ 发布信息</button></view>
     </view>
     <view
       wx:for="{{posts}}"
@@ -30,14 +40,84 @@
         <text class="badge {{item.status === 'verifying' ? 'badge-warn' : 'badge-status'}}">{{statusLabelOf[item.status] || item.status}}</text>
       </view>
       <view class="card-title">{{item.title}}</view>
+      <view class="card-desc" wx:if="{{item.status === 'draft'}}">只有你能看到这条草稿。</view>
+      <view class="card-desc" wx:elif="{{item.status === 'closed'}}">关闭原因：{{item.closeReason === '' ? '未填写' : item.closeReason}}</view>
       <view class="card-meta">
         <text>{{item.timeRange.start}} ~ {{item.timeRange.end}}</text>
         <text>{{item.locationArea}}</text>
       </view>
+      <view class="claim-actions" wx:if="{{item.status === 'verifying' || item.status === 'open' || item.status === 'matching'}}">
+        <button class="mini-btn mini-primary" data-postId="{{item.postId}}" catchtap="openHandover">处理申请</button>
+      </view>
+      <view class="claim-actions" wx:elif="{{item.status === 'draft'}}">
+        <button class="mini-btn mini-ghost" data-id="{{item.postId}}" catchtap="openDetail">继续编辑</button>
+      </view>
     </view>
   </block>
 
-  <view class="btn-row">
+  <block wx:else>
+    <view wx:if="{{!loading && error === '' && claims.length === 0}}" class="empty">
+      <view class="empty-icon">🧾</view>
+      <view class="empty-text">还没有认领记录</view>
+      <view class="btn-row"><button class="btn btn-plain" bindtap="goInbox">去看看拾获信息</button></view>
+    </view>
+    <view wx:for="{{claims}}" wx:key="claimId" class="card">
+      <view class="card-head">
+        <text class="badge badge-found">{{item.postCategory}}</text>
+        <text class="badge {{item.status === 'needs_more_info' ? 'badge-warn' : 'badge-status'}}">{{claimStatusLabelOf[item.status] || item.status}}</text>
+      </view>
+      <view class="card-title">{{item.postTitle === '' ? '这条帖子已不可见' : item.postTitle}}</view>
+
+      <!-- 需补充:要求原文给出来,补充表单默认留空 -->
+      <view wx:if="{{item.status === 'needs_more_info'}}" class="card-desc">
+        发布者要求补充：{{item.reviewerNote === '' ? '请再补充一个只有失主才知道的细节' : item.reviewerNote}}
+      </view>
+      <view wx:elif="{{item.status === 'rejected'}}" class="card-desc">
+        发布者说明：{{item.reviewerNote === '' ? '核验信息不符' : item.reviewerNote}}
+      </view>
+      <view wx:elif="{{item.status === 'accepted'}}" class="card-desc">
+        <block wx:if="{{handoverOf[item.claimId] === 'confirm' && item.ownerConfirmedAt !== null}}">发布者已确认交付，等你确认接收后结案。</block>
+        <block wx:elif="{{handoverOf[item.claimId] === 'confirm'}}">发布者已通过你的核验。双方都还没确认交接，你可以先确认接收。</block>
+        <block wx:elif="{{item.claimantConfirmedAt !== null}}">你已确认接收，等待发布者确认交付。</block>
+        <block wx:else>核验已通过。</block>
+      </view>
+      <view wx:elif="{{item.status === 'completed'}}" class="card-desc">双方已确认交接，帖子已结案。</view>
+      <view wx:elif="{{item.status === 'cancelled'}}" class="card-desc">这条申请已取消。</view>
+      <view wx:else class="card-desc">已提交核验，等待发布者复核。</view>
+
+      <!-- 认领人视角不显示核验回答原文:服务端已把它投影为空,这里只说明这一点 -->
+      <view class="card-meta" wx:if="{{item.status !== 'needs_more_info'}}">
+        <text>本人视角不回显核验回答原文</text>
+      </view>
+
+      <view class="claim-actions">
+        <button
+          wx:if="{{item.status === 'needs_more_info'}}"
+          class="mini-btn mini-primary"
+          data-postId="{{item.postId}}"
+          data-claimId="{{item.claimId}}"
+          catchtap="openClaimHandover"
+        >补充核验信息</button>
+        <button
+          wx:elif="{{item.status === 'accepted' && handoverOf[item.claimId] === 'confirm'}}"
+          class="mini-btn mini-primary"
+          data-postId="{{item.postId}}"
+          data-claimId="{{item.claimId}}"
+          catchtap="confirmFromCard"
+        >{{item.ownerConfirmedAt !== null ? '我已接收' : '去确认交接'}}</button>
+        <button
+          class="mini-btn mini-ghost"
+          data-id="{{item.postId}}"
+          catchtap="openDetail"
+        >查看详情</button>
+      </view>
+      <view class="card-meta" wx:if="{{item.status === 'accepted' && handoverOf[item.claimId] === 'confirm' && item.ownerConfirmedAt !== null}}">
+        <text>发布者已确认交付</text>
+      </view>
+    </view>
+  </block>
+
+  <view class="btn-row" wx:if="{{tab === 'posts'}}">
     <button class="btn btn-primary" bindtap="goPublish">+ 发布信息</button>
   </view>
 </view>

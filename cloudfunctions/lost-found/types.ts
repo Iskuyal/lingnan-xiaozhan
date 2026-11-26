@@ -58,6 +58,8 @@ export interface ClaimInput {
 export interface PostRecord {
   postId: string;
   ownerOpenId: string;
+  /** 客户端生成的发布编号:同一账号内唯一,用于网络中断后的幂等重试。 */
+  clientToken: string;
   type: PostType;
   category: PostCategory;
   title: string;
@@ -109,6 +111,8 @@ export interface ClaimRecord {
   claimId: string;
   postId: string;
   claimantOpenId: string;
+  /** 客户端生成的提交编号:同一账号 + 同一帖内唯一,用于「写成功但响应丢失」后的重放。 */
+  clientToken: string;
   relation: string;
   evidence: string;
   status: ClaimStatus;
@@ -145,6 +149,7 @@ export type LostFoundAction =
   | 'confirmHandover'
   | 'cancelClaim'
   | 'listClaimsForPost'
+  | 'getMyClaims'
   | 'listMatches'
   | 'feedbackMatch'
   | 'reportPost'

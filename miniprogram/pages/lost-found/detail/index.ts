@@ -65,7 +65,6 @@ Page({
         this.setData({ loading: false, error: transportMessage(error) });
       });
   },
-
   loadMatches() {
     this.setData({ matchesError: '' });
     return listMatches(this.data.postId)
@@ -79,10 +78,6 @@ Page({
       .catch((error) => {
         this.setData({ matchesError: transportMessage(error) });
       });
-  },
-
-  goClaim() {
-    wx.navigateTo({ url: `/pages/lost-found/claim/index?postId=${encodeURIComponent(this.data.postId)}` });
   },
 
   goPublishEdit() {
@@ -141,5 +136,17 @@ Page({
     const id = event.currentTarget.dataset.id;
     if (typeof id !== 'string' || id === '') return;
     wx.navigateTo({ url: `/pages/lost-found/detail/index?id=${encodeURIComponent(id)}` });
+  },
+
+  /** 帖主从详情进申请处理页(带角色,返回路径按角色区分)。 */
+  goClaim() {
+    wx.navigateTo({
+      url: `/pages/lost-found/claim/index?postId=${encodeURIComponent(this.data.postId)}${this.data.post !== null && this.data.post.isOwner === true ? '&role=owner' : ''}`,
+    });
+  },
+
+  goMine() {
+    const tab = this.data.post !== null && this.data.post.isOwner === true ? 'posts' : 'claims';
+    wx.navigateTo({ url: `/pages/lost-found/mine/index?tab=${tab}` });
   },
 });

@@ -28,6 +28,20 @@
       <view class="u2-row-title">校历与考试</view>
       <view class="u2-row-sub">日期、适用范围与出处</view>
     </view>
+    <!-- 受控第三卡片:未获授权时不渲染、不留占位,两格仍在同一 2 列 grid(设计 13 屏状态 2) -->
+    <view
+      wx:if="{{lostFoundVisible}}"
+      id="lost-found-entry"
+      class="u2-card campus-tile"
+      hover-class="pressed"
+      data-route="/pages/lost-found/index"
+      bindtap="openRoute"
+      aria-label="失物招领"
+    >
+      <view class="u2-icon"><image class="u2-icon-img" src="/assets/lost-found.svg" /></view>
+      <view class="u2-row-title">失物招领</view>
+      <view class="u2-row-sub">发布拾获或丢失信息</view>
+    </view>
   </view>
 
   <view class="u2-section">

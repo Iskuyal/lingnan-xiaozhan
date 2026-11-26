@@ -11,50 +11,136 @@
     <view class="empty-text">{{error}}</view>
   </view>
 
-  <block wx:elif="{{isOwner}}">
+  <!-- 帖子本身的状态与返回路径:两端都能看到进度,也都能回到自己的落点 -->
+  <view wx:else class="card">
+    <view class="card-head">
+      <text class="badge badge-status">{{postStatusLabel}}</text>
+      <text class="badge badge-status" wx:if="{{myClaim !== null}}">{{claimStatusLabel}}</text>
+    </view>
+    <view class="card-title">{{post === null ? '' : post.title}}</view>
+    <view class="card-meta" wx:if="{{post !== null}}">
+      <text>{{post.timeRange.start}} ~ {{post.timeRange.end}}</text>
+      <text>{{post.locationArea}}</text>
+    </view>
+    <view class="btn-row" style="margin-top:20rpx">
+      <button class="btn btn-plain" bindtap="goBack">{{isOwner ? '返回我的发布' : '返回我的认领'}}</button>
+    </view>
+  </view>
+
+  <!-- ============ 已通过之后的交接态(设计 22–24 屏) ============ -->
+  <block wx:if="{{myClaim !== null && myClaim.status === 'accepted'}}">
+    <view class="card">
+      <view class="card-head">
+        <text class="pill pill-brand" wx:if="{{myClaim.ownerConfirmedAt === null && myClaim.claimantConfirmedAt === null}}">待双方确认</text>
+        <text class="pill pill-brand" wx:elif="{{handoverAction === 'readonly'}}">待对方确认</text>
+        <text class="pill pill-brand" wx:else>等你确认</text>
+      </view>
+      <view class="timeline">
+        <view class="tl-item"><text class="tl-dot done"></text><text><text style="font-weight:600">核验已通过</text></text></view>
+        <view wx:if="{{myClaim.ownerConfirmedAt !== null}}" class="tl-item"><text class="tl-dot done"></text><text>发布者已确认交付</text></view>
+        <view wx:else class="tl-item"><text class="tl-dot now"></text><text>发布者尚未确认交付</text></view>
+        <view wx:if="{{myClaim.claimantConfirmedAt !== null}}" class="tl-item"><text class="tl-dot done"></text><text>认领人已确认接收</text></view>
+        <view wx:else class="tl-item"><text class="tl-dot now"></text><text>认领人尚未确认接收</text></view>
+      </view>
+      <view class="note-info" style="margin:16rpx 0 0">交接地点：团队约定的公共见面点（受控期内由两名当事人线下商定，平台不展示联系方式与具体位置）。</view>
+    </view>
+    <view class="btn-row" wx:if="{{handoverAction === 'confirm'}}">
+      <button class="btn btn-primary {{confirming ? 'btn-disabled' : ''}}" bindtap="confirm">{{isOwner ? '我已交付' : '我已接收'}}</button>
+    </view>
+    <view class="readonly-line" wx:else>你已确认过，等待对方；重复点不会把流程再推一次。</view>
+  </block>
+
+  <block wx:elif="{{myClaim !== null && myClaim.status === 'completed'}}">
+    <view class="card">
+      <view class="card-head"><text class="pill pill-ok">已结案</text></view>
+      <view class="timeline">
+        <view class="tl-item"><text class="tl-dot done"></text><text>发布者已确认交付</text></view>
+        <view class="tl-item"><text class="tl-dot done"></text><text>认领人已确认接收</text></view>
+      </view>
+      <view class="card-desc">申请 completed、帖子 resolved，不再出现在可认领列表与候选里。</view>
+    </view>
+  </block>
+
+  <!-- ============ 发布者:申请列表 ============ -->
+  <block wx:if="{{isOwner}}">
     <view wx:if="{{claims.length === 0}}" class="empty">
       <view class="empty-icon">📥</view>
       <view class="empty-text">还没有认领申请</view>
     </view>
     <view wx:for="{{claims}}" wx:key="claimId" class="card">
       <view class="card-head">
-        <text class="badge badge-warn">{{item.status === 'pending' ? '待核验' : item.status === 'needs_more_info' ? '需补充' : item.status === 'accepted' ? '已通过' : item.status}}</text>
-        <text class="badge badge-status">申请</text>
+        <text class="badge badge-warn">{{claimStatusLabelOf[item.status] || item.status}}</text>
       </view>
-      <view class="card-title" style="font-size:24rpx;font-weight:400">{{item.relation}}</view>
-      <view class="card-desc">核验回答：{{item.evidence}}</view>
-      <view class="card-meta"><text>提交于 {{item.createdAt}}</text></view>
+      <view class="card-desc">{{item.relation}}</view>
+      <view class="card-desc">核验回答：{{item.evidence === '' ? '（已提交，列表页不回显）' : item.evidence}}</view>
       <view wx:if="{{item.reviewerNote !== ''}}" class="note" style="margin:16rpx 0 0">{{item.reviewerNote}}</view>
       <view class="btn-row" style="margin-top:20rpx" wx:if="{{item.status === 'pending' || item.status === 'needs_more_info'}}">
-        <button class="btn btn-ghost" data-claim-id="{{item.claimId}}" data-to-status="needs_more_info" bindtap="review">需补充</button>
+        <button class="btn btn-ghost" data-claim-id="{{item.claimId}}" data-to-status="needs_more_info" bindtap="review">要求补充</button>
         <button class="btn btn-primary" data-claim-id="{{item.claimId}}" data-to-status="accepted" bindtap="review">通过</button>
       </view>
       <view class="btn-row" style="margin-top:12rpx" wx:if="{{item.status === 'pending' || item.status === 'needs_more_info'}}">
         <button class="btn btn-plain" data-claim-id="{{item.claimId}}" data-to-status="rejected" bindtap="review">拒绝</button>
       </view>
-      <view class="btn-row" style="margin-top:20rpx" wx:if="{{item.status === 'accepted'}}">
-        <button class="btn btn-primary" data-claim-id="{{item.claimId}}" bindtap="confirm">确认交接</button>
+    </view>
+
+    <!-- 要求补充要带说明:认领人看不到要求原文就没法补 -->
+    <view wx:if="{{claims.length > 0}}" class="form">
+      <view class="field">
+        <view class="field-label">处理说明（要求补充时写清要补什么）</view>
+        <textarea class="input textarea" style="min-height:112rpx" value="{{reviewNote}}" bindinput="onNote" maxlength="200" placeholder="例如：请再描述一个只有失主才知道的细节，例如挂绳上的字"></textarea>
       </view>
     </view>
     <view class="note-info">归属判断只由你作出：请核对核验回答与你的未公开特征，不要仅凭公开描述通过申请。</view>
   </block>
 
-  <block wx:else>
-    <view class="form">
-      <view class="field">
-        <view class="field-label"><text class="req">*</text> 你与该物品的关系</view>
-        <input class="input" value="{{relation}}" bindinput="onRelation" maxlength="100" placeholder="例如：本人遗失 / 代同学认领（需说明）" />
+  <!-- ============ 认领人:提交 / 补充(表单默认留空) ============ -->
+  <block wx:if="{{!isOwner}}">
+    <block wx:if="{{myClaim === null || myClaim.status === 'pending' || myClaim.status === 'needs_more_info'}}">
+      <view wx:if="{{myClaim !== null && myClaim.status === 'pending'}}" class="note-info">
+        你的核验信息已提交，等待发布者复核；本人视角不回显回答原文。
       </view>
-      <view class="field">
-        <view class="field-label"><text class="req">*</text> 未公开的核验信息</view>
-        <textarea class="input textarea" value="{{evidence}}" bindinput="onEvidence" maxlength="500" placeholder="只有失主才知道的特征：颜色细节、划痕、编号局部、内部物品等"></textarea>
-        <view class="field-hint">不要在这里填写手机号、微信号；核验通过后由双方协商交接</view>
+      <view wx:if="{{myClaim !== null && myClaim.status === 'needs_more_info'}}" class="note">
+        发布者要求补充：{{myClaim.reviewerNote === '' ? '请再补充一个只有失主才知道的细节' : myClaim.reviewerNote}}
       </view>
+      <view class="form">
+        <view class="field">
+          <view class="field-label"><text class="req">*</text> 你与该物品的关系</view>
+          <input class="input" value="{{relation}}" bindinput="onRelation" maxlength="100" placeholder="例如：本人遗失 / 代同学认领（需说明）" />
+        </view>
+        <view class="field">
+          <view class="field-label"><text class="req">*</text> 未公开的核验信息</view>
+          <textarea class="input textarea" value="{{evidence}}" bindinput="onEvidence" maxlength="500" placeholder="只有失主才知道的特征：颜色细节、划痕、编号局部、内部物品等"></textarea>
+          <view class="field-hint">不要在这里填写手机号、微信号；核验通过后由双方协商交接</view>
+        </view>
+      </view>
+      <view class="note-info">你的核验信息只展示给发布者本人用于核验；平台不做自动归属判定。</view>
+
+      <view class="note" wx:if="{{failure === 'pending'}}">
+        <view>这次提交的结果还没确认：网络在提交过程中中断。</view>
+        <view class="field-hint">请先核对「我的认领」；核对完成、确认没有这次申请之后，才能用同一份输入重试。</view>
+        <view class="btn-row">
+          <button class="btn btn-plain" bindtap="checkAfterPending">刷新查看我的认领</button>
+          <button class="btn btn-plain {{retryLocked ? 'btn-disabled' : ''}}" disabled="{{retryLocked}}" bindtap="submit">重新提交</button>
+        </view>
+      </view>
+      <view class="note" wx:elif="{{failure === 'rejected'}}">
+        <view>未提交 · 需修改：{{actionError}}</view>
+        <view class="field-hint">这些内容确定没有写入。按提示修改后可以直接重新提交，不需要先刷新。</view>
+      </view>
+      <view class="note" wx:elif="{{actionError !== ''}}">{{actionError}}</view>
+
+      <view class="btn-row">
+        <button class="btn btn-primary {{submitting ? 'btn-disabled' : ''}}" id="lost-found-claim-submit" bindtap="submit">{{myClaim !== null && myClaim.status === 'needs_more_info' ? '提交补充' : '提交申请'}}</button>
+      </view>
+    </block>
+
+    <view class="card" wx:if="{{myClaim !== null && myClaim.status === 'rejected'}}">
+      <view class="card-head"><text class="pill pill-grey">已拒绝</text></view>
+      <view class="card-desc">发布者说明：{{myClaim.reviewerNote === '' ? '核验信息不符' : myClaim.reviewerNote}}</view>
     </view>
-    <view class="note-info">你的核验信息只展示给发布者本人用于核验；平台不做自动归属判定。</view>
-    <view class="note" wx:if="{{actionError !== ''}}">{{actionError}}</view>
-    <view class="btn-row">
-      <button class="btn btn-primary {{submitting ? 'btn-disabled' : ''}}" id="lost-found-claim-submit" bindtap="submit">提交申请</button>
+
+    <view class="btn-row" wx:if="{{myClaim !== null}}">
+      <button class="btn btn-plain" bindtap="goMine">去我的认领</button>
     </view>
   </block>
 </view>

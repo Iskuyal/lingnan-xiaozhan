@@ -111,6 +111,9 @@ function asClaim(item: Record<string, unknown>): ClaimView | null {
     updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : 0,
     claimantConfirmedAt: typeof item.claimantConfirmedAt === 'number' ? item.claimantConfirmedAt : null,
     ownerConfirmedAt: typeof item.ownerConfirmedAt === 'number' ? item.ownerConfirmedAt : null,
+    postTitle: typeof item.postTitle === 'string' ? item.postTitle : undefined,
+    postStatus: typeof item.postStatus === 'string' ? item.postStatus : undefined,
+    postCategory: typeof item.postCategory === 'string' ? item.postCategory : undefined,
   };
 }
 
@@ -158,8 +161,20 @@ export interface PostInput {
   status?: 'open' | 'draft';
 }
 
-export async function createPost(input: PostInput): Promise<LostFoundResult> {
-  return call('createPost', { input, status: input.status ?? 'open' });
+/**
+ * 发布编号:网络中断后的重试靠它认出「这是同一次发布」。
+ *
+ * 什么时候算同一次:调用方在提交前生成一次,重试时复用;成功之后必须丢掉。
+ * 用时间 + 随机后缀而不是纯随机,便于排查时从日志认出一条请求链。
+ */
+export function newClientToken(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export async function createPost(input: PostInput, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { input, status: input.status ?? 'open' };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('createPost', payload);
 }
 
 export interface PostUpdateInput {
@@ -196,8 +211,10 @@ export async function listPosts(input: { type?: PostType; category?: string; pag
   return call('listPosts', { input });
 }
 
-export async function submitClaim(postId: string, input: { relation: string; evidence: string }): Promise<LostFoundResult> {
-  return call('submitClaim', { postId, input });
+export async function submitClaim(postId: string, input: { relation: string; evidence: string }, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { postId, input };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('submitClaim', payload);
 }
 
 export async function reviewClaim(claimId: string, toStatus: string, note: string): Promise<LostFoundResult> {
@@ -214,6 +231,11 @@ export async function listMatches(postId: string): Promise<LostFoundResult> {
 
 export async function listClaimsForPost(postId: string): Promise<LostFoundResult> {
   return call('listClaimsForPost', { postId });
+}
+
+/** 我的认领:认领人重进查状态的唯一入口(设计 27 屏)。 */
+export async function getMyClaims(): Promise<LostFoundResult> {
+  return call('getMyClaims', {});
 }
 
 export async function deletePost(postId: string): Promise<LostFoundResult> {
