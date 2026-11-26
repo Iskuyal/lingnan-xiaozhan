@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>22 交接确认 · 四种确认态与断网重试</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">22 交接确认 · 双方均未确认 / 仅自己已确认 / 仅对方已确认 / 已结案</p>
+  <p class="doc-caption">A 与 B 看到的是同一张申请的两个视角，差异只在「你已确认」落在哪一条。四个状态按时间顺序排：① 双方均未确认 → ② 仅自己已确认（等对方）→ ③ 仅对方已确认（等你）→ ④ 已结案。交接地点用团队约定的公共点（图书馆一楼服务台），平台不展示联系方式。</p>
+
+  <div class="screen-tag">状态 ① 双方均未确认（<span class="role role-a">A 发布者</span>视角，刚通过申请）</div>
+  <div class="nav"><div class="nav-title">交接确认</div><div class="nav-sub">在一教 2 楼捡到一串钥匙</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-brand">待双方确认</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-25 17:10</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认交付</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>认领人尚未确认接收</span></div>
+    </div>
+    <div class="note-info" style="margin-left:0;margin-right:0">约定交接点：图书馆一楼服务台（团队约定的公共点）。平台不展示双方联系方式，具体时间由双方线下确定。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">我已交付</div><div class="btn btn-plain">关闭帖子</div></div>
+  <div class="state-note">A 的按钮是「我已交付」；B 在同一态看到的是「我已接收」（其余布局相同，不另出屏）。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 ② 仅自己已确认（<span class="role role-a">A</span> 已点「我已交付」，等 B）</div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-brand">待对方确认</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-25 17:10</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>你已确认交付</strong> · 11-25 18:02</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>等待认领人确认接收</span></div>
+    </div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">返回我的发布</div></div>
+  <div class="state-note">此时按钮消失、只留只读状态：自己不能重复确认把流程推过去（幂等，重复点不改变状态）。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 ③ 仅对方已确认（<span class="role role-b">B 认领人</span>已确认，A 还没点）</div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-brand">等你确认</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-25 17:10</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>认领人已确认接收</strong> · 11-25 18:04</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认交付</span></div>
+    </div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">我已交付</div></div>
+  <div class="state-note">对方确认后你这一侧必须出现可操作按钮；同一屏换个角色也只是镜像，不另做页面。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 ④ 已结案（双方都确认过）</div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-ok">已结案</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>发布者已确认交付</strong> · 11-25 18:05</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>认领人已确认接收</strong> · 11-25 18:05</span></div>
+    </div>
+    <div class="card-desc">申请 <code>completed</code>、帖子 <code>resolved</code>，不再出现在可认领列表与候选里。</div>
+  </div>
+  <div class="state-note">两次确认几乎同时到达时也必须落到本屏——当前实现会停在 <code>accepted</code>/<code>verifying</code>（已复现，详见阶段记录 D3-1 与「旧快照」一节）。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 ⑤ 断网后刷新或重试</div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-warn">状态未知</span></div>
+    <div class="card-title">这次确认没有送达</div>
+    <div class="card-desc">网络中断，无法确认你的操作是否已记录。请先刷新查看当前状态，再决定是否重新确认。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">刷新状态</div><div class="btn btn-primary">重新确认</div></div>
+  <div class="state-note">先刷新再确认，是为了避免「其实已经写成功」时把界面判断错；服务端确认动作本身幂等，重复确认不改状态、不清掉对方的时间。</div>
+
+  <table class="act-table">
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>去确认交接 / 查看详情</td><td>A 或 B</td><td>已通过卡片·我的认领/发布</td><td>本屏（按角色投影 ①②③④）</td></tr>
+    <tr><td>我已交付</td><td>A（帖主）</td><td>① ③</td><td>写 <code>ownerConfirmedAt</code>；双方齐则 <code>completed</code></td></tr>
+    <tr><td>我已接收</td><td>B（认领人）</td><td>① ③</td><td>写 <code>claimantConfirmedAt</code>；同上</td></tr>
+    <tr><td>刷新状态</td><td>A 或 B</td><td>⑤</td><td>重查申请，落回 ①②③④ 中真实的一态</td></tr>
+    <tr><td>重新确认</td><td>A 或 B</td><td>⑤</td><td>幂等重试，不重复写对方字段</td></tr>
+  </table>
+</div></body></html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 校园入口 · 受控第三张卡片三态</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">13 校园入口 · 受控第三张卡片（可见 / 隐藏 / 直达被拒）</p>
+  <p class="doc-caption">沿用现有校园页版式：<code>.campus-tools</code> 是 2 列 grid，<code>.campus-tile</code> 是纵向 flex、<code>min-height:132px</code>、内边距 18px、图标 36×36。失物招领作为第三张卡片进入同一 grid（奇数格自然占左列），不新增 tab、不改既有两张卡片的尺寸与顺序。上一版曾把磁贴画成横排、并放入「办事指南」占位，本版按现有页面去掉该占位。</p>
+
+  <div class="screen-tag">状态 1 · 已授权账号：三张卡片（失物招领占第三格）</div>
+  <div class="nav">
+    <div class="nav-title">校园</div>
+    <div class="nav-sub">在岭南，发现日常</div>
+  </div>
+  <div class="card" style="padding:0;background:transparent;border:none">
+    <div class="card-title" style="margin:14px 16px 0">先找到你需要的</div>
+    <div class="campus-tools">
+      <div class="campus-tile">
+        <div class="tile-icon">🏛</div>
+        <div class="tile-title">学生部门</div>
+        <div class="tile-sub">认识组织，依据资料提问</div>
+      </div>
+      <div class="campus-tile">
+        <div class="tile-icon">📅</div>
+        <div class="tile-title">校历与考试</div>
+        <div class="tile-sub">日期、适用范围与出处</div>
+      </div>
+      <div class="campus-tile" style="border-color:var(--brand)">
+        <div class="tile-icon">🔎</div>
+        <div class="tile-title">失物招领</div>
+        <div class="tile-sub">发布拾获或丢失信息</div>
+      </div>
+    </div>
+  </div>
+  <div class="state-note">第三格为空缺时的对齐方式与既有 grid 一致；卡片高 132px、触控面整体可点，满足 44px 下限。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 2 · 未授权账号 / 受控配置未开：只有原两张卡片</div>
+  <div class="nav">
+    <div class="nav-title">校园</div>
+    <div class="nav-sub">在岭南，发现日常</div>
+  </div>
+  <div class="card" style="padding:0;background:transparent;border:none">
+    <div class="card-title" style="margin:14px 16px 0">先找到你需要的</div>
+    <div class="campus-tools">
+      <div class="campus-tile">
+        <div class="tile-icon">🏛</div>
+        <div class="tile-title">学生部门</div>
+        <div class="tile-sub">认识组织，依据资料提问</div>
+      </div>
+      <div class="campus-tile">
+        <div class="tile-icon">📅</div>
+        <div class="tile-title">校历与考试</div>
+        <div class="tile-sub">日期、适用范围与出处</div>
+      </div>
+    </div>
+  </div>
+  <div class="entry-off">隐藏策略：不渲染第三张卡片，也不留空格与占位说明。受控期未开放不向未授权账号暴露「有这个功能」。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 3 · 未授权账号直达页面：被拒且不返回任何帖子数据</div>
+  <div class="nav">
+    <div class="nav-title">失物招领</div>
+    <div class="nav-sub">受控体验</div>
+  </div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-warn">暂未开放</span></div>
+    <div class="card-title">失物招领还在受控体验中</div>
+    <div class="card-desc">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">返回校园</div></div>
+  <div class="state-note">判定在云函数入口：配置关闭或账号未授权时,任何 action 都返回 <code>forbidden</code>，列表与详情不返回数据。页面只把该结果渲染成本屏，不做「先展开再报错」。</div>
+
+  <table class="act-table">
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>失物招领卡片</td><td>已授权</td><td>校园页第三格</td><td><code>/pages/lost-found/index</code> → 列表（状态 1）</td></tr>
+    <tr><td>返回校园</td><td>任意</td><td>直达被拒页</td><td>回到校园页（状态 2，无第三张卡片）</td></tr>
+  </table>
+</div></body></html>

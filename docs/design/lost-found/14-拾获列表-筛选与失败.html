@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 拾获列表 · 筛选与失败态</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">14 拾获列表 · 路径一：B 从拾获列表进入详情</p>
+  <p class="doc-caption"><span class="role role-b">B 认领人</span>第一条入口。页头右侧「我的」是重进查状态的稳定入口。类别沿用现有枚举 <code>校园卡 / 证件 / 电子设备 / 钥匙 / 其他</code>，本组样本用「钥匙」。地点只到楼宇或片区（一教、图书馆、食堂、宿舍区），时间只到「日期 + 时段」。本屏含正常列表、无结果空态与失败重试三种状态。</p>
+
+  <div class="screen-tag">状态 A · 有结果（默认：全部类别 / 全部区域 / 近 7 天）</div>
+  <div class="nav">
+    <div class="nav-row">
+      <div>
+        <div class="nav-title">失物招领</div>
+        <div class="nav-sub">只做线索与核验，不代判归属</div>
+      </div>
+      <div class="nav-action">我的</div>
+    </div>
+  </div>
+  <div class="seg"><div class="seg-item on">拾获</div><div class="seg-item">丢失</div></div>
+
+  <div class="filter-row"><span class="filter-label">类别</span><span class="chip on">全部</span><span class="chip">校园卡</span><span class="chip">钥匙</span></div>
+  <div class="filter-row"><span class="filter-label">区域</span><span class="chip on">全部</span><span class="chip">一教</span><span class="chip">图书馆</span></div>
+  <div class="filter-row"><span class="filter-label">日期</span><span class="chip on">近 7 天</span><span class="chip">今天</span><span class="chip">更早</span></div>
+  <div class="filter-row"><span class="filter-label">时段</span><span class="chip on">全部</span><span class="chip">上午</span><span class="chip">下午</span><span class="chip">晚上</span></div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">钥匙</span><span class="pill pill-gold">待认领</span></div>
+    <div class="card-title">在一教 2 楼捡到一串钥匙</div>
+    <div class="card-desc">蓝色挂绳，共三把，已交给一教值班室保管。</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">校园卡</span><span class="pill pill-grey">核验中</span></div>
+    <div class="card-title">图书馆三楼捡到一张校园卡</div>
+    <div class="card-desc">卡套是透明磨砂款，暂存在图书馆一楼服务台。</div>
+    <div class="card-meta"><span>11-24 · 上午</span><span>图书馆</span></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">电子设备</span><span class="pill pill-grey">待认领</span></div>
+    <div class="card-title">食堂二楼捡到一副耳机</div>
+    <div class="card-desc">白色充电仓，仓盖有贴纸，已交给食堂值班台。</div>
+    <div class="card-meta"><span>11-23 · 中午</span><span>食堂</span></div>
+  </div>
+
+  <div class="btn-row"><div class="btn btn-primary">+ 发布信息</div></div>
+  <div class="state-note">点击任一卡片 → 帖子详情（15 屏），认领入口在该页。列表本身不含核验特征与联系方式。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 B · 无结果（筛选后为空）</div>
+  <div class="nav"><div class="nav-row"><div><div class="nav-title">失物招领</div><div class="nav-sub">只做线索与核验，不代判归属</div></div><div class="nav-action">我的</div></div></div>
+  <div class="seg"><div class="seg-item on">拾获</div><div class="seg-item">丢失</div></div>
+  <div class="filter-row"><span class="filter-label">类别</span><span class="chip on">钥匙</span><span class="chip">校园卡</span></div>
+  <div class="filter-row"><span class="filter-label">区域</span><span class="chip on">宿舍区</span><span class="chip">一教</span></div>
+  <div class="empty">
+    <div class="empty-icon">🔍</div>
+    <div class="empty-text">宿舍区近 7 天没有钥匙的拾获信息</div>
+    <div class="btn-row" style="margin-top:16px"><div class="btn btn-ghost">重置筛选</div><div class="btn btn-primary">+ 发布信息</div></div>
+  </div>
+  <div class="state-note">空态文案带上生效的筛选条件，避免用户以为整库为空；同时保留发布出口。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 C · 加载失败（可重试，不白屏）</div>
+  <div class="nav"><div class="nav-row"><div><div class="nav-title">失物招领</div><div class="nav-sub">只做线索与核验，不代判归属</div></div><div class="nav-action">我的</div></div></div>
+  <div class="seg"><div class="seg-item on">拾获</div><div class="seg-item">丢失</div></div>
+  <div class="note">失物招领服务暂时不可用，请稍后重试</div>
+  <div class="btn-row"><div class="btn btn-plain">重新加载</div><div class="btn btn-primary">+ 发布信息</div></div>
+  <div class="state-note">重试保留当前筛选条件；发布入口不随列表失败而消失（与 02 屏旧稿一致）。</div>
+
+  <table class="act-table">
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>拾获 / 丢失 分段</td><td>A/B/C</td><td>列表页头</td><td>切换本页数据源（拾获 ↔ 丢失）</td></tr>
+    <tr><td>类别 / 区域 / 日期 / 时段 胶囊</td><td>A/B/C</td><td>列表筛选区</td><td>就地重查，URL 不带参也保留本页筛选</td></tr>
+    <tr><td>帖子卡片</td><td>A/B/C</td><td>列表项</td><td>帖子详情（公开视图）</td></tr>
+    <tr><td>我的</td><td>A/B</td><td>页头右侧</td><td>我的发布 / 我的认领（16、24 屏）</td></tr>
+    <tr><td>重新加载</td><td>A/B/C</td><td>失败态</td><td>重新查询同一组筛选条件</td></tr>
+  </table>
+</div></body></html>

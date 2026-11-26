@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19 申请处理 · A 查看与要求补充</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">19 申请处理 · <span class="role role-a">A 发布者</span>查看 B 的申请并填写补充要求</p>
+  <p class="doc-caption">A 从本人拾获帖的「处理申请（N）」进入。核验回答原文只在这一屏对发布者显示。A 的动作是<b>通过 / 要求补充 / 拒绝</b>三选一；「要求补充」必须写明要求，认领人才能据此补充。同一帖多条申请独立流转，互不影响。</p>
+
+  <div class="screen-tag">状态 A · 待处理申请（B 的最新一条在顶部）</div>
+  <div class="nav"><div class="nav-title">认领申请</div><div class="nav-sub">在一教 2 楼捡到一串钥匙 · 待认领</div></div>
+
+  <div class="card">
+    <div class="row-between"><span class="pill pill-warn">待核验</span><span class="card-meta" style="margin:0">11-25 14:20</span></div>
+    <div class="kv"><b>关系说明：</b>本人遗失</div>
+    <div class="kv"><b>核验回答：</b>蓝色挂绳，三把钥匙，其中一把是车钥匙</div>
+    <div class="private-box">核验回答仅你可见。系统只提示「是否包含你填写的核验特征」，不判定归属。</div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">通过</div><div class="mini-btn mini-warn">要求补充</div><div class="mini-btn mini-ghost">拒绝</div></div>
+  </div>
+
+  <div class="card">
+    <div class="row-between"><span class="pill pill-warn">待核验</span><span class="card-meta" style="margin:0">11-25 16:05</span></div>
+    <div class="kv"><b>关系说明：</b>代舍友认领</div>
+    <div class="kv"><b>核验回答：</b>蓝色的，应该在三教丢的</div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">通过</div><div class="mini-btn mini-warn">要求补充</div><div class="mini-btn mini-ghost">拒绝</div></div>
+  </div>
+  <div class="note-info">通过其中一条后其余申请仍独立流转；帖子在有 <code>accepted</code> 申请后才可进入交接确认。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 B · 填写补充要求（A 的输入画面）</div>
+  <div class="nav"><div class="nav-title">要求补充信息</div><div class="nav-sub">发给认领人：蓝色挂绳，三把钥匙…</div></div>
+  <div class="form">
+    <div class="field"><div class="field-label"><span class="req">*</span> 补充要求（认领人可见）</div>
+      <textarea class="input textarea">请再描述一个只有失主才知道的细节，例如挂绳上的字。</textarea>
+      <div class="field-hint">最多 200 字 · 不要在这里写出你的核验特征原文</div></div>
+    <div class="private-box">提醒：如果你把核验特征写进要求里，等于把答案告诉了对方，防冒领就失效了。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">取消</div><div class="btn btn-primary">发送要求</div></div>
+  <div class="state-note">发送后申请进入 <code>needs_more_info</code>，认领人补充后回到 <code>pending</code>（不新建第二条申请）。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 C · 已发出要求（等认领人补充）</div>
+  <div class="card">
+    <div class="row-between"><span class="pill pill-warn">需补充</span><span class="card-meta" style="margin:0">11-25 16:20</span></div>
+    <div class="kv"><b>你的要求：</b>请再描述一个只有失主才知道的细节，例如挂绳上的字。</div>
+    <div class="kv"><b>认领人原回答：</b>蓝色的，应该在三教丢的</div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-ghost">等待补充</div><div class="mini-btn mini-warn">直接拒绝</div></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 D · 失败重试（要求没发出去）</div>
+  <div class="note">这次没有发送成功，请稍后重试。申请状态没有变化。</div>
+  <div class="btn-row"><div class="btn btn-plain">稍后再试</div><div class="btn btn-primary">重新发送</div></div>
+
+  <table class="act-table">
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>处理申请（N）</td><td>A（帖主）</td><td>本人拾获帖详情</td><td>本屏申请列表；非帖主 <code>forbidden</code></td></tr>
+    <tr><td>通过</td><td>A</td><td>申请卡片</td><td><code>pending → accepted</code>（确认弹窗后）</td></tr>
+    <tr><td>要求补充</td><td>A</td><td>申请卡片</td><td>填写要求 → <code>pending → needs_more_info</code></td></tr>
+    <tr><td>发送要求</td><td>A</td><td>补充要求页</td><td>同上，写入 <code>reviewerNote</code></td></tr>
+    <tr><td>拒绝</td><td>A</td><td>申请卡片</td><td><code>pending/needs_more_info → rejected</code></td></tr>
+    <tr><td>等待补充</td><td>A</td><td>需补充卡片</td><td>只读占位，等 B 补充后回 <code>pending</code></td></tr>
+  </table>
+</div></body></html>

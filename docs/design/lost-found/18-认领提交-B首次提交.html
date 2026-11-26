@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18 认领提交 · B 第一次提交</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">18 认领提交 · B 从拾获帖详情进入</p>
+  <p class="doc-caption"><span class="role role-b">B 认领人</span>这条链的起点。表单只有两项：与物品的关系、未公开的核验回答。页面顶部只回显公开信息，<b>不显示对方的核验特征</b>。提交后页面必须给出「去哪看进度」的明确出口，这是认领人重进链路的入口提示。</p>
+
+  <div class="screen-tag">状态 A · 填写表单</div>
+  <div class="nav"><div class="nav-title">认领申请</div><div class="nav-sub">请提供只有失主才知道的信息</div></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">钥匙</span></div>
+    <div class="card-title">在一教 2 楼捡到一串钥匙</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span></div>
+    <div class="state-note" style="margin:8px 0 0">这里只显示公开信息；对方的核验特征与备注都不出现。</div>
+  </div>
+  <div class="form">
+    <div class="field"><div class="field-label"><span class="req">*</span> 你与该物品的关系</div>
+      <input class="input" value="本人遗失"></div>
+    <div class="field"><div class="field-label"><span class="req">*</span> 未公开的核验信息</div>
+      <textarea class="input textarea">蓝色挂绳，三把钥匙，其中一把是车钥匙</textarea>
+      <div class="field-hint">不要填手机号、微信号；核验通过后由双方协商交接地点</div></div>
+  </div>
+  <div class="note-info">你的核验信息只对发布者本人显示，平台不做自动归属判定。提交后可在「我的 → 我的认领」查看进度。</div>
+  <div class="btn-row"><div class="btn btn-plain">取消</div><div class="btn btn-primary">提交申请</div></div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 B · 已提交（提示出口，指向重进查状态的路径）</div>
+  <div class="nav"><div class="nav-title">认领申请</div><div class="nav-sub">已提交</div></div>
+  <div class="note-info" style="background:rgba(46,107,62,0.10);border-color:rgba(46,107,62,0.35);color:#2e6b3e">
+    申请已提交，等待发布者核验。你可以随时在「我的 → 我的认领」查看进度。
+  </div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-warn">待核验</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>你已提交认领</strong> · 11-25 14:20</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>等待发布者核验</span></div>
+    </div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">继续浏览</div><div class="btn btn-ghost">去我的认领</div></div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 C · 重复提交被拒（同帖同人仅一条活跃申请）</div>
+  <div class="note">你已有一条进行中的认领申请，请到「我的认领」查看进度。</div>
+  <div class="btn-row"><div class="btn btn-primary">去我的认领</div><div class="btn btn-plain">返回帖子</div></div>
+  <div class="state-note">服务端返回 <code>conflict</code>。并发提交同一个帖子时也必须只留一条活跃申请（阶段二要修，见阶段记录 D3-5）。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 D · 提交失败（网络中断，可重试）</div>
+  <div class="note">这次提交没有送达，请检查网络后重试。你的填写内容还在。</div>
+  <div class="btn-row"><div class="btn btn-plain">稍后再试</div><div class="btn btn-primary">重新提交</div></div>
+  <div class="state-note">重试前先查本人是否已有活跃申请，避免「失败其实成功了」导致重复申请。</div>
+
+  <table class="act-table">
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>提交申请</td><td>B/C（非帖主）</td><td>认领表单</td><td>新建 <code>claim.status=pending</code>；帖子 <code>open → verifying</code></td></tr>
+    <tr><td>去我的认领</td><td>B</td><td>提交后出口 / 重复提交提示</td><td>我的认领页签（24 屏）</td></tr>
+    <tr><td>重新提交</td><td>B</td><td>失败态</td><td>先查活跃申请，再决定新建或复用</td></tr>
+    <tr><td>取消</td><td>B</td><td>表单底部</td><td>返回帖子详情，不写库</td></tr>
+  </table>
+</div></body></html>

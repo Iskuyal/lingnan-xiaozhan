@@ -2,7 +2,7 @@
 
 ## 2026年11月26日 失物招领受控体验
 
-阶段 1（基线与设计）已在分支 `codex-lost-found-controlled-experience`（基线 `ef39d5e`）交付，等 Codex 审图结论与负责人继续指令，未进入阶段 2。已复现待修：认领人无重进查状态链路、`getPost` 非作者可读草稿、并发交接停在中间态、两步写入留孤儿公开帖、`closePost` 关闭原因未过联系方式校验、规则评测被生产日发布上限挡住。修法与逐项文件行号见[阶段 1 记录](../evidence/lost-found-controlled-experience-phase1/README.md)。阶段 2 与 3 仍按[受控体验计划](../planning/lost-found-controlled-experience-2026-11-26.md)的进入条件办理；本轮未部署、未做双账号与真机。
+阶段 1（基线与设计）修订版已在分支 `codex-lost-found-controlled-experience`（基线 `ef39d5e`）交付，等 Codex 复审结论与负责人继续指令，未进入阶段 2。设计共 13–24 十二屏：校园入口三态、拾获与丢失两条入口、A/B 补充与确认四态；触控目标 ≥44px，390/320px 各一套 PNG。已复现待修：认领人无重进查状态链路、`getPost` 非作者可读草稿、并发交接停在中间态（旧快照跳过状态推进）、同帖同人并发重复申请、两步写入留孤儿公开帖、`closePost` 关闭原因未过联系方式校验、规则评测被生产日发布上限挡住（按修订要求转入阶段 2）。修法与逐项文件行号见[阶段 1 记录](../evidence/lost-found-controlled-experience-phase1/README.md)。阶段 2 与 3 仍按[受控体验计划](../planning/lost-found-controlled-experience-2026-11-26.md)的进入条件办理；本轮未部署、未做双账号与真机。
 
 ## 2026年11月17日 最新版提交材料
 

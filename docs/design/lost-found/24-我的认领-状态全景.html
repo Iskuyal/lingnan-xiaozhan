@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24 我的认领 · 状态全景与可见性</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">24 我的认领 · 状态全景与三账号可见性</p>
+  <p class="doc-caption"><span class="role role-b">B 认领人</span>重进查状态的主屏。四态：待核验 / 需补充 / 仅自己已确认 / 已完成。认领人视角<b>不显示核验回答原文</b>（服务端投影为空），只显示进度与对方要求。末段是该页在 C 旁观者与越权直达下的对照。</p>
+
+  <div class="tab-line"><div class="tab">我的发布（6）</div><div class="tab on">我的认领（4）</div></div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-warn">待核验</span></div>
+    <div class="card-title">图书馆三楼捡到一张校园卡</div>
+    <div class="card-desc">已提交核验，等待发布者复核。</div>
+    <div class="card-meta"><span>申请于 11-24 10:02</span><span>图书馆</span></div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-ghost">查看帖子</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-warn">需补充</span></div>
+    <div class="card-title">在一教 2 楼捡到一串钥匙</div>
+    <div class="card-desc" style="color:var(--warn)">发布者要求补充：请再描述一个只有失主才知道的细节，例如挂绳上的字。</div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">补充核验信息</div><div class="mini-btn mini-ghost">查看帖子</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-brand">待对方确认</span></div>
+    <div class="card-title">食堂二楼捡到一副耳机</div>
+    <div class="card-desc">发布者已通过核验，你已确认接收，等待对方确认交付。</div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验通过</strong> · 11-24 10:02</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>你已确认接收</strong> · 11-24 18:11</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>等待发布者确认交付</span></div>
+    </div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-ghost">查看详情</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-ok">已完成</span></div>
+    <div class="card-title">宿舍区捡到一串钥匙</div>
+    <div class="card-desc">双方已确认交接，帖子已结案。</div>
+    <div class="card-meta"><span>结案于 11-20 19:40</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-grey">已拒绝</span></div>
+    <div class="card-title">三教捡到一副耳机</div>
+    <div class="card-desc">发布者说明：核验信息不符。</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">空态 · 还没有认领记录</div>
+  <div class="empty">
+    <div class="empty-icon">🧾</div>
+    <div class="empty-text">还没有认领记录</div>
+    <div class="btn-row" style="margin-top:16px"><div class="btn btn-ghost">去看看拾获信息</div><div class="btn btn-primary">+ 发布信息</div></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">失败态 · 读取失败不清空已有内容</div>
+  <div class="note">失物招领服务暂时不可用，请稍后重试</div>
+  <div class="btn-row"><div class="btn btn-plain">重新加载</div></div>
+  <div class="state-note">失败时保留上次成功读取的列表（若有），只在顶部插错误条；不刷成空白，避免认领人以为申请丢了。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">C 旁观者 / 越权直达的对照（同一路径的不同结果）</div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-grey">仅申请双方可见</span></div>
+    <div class="card-title">你看不到这条认领的进度</div>
+    <div class="card-desc">认领申请只对发布者与申请本人开放。C 可以在公开详情提交自己的认领，但看不到别人的核验回答与进度。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">返回帖子</div></div>
+  <div class="state-note">服务端：<code>listClaimsForPost</code> 对非帖主返回 <code>forbidden</code>；认领人视角的 <code>evidence</code> 投影为空字符串。页面不缓存上一次的申请内容。</div>
+
+  <table class="act-table">
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>我的认领 页签</td><td>B</td><td>我的失物招领</td><td>本屏（按 claim 状态分组）</td></tr>
+    <tr><td>补充核验信息</td><td>B（需补充）</td><td>认领卡片</td><td>补充表单（20 屏状态 B）</td></tr>
+    <tr><td>查看详情 / 查看帖子</td><td>B</td><td>认领卡片</td><td>拾获帖详情（16 屏状态 B）</td></tr>
+    <tr><td>去看看拾获信息</td><td>B</td><td>空态</td><td>拾获列表（14 屏状态 A）</td></tr>
+    <tr><td>重新加载</td><td>B</td><td>失败态</td><td>重查我的认领，保留旧内容</td></tr>
+  </table>
+</div></body></html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21 复核通过 · A 处理补充后的申请</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">21 复核通过 · <span class="role role-a">A 发布者</span>看到补充内容并通过</p>
+  <p class="doc-caption">B 补充后申请回到「待核验」，A 在同一帖的申请列表里看到新回答。通过时给确认弹窗，弹窗文案不出现「已确认是你的物品」这类系统裁定语。通过之后才出现交接确认入口。</p>
+
+  <div class="screen-tag">状态 A · 补充已到，待复核</div>
+  <div class="nav"><div class="nav-title">认领申请</div><div class="nav-sub">在一教 2 楼捡到一串钥匙 · 待核验</div></div>
+  <div class="card">
+    <div class="row-between"><span class="pill pill-warn">待核验 · 已补充</span><span class="card-meta" style="margin:0">11-25 17:02</span></div>
+    <div class="kv"><b>关系说明：</b>本人遗失</div>
+    <div class="kv"><b>本次回答：</b>蓝色挂绳，三把钥匙，其中一把是车钥匙；挂绳内侧缝了两个字的布标</div>
+    <div class="kv"><b>你的要求：</b>请再描述一个只有失主才知道的细节，例如挂绳上的字。</div>
+    <div class="private-box">你的核验特征：挂绳内侧写着「安宁」。系统只提示是否包含，不代你判断。</div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">通过</div><div class="mini-btn mini-warn">再次要求补充</div><div class="mini-btn mini-ghost">拒绝</div></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 B · 通过确认弹窗（不代判归属）</div>
+  <div class="card" style="background:rgba(43,36,34,0.06);border-color:rgba(43,36,34,0.12)">
+    <div class="card-title">通过这条申请？</div>
+    <div class="card-desc">通过后进入交接确认：你和对方各自确认一次，双方都确认才结案。请确认回答与你的核验特征相符。</div>
+    <div class="btn-row" style="margin-left:0;margin-right:0"><div class="btn btn-plain">取消</div><div class="btn btn-primary">通过</div></div>
+  </div>
+  <div class="state-note">弹窗文案禁用「系统已确认是你的物品」；归属由 A 自己判断（领域文档 T8）。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 C · 已通过（进入交接前）</div>
+  <div class="card">
+    <div class="row-between"><span class="pill pill-ok">已通过</span><span class="card-meta" style="margin:0">11-25 17:10</span></div>
+    <div class="kv"><b>本次回答：</b>蓝色挂绳，三把钥匙，其中一把是车钥匙；挂绳内侧缝了两个字的布标</div>
+    <div class="kv"><b>其他申请：</b>1 条仍待核验，独立流转</div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">去确认交接</div></div>
+  </div>
+  <div class="note-info">帖子仍在 <code>verifying</code>：只有存在 <code>accepted</code> 申请才可交接，结案要双方确认后由服务端推进。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 D · 通过失败（可重试）</div>
+  <div class="note">这次操作没有送达，请稍后重试。申请仍是「待核验」。</div>
+  <div class="btn-row"><div class="btn btn-plain">稍后再试</div><div class="btn btn-primary">重新通过</div></div>
+
+  <table class="act-table">
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>通过</td><td>A（帖主）</td><td>申请卡片 / 弹窗</td><td><code>pending → accepted</code>，帖子保持 <code>verifying</code></td></tr>
+    <tr><td>再次要求补充</td><td>A</td><td>申请卡片</td><td><code>pending → needs_more_info</code>，可重复</td></tr>
+    <tr><td>拒绝</td><td>A</td><td>申请卡片</td><td><code>pending → rejected</code>（终态）</td></tr>
+    <tr><td>去确认交接</td><td>A</td><td>已通过卡片</td><td>交接确认（22 屏，A 视角）</td></tr>
+    <tr><td>重新通过</td><td>A</td><td>失败态</td><td>同一 claimId 重试，幂等</td></tr>
+  </table>
+</div></body></html>
