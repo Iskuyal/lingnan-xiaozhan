@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 列表与筛选 · 受控首轮</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">14 列表与筛选 · 文本首版</p>
+  <p class="doc-caption">页头右侧「我的」是认领人回来查状态的稳定入口（缺陷 D1 的界面修法）。首版只有文字帖：卡片不设图片位，公开描述里不出现联系方式与精确位置。筛选为类别 / 区域 / 日期时段三段，默认「全部类别 + 全部区域 + 近 7 天」。</p>
+
+  <div class="nav">
+    <div class="nav-row">
+      <div>
+        <div class="nav-title">失物招领</div>
+        <div class="nav-sub">只做线索与核验，不代判归属</div>
+      </div>
+      <div class="nav-action">我的</div>
+    </div>
+  </div>
+
+  <div class="seg"><div class="seg-item on">拾获</div><div class="seg-item">丢失</div></div>
+
+  <div class="filters">
+    <span class="chip on">全部类别</span><span class="chip">证件</span><span class="chip">钥匙</span><span class="chip">电子设备</span>
+  </div>
+  <div class="filters">
+    <span class="chip on">全部区域</span><span class="chip">图书馆</span><span class="chip">一教</span><span class="chip">食堂</span>
+  </div>
+  <div class="filters">
+    <span class="chip on">近 7 天</span><span class="chip">今天</span><span class="chip">本周</span><span class="chip">更早</span>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">钥匙</span><span class="pill pill-gold">待认领</span></div>
+    <div class="card-title">在一教 2 楼捡到一串钥匙</div>
+    <div class="card-desc">蓝色挂绳，共三把，已交给一教值班室保管。</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教 · 2 楼</span></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">水杯</span><span class="pill pill-grey">核验中</span></div>
+    <div class="card-title">图书馆三楼捡到保温杯</div>
+    <div class="card-desc">深色杯身，杯底有磨损，暂存在图书馆一楼服务台。</div>
+    <div class="card-meta"><span>11-24 · 上午</span><span>图书馆 · 3 楼</span></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-lost">丢失</span><span class="badge badge-status">校园卡</span><span class="pill pill-grey">待匹配</span></div>
+    <div class="card-title">食堂二楼丢了校园卡</div>
+    <div class="card-desc">卡套是透明磨砂款，如有拾到请联系失物招领处。</div>
+    <div class="card-meta"><span>11-23 · 中午</span><span>食堂 · 2 楼</span></div>
+  </div>
+
+  <div class="btn-row"><div class="btn btn-primary">+ 发布信息</div></div>
+  <div class="state-note">「丢失」帖只用于登记与查看拾获候选，不接受认领；只有「拾获」帖出现「认领」按钮（见 16 屏）。</div>
+</div></body></html>

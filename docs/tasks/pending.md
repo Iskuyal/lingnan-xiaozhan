@@ -1,5 +1,9 @@
 # 待办总表
 
+## 2026年11月26日 失物招领受控体验
+
+阶段 1（基线与设计）已在分支 `codex-lost-found-controlled-experience`（基线 `ef39d5e`）交付，等 Codex 审图结论与负责人继续指令，未进入阶段 2。已复现待修：认领人无重进查状态链路、`getPost` 非作者可读草稿、并发交接停在中间态、两步写入留孤儿公开帖、`closePost` 关闭原因未过联系方式校验、规则评测被生产日发布上限挡住。修法与逐项文件行号见[阶段 1 记录](../evidence/lost-found-controlled-experience-phase1/README.md)。阶段 2 与 3 仍按[受控体验计划](../planning/lost-found-controlled-experience-2026-11-26.md)的进入条件办理；本轮未部署、未做双账号与真机。
+
 ## 2026年11月17日 最新版提交材料
 
 本版材料制作与包校验完成：15页Word/PDF、单一负责人确认视频、337文件源码子包与正式命名ZIP已准备；新私有Release草稿12个附件摘要一致，旧r4草稿已删除。1025项仓库回归及5项打包用例通过，独立解压安装/类型/构建通过。交付见[PR #154](https://github.com/Iskuyal/lingnan-xiaozhan/pull/154)。正式赛事提交仍未执行，不自动启动学校上报或回执任务。

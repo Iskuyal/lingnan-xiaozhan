@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20 认领核验提交 · 三账号走读</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">20 认领核验提交 · A / B / C 三账号走读</p>
+  <p class="doc-caption">同一组页面在三个阶段账号下的样子，用于评审「谁看得到什么、从哪里回来」。使用团队许可样本（钥匙 / 水杯），角色为 A 发布者、B 认领人、C 旁观者；图中不含真实 OpenID、凭据、证件号、联系方式与精确位置。</p>
+
+  <div class="screen-tag">B 认领人 · 提交核验（从拾获帖详情进入）</div>
+  <div class="nav"><div class="nav-title">认领申请</div><div class="nav-sub">请提供能证明物品属于你的公开以外的信息</div></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">钥匙</span></div>
+    <div class="card-title">在一教 2 楼捡到一串钥匙</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span></div>
+    <div class="state-note" style="margin-left:0;margin-right:0">这一屏只显示公开信息；核验特征与发布者备注都不出现。</div>
+  </div>
+  <div class="form">
+    <div class="field"><div class="field-label"><span class="req">*</span> 你与该物品的关系</div>
+      <input class="input" value="本人遗失"></div>
+    <div class="field"><div class="field-label"><span class="req">*</span> 未公开的核验信息</div>
+      <textarea class="input textarea">挂绳内侧写着「安宁」，钥匙三把，其中一把是车钥匙</textarea>
+      <div class="field-hint">不要填手机号、微信号；核验通过后由双方协商交接</div></div>
+  </div>
+  <div class="note-info">你的核验信息只对发布者本人显示，平台不做自动归属判定。提交后可在「我的 → 我的认领」查看进度。</div>
+  <div class="btn-row"><div class="btn btn-plain">取消</div><div class="btn btn-primary">提交申请</div></div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">B 认领人 · 已提交（提示出口，指向回来查状态的路径）</div>
+  <div class="note-info" style="background:rgba(46,107,62,0.10);border-color:rgba(46,107,62,0.35);color:#2e6b3e">
+    申请已提交，等待发布者核验。你可以随时在「我的 → 我的认领」查看进度。
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">继续浏览</div><div class="btn btn-ghost">去看我的认领</div></div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">C 旁观者 · 同一拾获帖的详情（无认领按钮的操作面）</div>
+  <div class="nav"><div class="nav-title">帖子详情</div><div class="nav-sub">失物招领</div></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">钥匙</span><span class="pill pill-gold">待认领</span></div>
+    <div class="card-title">在一教 2 楼捡到一串钥匙</div>
+    <div class="card-desc">蓝色挂绳，共三把，已交给一教值班室保管。</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span></div>
+  </div>
+  <div class="note-info">公开信息只有以上内容：没有核验特征、没有申请列表、没有发布者身份与联系方式。C 也可以提交认领（任何人可申请），但看不到别人的申请。</div>
+  <div class="btn-row"><div class="btn btn-ghost">这是我的，去认领</div><div class="btn btn-plain">举报</div></div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">终端失败 · 受控配置关闭时三个角色都看到同一结果</div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-warn">暂未开放</span></div>
+    <div class="card-title">失物招领还在受控体验中</div>
+    <div class="card-desc">当前仅对受邀测试账号开放。云函数入口会直接拒绝，不返回任何帖子数据。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">返回校园</div></div>
+</div></body></html>

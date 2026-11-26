@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18 交接 · 单方待确认 / 双方结案 / 失败重试</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">18 交接 · 单方待确认 / 双方结案</p>
+  <p class="doc-caption">两方看到的是同一张申请的两个视角：A 先确认时显示「待对方确认」，B 再确认才结案。两方几乎同时确认（缺陷 D3-1）时，界面必须落到「已结案」而不是停在这里——本屏 C 段就是该并发路径的期望结果。</p>
+
+  <div class="screen-tag">状态 A · A 已确认，等待 B（<span class="role role-a">A 发布者</span>视角）</div>
+  <div class="nav"><div class="nav-title">交接确认</div><div class="nav-sub">在一教 2 楼捡到一串钥匙</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-brand">待对方确认</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-25 14:31</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>你已确认交付</strong> · 11-25 18:02</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>等待认领人确认接收</span></div>
+    </div>
+    <div class="note-info" style="margin-left:0;margin-right:0">请选择公共场所当面交接（如图书馆服务台、保卫处）。平台不展示双方联系方式，交接方式由双方线下确定。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">返回我的发布</div></div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 B · 双方均已确认，已结案（<span class="role role-b">B 认领人</span>视角）</div>
+  <div class="nav"><div class="nav-title">交接确认</div><div class="nav-sub">在一教 2 楼捡到一串钥匙</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-ok">已结案</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-25 14:31</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>发布者已确认交付</strong> · 11-25 18:05</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>你已确认接收</strong> · 11-25 18:20</span></div>
+    </div>
+    <div class="card-desc">帖子已结案，不再出现在可认领列表与候选里。</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 C · 双方几乎同时确认（并发路径的期望结果）</div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-ok">已结案</span><span class="pill pill-grey">同一时刻</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>发布者已确认交付</strong> · 18:05:12</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>认领人已确认接收</strong> · 18:05:13</span></div>
+    </div>
+    <div class="card-desc">两次确认都算数，申请与帖子同时进入完成态；不需要任何一方再点第三次。</div>
+  </div>
+  <div class="state-note">当前实现的实际行为：并发时两次「读—改—写」互相覆盖，申请停在 <code>accepted</code>、帖子停在 <code>verifying</code>，要第三方再点一次才结案（已复现，见阶段记录 D3-1）。阶段 2 用版本号条件更新修正。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 D · 确认失败可重试（网络中断）</div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-warn">未确认成功</span></div>
+    <div class="card-title">这次确认没有送达</div>
+    <div class="card-desc">失物招领服务暂时不可用，请稍后重试。你的申请状态没有变化。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">稍后再试</div><div class="btn btn-primary">重新确认</div></div>
+  <div class="state-note">重试是幂等的：已确认过的一方再点一次不会改变状态，也不会把对方的确认清掉。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">终态 · 帖子已被发布者关闭 / 删除</div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-grey">已关闭</span></div>
+    <div class="card-title">发布者已关闭这条帖子</div>
+    <div class="card-desc">关闭原因：已线下找回。你的申请记录保留在「我的认领」里，不再可操作。</div>
+  </div>
+</div></body></html>

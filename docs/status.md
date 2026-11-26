@@ -1,5 +1,15 @@
 # 项目当前状态
 
+## 2026年11月26日 失物招领受控体验阶段1（基线与设计）
+
+按[受控体验计划](planning/lost-found-controlled-experience-2026-11-26.md)在隔离分支
+`codex-lost-found-controlled-experience`（基线 `ef39d5e`）完成阶段 1：复跑基线、定位四类疑点、增补 8 屏设计图。
+类型检查、构建、31 项失物招领专项测试与文档检查通过；`npm run eval:lost-found -- recall` 仍以退出码 1 失败
+（评测账号触发生产日发布上限 10 条，已复现，修法待定）。已复现的阻断缺陷：认领人无重进查状态链路、
+`getPost` 不判状态致非作者可读草稿、并发交接使申请与帖子停在中间态、两步写入失败留孤儿公开帖、
+关闭原因未过联系方式校验。本轮只交设计与阶段记录，**未改业务代码、未部署、未做双账号与真机**，
+证据与逐项定位见[阶段 1 记录](evidence/lost-found-controlled-experience-phase1/README.md)。
+
 ## 2026年11月17日 最新版提交材料
 
 最新提交包已准备完成，正式ZIP为4,866,064字节，源码冻结 `0bc57424f149704131ed316e972df228e6c63900`；三份Word/PDF共15页。1025项仓库测试、类型检查、5项打包用例及文档检查通过；337文件源码子包独立解压安装/类型/构建、13条虚构课表解析和运行资产探针通过。ZIP的CRC、358个载荷哈希、源码Git字节及视频原文件哈希一致；新Release `submission-latest-20261117` 的12个附件服务端摘要已核对，旧 `submission-r4-20261116` 草稿已删除。交付变更见[PR #154](https://github.com/Iskuyal/lingnan-xiaozhan/pull/154)，合并状态以PR为准。

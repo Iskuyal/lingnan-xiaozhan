@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 校园入口 · 受控配置有 / 无</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">13 校园页入口 · 受控体验开 / 关</p>
+  <p class="doc-caption">入口按「校园 → 失物招领」增加到现有「先找到你需要的」磁贴区，与「学生部门」「校历与考试」同版式（<code>campus-tile</code> / <code>u2-icon</code>），不新增 tab。开或关由受控体验配置决定：关闭时校园页不渲染该磁贴，且任何页面直达路径都在云函数入口被拒（不是只藏入口）。</p>
+
+  <div class="screen-tag">状态 A · 受控体验开启（负责人已授权账号可见）</div>
+  <div class="nav"><div class="nav-title">校园</div><div class="nav-sub">在岭南，发现日常</div></div>
+  <div class="card">
+    <div class="row-between"><div class="card-title" style="margin-top:0">先找到你需要的</div></div>
+    <div class="tiles">
+      <div class="tile"><div class="tile-icon">🏛</div><div class="tile-title">学生部门</div><div class="tile-sub">认识组织，依据资料提问</div></div>
+      <div class="tile"><div class="tile-icon">📅</div><div class="tile-title">校历与考试</div><div class="tile-sub">日期、适用范围与出处</div></div>
+    </div>
+    <div class="tiles" style="margin-top:10px">
+      <div class="tile" style="border-color:var(--brand)"><div class="tile-icon">🔎</div><div class="tile-title">失物招领</div><div class="tile-sub">发布拾获或丢失信息</div></div>
+      <div class="tile"><div class="tile-icon">📌</div><div class="tile-title">办事指南</div><div class="tile-sub">后续内容</div></div>
+    </div>
+  </div>
+  <div class="state-note">磁贴高度与既有磁贴一致；「失物招领」在受控期排第三位，不做首屏第一入口。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 B · 受控体验关闭（未授权账号 / 配置未开）</div>
+  <div class="nav"><div class="nav-title">校园</div><div class="nav-sub">在岭南，发现日常</div></div>
+  <div class="card">
+    <div class="card-title" style="margin-top:0">先找到你需要的</div>
+    <div class="tiles">
+      <div class="tile"><div class="tile-icon">🏛</div><div class="tile-title">学生部门</div><div class="tile-sub">认识组织，依据资料提问</div></div>
+      <div class="tile"><div class="tile-icon">📅</div><div class="tile-title">校历与考试</div><div class="tile-sub">日期、适用范围与出处</div></div>
+    </div>
+  </div>
+  <div class="entry-off">受控期未开放：校园页只显示原有磁贴。直达 <code>pages/lost-found/index</code> 时应看到「受控体验暂未开放」，不回显任何帖子内容。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 C · 直达页面在关闭态的表现</div>
+  <div class="nav"><div class="nav-title">失物招领</div><div class="nav-sub">受控体验</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-warn">暂未开放</span></div>
+    <div class="card-title">失物招领还在受控体验中</div>
+    <div class="card-desc">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">返回校园</div></div>
+  <div class="state-note">关闭态的判定在云函数入口做（返回 <code>forbidden</code>），页面只负责把该结果渲染成这一屏；不做「先展开再报错」。</div>
+</div></body></html>

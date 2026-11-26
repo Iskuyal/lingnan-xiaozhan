@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19 我的发布 · 个人状态与终态</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<body><div class="mock">
+  <p class="doc-title">19 我的发布 · 全状态与终态</p>
+  <p class="doc-caption"><span class="role role-a">A 发布者</span>补齐「我的发布」页签的状态集合：草稿 / 待认领 / 待核验 / 待对方确认 / 已结案 / 已关闭。草稿只有本人可见（缺陷 D2 的界面侧要求：非作者直达详情应被拒）。</p>
+
+  <div class="nav"><div class="nav-title">我的失物招领</div><div class="nav-sub">发布与认领都在这里跟进</div></div>
+  <div class="tab-line"><div class="tab on">我的发布（6）</div><div class="tab">我的认领（3）</div></div>
+
+  <div class="card" style="border-style:dashed">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-grey">草稿</span></div>
+    <div class="card-title">水杯（未写完）</div>
+    <div class="card-desc">只有你能看到这条草稿。</div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">继续编辑</div><div class="mini-btn mini-ghost">删除草稿</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-gold">待认领</span></div>
+    <div class="card-title">在一教 2 楼捡到一串钥匙</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span><span>2 条申请待处理</span></div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">处理申请</div><div class="mini-btn mini-ghost">关闭帖子</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-warn">待核验</span></div>
+    <div class="card-title">图书馆三楼捡到保温杯</div>
+    <div class="card-meta"><span>1 条申请待补充</span></div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">查看进度</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-brand">待对方确认</span></div>
+    <div class="card-title">食堂二楼捡到校园卡</div>
+    <div class="card-desc">你已确认交付，等待认领人确认接收。</div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-ghost">查看详情</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-ok">已结案</span></div>
+    <div class="card-title">三教捡到一副耳机</div>
+    <div class="card-meta"><span>11-20 结案</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge badge-lost">丢失</span><span class="pill pill-grey">已关闭</span></div>
+    <div class="card-title">宿舍区丢了水卡</div>
+    <div class="card-desc">关闭原因：已线下找回</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">空态 · 还没有发布过</div>
+  <div class="empty">
+    <div class="empty-icon">📝</div>
+    <div class="empty-text">还没有发布记录</div>
+    <div class="btn-row" style="margin-top:16px"><div class="btn btn-primary">+ 发布信息</div></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">非作者直达草稿详情（应被拒）</div>
+  <div class="nav"><div class="nav-title">帖子详情</div><div class="nav-sub">失物招领</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-grey">内容不可见</span></div>
+    <div class="card-title">这条信息不存在或已删除</div>
+    <div class="card-desc">它可能已被发布者删除，或尚未公开发布。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">回到列表</div></div>
+  <div class="state-note">当前实现的实际行为：<code>getPost</code> 不校验 status，旁观账号凭 postId 可直接读到草稿正文（已复现，见阶段记录 D2-1）；本屏是阶段 2 的期望行为。</div>
+</div></body></html>
