@@ -1,51 +1,91 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>24 我的认领 · 状态全景与可见性</title>
-<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<title>24 我的认领 · 状态全景与重进路径</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
 <body><div class="mock">
-  <p class="doc-title">24 我的认领 · 状态全景与三账号可见性</p>
-  <p class="doc-caption"><span class="role role-b">B 认领人</span>重进查状态的主屏。四态：待核验 / 需补充 / 仅自己已确认 / 已完成。认领人视角<b>不显示核验回答原文</b>（服务端投影为空），只显示进度与对方要求。末段是该页在 C 旁观者与越权直达下的对照。</p>
+  <p class="doc-title">24 我的认领 · <span class="role role-b">B 认领人</span>的重进路径与七种状态</p>
+  <p class="doc-caption"><b>这是 B 补 D1 的落点屏。</b>B 退出后不需要记住帖子编号：校园 → 失物招领 → 右上「我的」→「我的认领」。本屏逐态画出<b>已通过之后的三个分支</b>，因为它们决定下一步能不能操作：<b>① 已通过 · 双方均未确认</b> 与 <b>② 已通过 · 仅对方已确认</b> 可进入交接并点「我已接收」；<b>③ 已通过 · 仅自己已确认</b> 只能进只读进度，没有按钮。认领人视角<b>不显示核验回答原文</b>（服务端投影为空，`claims.ts:50`），只显示进度与对方要求。</p>
 
   <div class="tab-line"><div class="tab">我的发布（6）</div><div class="tab on">我的认领（4）</div></div>
 
+  <div class="screen-tag">状态 A · 待核验（刚提交，等 A 复核）</div>
   <div class="card">
     <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-warn">待核验</span></div>
-    <div class="card-title">图书馆三楼捡到一张校园卡</div>
+    <div class="card-title">在图书馆捡到一张校园卡</div>
     <div class="card-desc">已提交核验，等待发布者复核。</div>
     <div class="card-meta"><span>申请于 11-24 10:02</span><span>图书馆</span></div>
+    <div class="readonly-line">核验回答已提交，本人视角不回显原文。</div>
     <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-ghost">查看帖子</div></div>
   </div>
 
+  <div class="screen-tag">状态 B · 需补充（A 已提要求，B 可补）</div>
   <div class="card">
     <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-warn">需补充</span></div>
-    <div class="card-title">在一教 2 楼捡到一串钥匙</div>
+    <div class="card-title">在一教捡到一串钥匙</div>
     <div class="card-desc" style="color:var(--warn)">发布者要求补充：请再描述一个只有失主才知道的细节，例如挂绳上的字。</div>
     <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">补充核验信息</div><div class="mini-btn mini-ghost">查看帖子</div></div>
   </div>
 
+  <div class="divider"></div>
+  <div class="screen-tag">已通过之后的三个分支（本屏重点）</div>
+
+  <div class="screen-tag">状态 C① · 已通过 · 双方均未确认 → <b>可进入交接并点「我已接收」</b></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-ok">已通过</span></div>
+    <div class="card-title">在食堂捡到一副耳机</div>
+    <div class="card-desc">发布者已通过你的核验。双方都还没确认交接，你可以先确认接收。</div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-24 09:40</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认接收</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>发布者尚未确认交付</span></div>
+    </div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">去确认交接</div><div class="mini-btn mini-ghost">查看详情</div></div>
+  </div>
+  <div class="state-note">这是 B 最容易被卡住的一态：申请通过了，但列表里既没有「补充」也没有「已结案」。必须有「去确认交接」这个可点入口，否则 B 只能看到一条通过了的申请而无法推进。</div>
+
+  <div class="screen-tag">状态 C② · 已通过 · 仅对方已确认（A 已交付）→ <b>可进入交接并点「我已接收」</b></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-brand">等你确认</span></div>
+    <div class="card-title">在食堂捡到一副耳机</div>
+    <div class="card-desc">发布者已确认交付，等你确认接收后结案。</div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-24 09:40</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>发布者已确认交付</strong> · 11-24 18:00</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认接收</span></div>
+    </div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">我已接收</div><div class="mini-btn mini-ghost">查看详情</div></div>
+  </div>
+  <div class="state-note">这一态在卡片上直接给「我已接收」，也可以先进 22 屏状态 ③ 再点；两处写的是同一个 <code>claimantConfirmedAt</code>，不产生第二条申请。</div>
+
+  <div class="screen-tag">状态 C③ · 已通过 · 仅自己已确认（B 已接收，等 A）→ <b>只读进度</b></div>
   <div class="card">
     <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-brand">待对方确认</span></div>
-    <div class="card-title">食堂二楼捡到一副耳机</div>
-    <div class="card-desc">发布者已通过核验，你已确认接收，等待对方确认交付。</div>
+    <div class="card-title">在食堂捡到一副耳机</div>
+    <div class="card-desc">你已确认接收，等待发布者确认交付。</div>
     <div class="timeline">
-      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验通过</strong> · 11-24 10:02</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-24 09:40</span></div>
       <div class="tl-item"><span class="tl-dot done"></span><span><strong>你已确认接收</strong> · 11-24 18:11</span></div>
       <div class="tl-item"><span class="tl-dot now"></span><span>等待发布者确认交付</span></div>
     </div>
     <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-ghost">查看详情</div></div>
   </div>
+  <div class="state-note">自己确认过之后本侧<b>没有确认按钮</b>，只能查看详情（只读进度）；重进也不会把流程再推一次。这一态与 C② 的差别只在「谁已确认」，所以按钮必须按 confirm 字段投影，不能只看 claim 状态是不是 <code>accepted</code>。</div>
 
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 D · 已结案（双方都确认过）</div>
   <div class="card">
     <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-ok">已完成</span></div>
-    <div class="card-title">宿舍区捡到一串钥匙</div>
+    <div class="card-title">在宿舍区捡到一串钥匙</div>
     <div class="card-desc">双方已确认交接，帖子已结案。</div>
-    <div class="card-meta"><span>结案于 11-20 19:40</span></div>
+    <div class="card-meta"><span>结案于 11-20 19:40</span><span>宿舍区</span></div>
   </div>
 
+  <div class="screen-tag">状态 E · 已拒绝（终态）</div>
   <div class="card">
     <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-grey">已拒绝</span></div>
-    <div class="card-title">三教捡到一副耳机</div>
+    <div class="card-title">在三教捡到一副耳机</div>
     <div class="card-desc">发布者说明：核验信息不符。</div>
   </div>
 
@@ -60,10 +100,10 @@
 
   <div class="divider"></div>
 
-  <div class="screen-tag">失败态 · 读取失败不清空已有内容</div>
+  <div class="screen-tag">读取失败 · 不清空已有内容</div>
   <div class="note">失物招领服务暂时不可用，请稍后重试</div>
   <div class="btn-row"><div class="btn btn-plain">重新加载</div></div>
-  <div class="state-note">失败时保留上次成功读取的列表（若有），只在顶部插错误条；不刷成空白，避免认领人以为申请丢了。</div>
+  <div class="state-note">这是读取失败，可直接重试。失败时保留上次成功读取的列表（若有），只在顶部插错误条；不刷成空白，避免认领人以为申请丢了。写操作中断网走 22 屏状态 ⑤ 的「结果待核实」。</div>
 
   <div class="divider"></div>
 
@@ -78,10 +118,12 @@
 
   <table class="act-table">
     <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
-    <tr><td>我的认领 页签</td><td>B</td><td>我的失物招领</td><td>本屏（按 claim 状态分组）</td></tr>
-    <tr><td>补充核验信息</td><td>B（需补充）</td><td>认领卡片</td><td>补充表单（20 屏状态 B）</td></tr>
-    <tr><td>查看详情 / 查看帖子</td><td>B</td><td>认领卡片</td><td>拾获帖详情（16 屏状态 B）</td></tr>
+    <tr><td>我的认领 页签</td><td>B</td><td>我的失物招领</td><td>本屏（按 claim 状态 + 确认字段分组）</td></tr>
+    <tr><td>补充核验信息</td><td>B（需补充）</td><td>状态 B 卡片</td><td>补充表单（20 屏状态 B，默认留空）</td></tr>
+    <tr><td>去确认交接</td><td>B（已通过 · 双方未确认）</td><td>状态 C① 卡片</td><td>22 屏状态 ①（B 视角，主按钮「我已接收」）</td></tr>
+    <tr><td>我已接收</td><td>B（已通过 · 仅对方已确认）</td><td>状态 C② 卡片</td><td>写 <code>claimantConfirmedAt</code> → 22 屏状态 ④ 或 C③</td></tr>
+    <tr><td>查看详情 / 查看帖子</td><td>B（任意进行中状态）</td><td>各态卡片</td><td>拾获帖详情（16 屏状态 B）或交接只读（22 屏）</td></tr>
     <tr><td>去看看拾获信息</td><td>B</td><td>空态</td><td>拾获列表（14 屏状态 A）</td></tr>
-    <tr><td>重新加载</td><td>B</td><td>失败态</td><td>重查我的认领，保留旧内容</td></tr>
+    <tr><td>重新加载</td><td>B</td><td>读取失败态</td><td>重查我的认领，保留旧内容</td></tr>
   </table>
 </div></body></html>

@@ -2,41 +2,41 @@
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>20 补充核验 · B 重进并提交</title>
-<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
 <body><div class="mock">
   <p class="doc-title">20 补充核验 · <span class="role role-b">B 认领人</span>退出后重进并提交</p>
-  <p class="doc-caption">这条链的关键：B <b>不需要记住帖子编号</b>。重进路径是 校园 → 失物招领 → 右上「我的」→「我的认领」，在卡片上点「补充核验信息」回到同一申请。这是缺陷 D1 的界面修法；当前实现缺这条链路，B 退出后无处可回。</p>
+  <p class="doc-caption">这条链的关键：B <b>不需要记住帖子编号</b>。重进路径是 校园 → 失物招领 → 右上「我的」→「我的认领」，在卡片上点「补充核验信息」回到同一申请。这是缺陷 D1 的界面修法；当前实现缺这条链路，B 退出后无处可回。<b>补充表单默认留空</b>：服务端对认领人视角把 <code>evidence</code> 投影为空（`claims.ts:50`），页面不返回原回答，所以既不预填也不显示「你上次写了什么」。</p>
 
   <div class="screen-tag">状态 A · 重进的落点：我的认领（需补充在顶部）</div>
   <div class="nav"><div class="nav-title">我的失物招领</div><div class="nav-sub">发布与认领都在这里跟进</div></div>
   <div class="tab-line"><div class="tab">我的发布（1）</div><div class="tab on">我的认领（2）</div></div>
   <div class="card">
     <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-warn">需补充</span></div>
-    <div class="card-title">在一教 2 楼捡到一串钥匙</div>
+    <div class="card-title">在一教捡到一串钥匙</div>
     <div class="card-desc" style="color:var(--warn)">发布者要求补充：请再描述一个只有失主才知道的细节，例如挂绳上的字。</div>
     <div class="card-meta"><span>申请于 11-25 14:20</span><span>一教</span></div>
     <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">补充核验信息</div><div class="mini-btn mini-ghost">查看帖子</div></div>
   </div>
   <div class="card">
     <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-warn">待核验</span></div>
-    <div class="card-title">图书馆三楼捡到一张校园卡</div>
+    <div class="card-title">在图书馆捡到一张校园卡</div>
     <div class="card-desc">等待发布者核验。</div>
     <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-ghost">查看帖子</div></div>
   </div>
 
   <div class="divider"></div>
 
-  <div class="screen-tag">状态 B · 补充表单（带出原回答与发布者要求）</div>
-  <div class="nav"><div class="nav-title">补充核验信息</div><div class="nav-sub">在一教 2 楼捡到一串钥匙</div></div>
+  <div class="screen-tag">状态 B · 补充表单（默认留空，只带出发布者的要求）</div>
+  <div class="nav"><div class="nav-title">补充核验信息</div><div class="nav-sub">在一教捡到一串钥匙</div></div>
   <div class="note-info" style="background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn)">
     发布者的要求：请再描述一个只有失主才知道的细节，例如挂绳上的字。
   </div>
   <div class="form">
-    <div class="field"><div class="field-label"><span class="req">*</span> 你的核验回答（可修改）</div>
-      <textarea class="input textarea">蓝色挂绳，三把钥匙，其中一把是车钥匙；挂绳内侧缝了两个字的布标</textarea>
-      <div class="field-hint">补充后申请回到「待核验」，仍是同一条申请</div></div>
+    <div class="field"><div class="field-label"><span class="req">*</span> 你的核验回答</div>
+      <textarea class="input textarea" placeholder="重新填写这一轮的核验信息"></textarea>
+      <div class="field-hint">默认为空 · 补充后申请回到「待核验」，仍是同一条申请</div></div>
   </div>
-  <div class="private-box">你看到的是发布者的要求，不是对方的核验特征。平台不会告诉你答案对不对。</div>
+  <div class="private-box">你看到的是发布者的要求，不是对方的核验特征；平台也不会回显你上次提交的原文。答案是否正确不告诉你。</div>
   <div class="btn-row"><div class="btn btn-plain">取消</div><div class="btn btn-primary">提交补充</div></div>
 
   <div class="divider"></div>
@@ -49,21 +49,43 @@
       <div class="tl-item"><span class="tl-dot done"></span><span><strong>已补充核验信息</strong> · 11-25 17:02</span></div>
       <div class="tl-item"><span class="tl-dot now"></span><span>等待发布者复核</span></div>
     </div>
+    <div class="readonly-line">补充内容已提交，认领人视角不再回显原文。</div>
   </div>
   <div class="btn-row"><div class="btn btn-plain">返回我的认领</div></div>
 
   <div class="divider"></div>
 
-  <div class="screen-tag">状态 D · 失败重试（补充没送达）</div>
-  <div class="note">补充没有送达，请稍后重试。你的原回答仍是上次提交的内容。</div>
-  <div class="btn-row"><div class="btn btn-plain">稍后再试</div><div class="btn btn-primary">重新提交补充</div></div>
+  <div class="screen-tag">状态 D · 补充结果待核实（网络中断）</div>
+  <div class="card pending-verify">
+    <div class="card-head"><span class="pill pill-warn">结果待核实</span></div>
+    <div class="card-title">这次补充还没确认送达</div>
+    <div class="card-desc">网络中断，无法判断服务端是否已收到这次补充。请先刷新「我的认领」：卡片从「需补充」变回「待核验」就说明送到了；仍然显示「需补充」再重新提交。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">刷新我的认领</div><div class="btn btn-plain btn-locked">重新提交补充</div></div>
+  <div class="state-note">刷新后卡片状态是唯一判据；「重新提交补充」在刷新前禁用，因为同一 claimId 重试会覆盖内容，先刷新才能确认该不该覆盖。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 E · 校验拒绝（未提交 · 需修改）</div>
+  <div class="card valid-reject">
+    <div class="card-head"><span class="badge badge-warn">未提交 · 需修改</span></div>
+    <div class="card-desc">服务端明确拒绝：这次补充没有写入，申请仍是「需补充」。改完可以直接重交。</div>
+  </div>
+  <div class="form">
+    <div class="field"><div class="field-label"><span class="req">*</span> 你的核验回答</div>
+      <textarea class="input textarea err">太短了</textarea>
+      <div class="field-error">核验回答至少 8 个字，请描述具体特征</div></div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">修改后重新提交</div></div>
 
   <table class="act-table">
     <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
-    <tr><td>我的</td><td>A/B</td><td>失物招领列表页头</td><td>我的发布 / 我的认领</td></tr>
-    <tr><td>补充核验信息</td><td>B（需补充）</td><td>我的认领卡片</td><td>本屏补充表单（状态 B）</td></tr>
+    <tr><td>我的</td><td>A/B</td><td>失物招领列表页头</td><td>我的发布（23 屏）/ 我的认领（24 屏）</td></tr>
+    <tr><td>补充核验信息</td><td>B（需补充）</td><td>我的认领卡片 / 16 屏状态 B</td><td>本屏补充表单（状态 B）</td></tr>
     <tr><td>提交补充</td><td>B</td><td>补充表单</td><td><code>needs_more_info → pending</code>，同一 claimId</td></tr>
-    <tr><td>重新提交补充</td><td>B</td><td>失败态</td><td>同一 claimId 重试，幂等</td></tr>
+    <tr><td>刷新我的认领</td><td>B</td><td>结果待核实态</td><td>24 屏，核对卡片是否已变「待核验」</td></tr>
+    <tr><td>重新提交补充（刷新后可用）</td><td>B</td><td>结果待核实态</td><td>确认仍未提交后再提交</td></tr>
+    <tr><td>修改后重新提交</td><td>B</td><td>校验拒绝态</td><td>改完直接重交，无需刷新</td></tr>
     <tr><td>查看帖子</td><td>B</td><td>我的认领卡片</td><td>拾获帖详情（16 屏状态 B）</td></tr>
   </table>
 </div></body></html>

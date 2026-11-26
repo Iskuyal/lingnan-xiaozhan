@@ -1,0 +1,89 @@
+/* 阶段 1 第二次修订增补（13–24 屏）。
+ *
+ * 为什么再分一个文件：_mockup.css 是 01–12 的既有版式，_mockup-2.css 是 13–24 第一版的增补，
+ * 两者都不改，旧 PNG 才能保持可复现。本文件只被 13–24 引入。
+ *
+ * 13 屏要还原的是 miniprogram/pages/campus 的真实结构（u2-* 与 campus-*），因此这里按
+ * miniprogram/styles/ui.wxss 与 miniprogram/pages/campus/index.wxss 的同名类还原数值，
+ * 不新造页面骨架：页头、学校卡、工具网格、校园资讯、学校资料、底栏都在原位。
+ */
+
+/* ---------- 完整校园页复刻（13、26 屏） ---------- */
+.app-cmp { width: 100%; max-width: 390px; background: #f5f6f8; }
+.app-cmp .u2-page { min-height: 0; padding: 22px 20px 26px; }
+.u2-kicker { color: var(--brand); font-size: 12px; font-weight: 650; line-height: 1.7; }
+.u2-h1 { margin: 6px 0 0; font-size: 29px; line-height: 1.35; font-weight: 750; letter-spacing: -0.4px; }
+.u2-card { padding: 20px; border-radius: 18px; background: #ffffff; }
+.u2-card + .u2-card { margin-top: 12px; }
+.u2-card-title { font-size: 15px; line-height: 1.5; font-weight: 650; }
+.u2-body { font-size: 14px; line-height: 1.85; }
+.u2-xs { font-size: 11px; line-height: 1.7; }
+.u2-muted { color: var(--text-2); }
+
+.campus-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.campus-head-main { flex: 1; min-width: 0; }
+.campus-gate { flex: none; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 18px; background: #ffffff; }
+.campus-gate-img { width: 30px; height: 30px; display: block; }
+.campus-school { display: flex; align-items: center; gap: 15px; }
+.campus-mark { flex: none; width: 55px; height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 15px 15px 23px 23px; background: var(--brand); color: #fff; font-size: 24px; }
+.campus-school-main { flex: 1; min-width: 0; }
+
+.u2-section { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 24px 0 12px; min-height: 44px; }
+.u2-section-title { font-size: 18px; line-height: 1.45; font-weight: 700; }
+.u2-text-link { display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; color: var(--brand); font-size: 13px; }
+
+.campus-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.campus-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  min-height: 132px; padding: 18px; box-sizing: border-box;
+  border-radius: 16px; background: #ffffff;
+}
+.campus-tile .u2-icon { width: 36px; height: 36px; margin-bottom: 8px; border-radius: 10px; }
+.u2-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 13px; background: var(--brand-soft, #fff0ef); }
+.u2-icon-img { width: 24px; height: 24px; display: block; }
+.u2-row-title { font-size: 15px; line-height: 1.5; font-weight: 650; }
+.u2-row-sub { margin-top: 4px; color: var(--text-2); font-size: 12px; line-height: 1.65; }
+.campus-tile .u2-row-sub { margin-top: 2px; }
+
+.u2-list { padding: 0 16px; border-radius: 18px; background: #ffffff; }
+.u2-row { display: flex; align-items: center; gap: 13px; min-height: 78px; padding: 14px 0; }
+.u2-row + .u2-row { border-top: 1px solid #ececef; }
+.u2-row-main { flex: 1; min-width: 0; }
+.u2-chev { flex: none; color: var(--text-3); font-size: 20px; line-height: 1; }
+.u2-source { margin-top: 14px; padding-top: 13px; border-top: 1px solid #ececef; color: var(--text-2); font-size: 12px; line-height: 1.8; }
+.u2-source-line + .u2-source-line { margin-top: 4px; }
+.u2-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; padding: 12px 16px; box-sizing: border-box; border: 1px solid transparent; border-radius: 12px; font-size: 15px; font-weight: 650; }
+.u2-btn-secondary { border-color: #ded4cf; background: #ffffff; color: var(--text); }
+
+/* 底栏：四个主导航，沿用既有图标形状（今天 / 课表 / 学习 / 校园） */
+.tabbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 8px 10px 10px; background: #ffffff; border-top: 1px solid #ececef; }
+.tabbar-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 50px; color: var(--text-2); font-size: 10px; line-height: 1.2; }
+.tabbar-item.on { color: var(--brand); font-weight: 650; }
+.tabbar-item svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- 筛选与类别：320px 下必须整行可见可选 ----------
+ * 第一版用 .filter-row（overflow:hidden），320px 时第五个类别「其他」会被裁掉。
+ * 改为换行容器：不裁切、不横向滚动，每个类别都完整可见且盒高 ≥ 44px。
+ */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 16px 0; align-items: center; }
+.chip-row .filter-label { flex: none; }
+.chip-row .chip { min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; padding: 0 12px; }
+
+/* ---------- 写操作的两种失败，互不混用 ----------
+ * 「结果待核实」= 网络中断，不知道服务端有没有写成功 → 先刷新。
+ * 「未提交·需修改」= 服务端明确拒绝校验 → 内容没写库，改完直接重交。
+ */
+.pending-verify { border-color: var(--warn-line); background: #fffaf2; }
+.pending-verify .card-title { color: var(--warn); }
+.valid-reject { border-color: var(--brand); background: #fffdfd; }
+.btn-locked { border-style: dashed; color: var(--text-3); background: #f7f4f1; }
+.btn-locked::after { content: '（刷新后可用）'; font-size: 11px; font-weight: 400; }
+
+/* 输入与授权控件：触控面 ≥ 44px（第一版只约束了按钮与胶囊） */
+.input { min-height: 44px; box-sizing: border-box; }
+.textarea { min-height: 88px; }
+.check-row { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 11px 0; box-sizing: border-box; font-size: 12px; color: var(--text-2); line-height: 1.6; }
+.check-box { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 1px solid var(--brand); border-radius: 5px; color: var(--brand); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+
+/* 只读状态块：已确认过的一方不再出现可点按钮 */
+.readonly-line { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--text-2); }

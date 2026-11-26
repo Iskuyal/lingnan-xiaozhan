@@ -1,81 +1,200 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>13 校园入口 · 受控第三张卡片三态</title>
-<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
-<body><div class="mock">
-  <p class="doc-title">13 校园入口 · 受控第三张卡片（可见 / 隐藏 / 直达被拒）</p>
-  <p class="doc-caption">沿用现有校园页版式：<code>.campus-tools</code> 是 2 列 grid，<code>.campus-tile</code> 是纵向 flex、<code>min-height:132px</code>、内边距 18px、图标 36×36。失物招领作为第三张卡片进入同一 grid（奇数格自然占左列），不新增 tab、不改既有两张卡片的尺寸与顺序。上一版曾把磁贴画成横排、并放入「办事指南」占位，本版按现有页面去掉该占位。</p>
+<title>13 校园页 · 受控第三张卡片（三态）</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
+<body class="cmp"><div class="mock">
+  <p class="doc-title">13 校园页 · 受控第三张卡片（已授权可见 / 未授权隐藏 / 直达被拒）</p>
+  <p class="doc-caption">底稿是现有校园页的完整稿：页头（<code>在岭南，发现日常</code> + 「校园里的事。」+ 校门图标）、学校卡、工具网格、校园资讯、学校资料、底栏四 tab 全部在原位，既有图标沿用 <code>assets/ui-v2/</code> 的 <code>v2-dept</code>、<code>v2-calendar</code>、<code>v2-gate</code> 与 <code>assets/lost-found.svg</code>。<b>只加第三张卡片</b>：进入同一个 <code>.campus-tools</code> 2 列 grid（奇数格占左列），不动既有两张卡片的尺寸、顺序与文案。未授权时这张卡片不渲染、不留占位。</p>
 
   <div class="screen-tag">状态 1 · 已授权账号：三张卡片（失物招领占第三格）</div>
-  <div class="nav">
-    <div class="nav-title">校园</div>
-    <div class="nav-sub">在岭南，发现日常</div>
-  </div>
-  <div class="card" style="padding:0;background:transparent;border:none">
-    <div class="card-title" style="margin:14px 16px 0">先找到你需要的</div>
-    <div class="campus-tools">
-      <div class="campus-tile">
-        <div class="tile-icon">🏛</div>
-        <div class="tile-title">学生部门</div>
-        <div class="tile-sub">认识组织，依据资料提问</div>
+  <div class="app-cmp">
+    <div class="u2-page">
+      <div class="campus-head">
+        <div class="campus-head-main">
+          <div class="u2-kicker">在岭南，发现日常</div>
+          <div class="u2-h1">校园里的事。</div>
+        </div>
+        <div class="campus-gate"><svg class="campus-gate-img" viewBox="0 0 24 24" fill="none" stroke="#c41c23" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 8.4Q12 3.8 20.6 8.4"/><path d="M6.4 7.8v12M17.6 7.8v12"/><path d="M9.2 19.8v-5.6Q12 11.2 14.8 14.2v5.6"/></svg></div>
       </div>
-      <div class="campus-tile">
-        <div class="tile-icon">📅</div>
-        <div class="tile-title">校历与考试</div>
-        <div class="tile-sub">日期、适用范围与出处</div>
+
+      <div class="u2-card campus-school">
+        <div class="campus-mark">岭</div>
+        <div class="campus-school-main">
+          <div class="u2-card-title">广东岭南职业技术学院</div>
+          <div class="u2-xs u2-muted">校园资料与日常工具</div>
+          <div class="u2-xs u2-muted">学生参赛作品 · 非学校官方应用</div>
+        </div>
       </div>
-      <div class="campus-tile" style="border-color:var(--brand)">
-        <div class="tile-icon">🔎</div>
-        <div class="tile-title">失物招领</div>
-        <div class="tile-sub">发布拾获或丢失信息</div>
+
+      <div class="u2-section"><div class="u2-section-title">先找到你需要的</div></div>
+      <div class="campus-tools">
+        <div class="campus-tile">
+          <div class="u2-icon"><svg class="u2-icon-img" viewBox="0 0 24 24" fill="none" stroke="#c41c23" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.4" cy="8.4" r="2.9"/><path d="M3.8 20v-2.6a5.6 5.6 0 0 1 11.2 0V20"/><path d="M16 5.6a2.8 2.8 0 0 1 0 5.6M20.2 20v-2.6a5.4 5.4 0 0 0-2.8-4.7"/></svg></div>
+          <div class="u2-row-title">学生部门</div>
+          <div class="u2-row-sub">认识组织，依据资料提问</div>
+        </div>
+        <div class="campus-tile">
+          <div class="u2-icon"><svg class="u2-icon-img" viewBox="0 0 24 24" fill="none" stroke="#c41c23" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.8" y="5.6" width="16.4" height="14.6" rx="1.6"/><path d="M8.4 3.4v3.4M15.6 3.4v3.4M3.8 10.4h16.4"/></svg></div>
+          <div class="u2-row-title">校历与考试</div>
+          <div class="u2-row-sub">日期、适用范围与出处</div>
+        </div>
+        <div class="campus-tile">
+          <div class="u2-icon"><svg class="u2-icon-img" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="10.2" cy="10.2" r="6.2" fill="none" stroke="#c69a28" stroke-width="2"/><path d="M15 15 L20.4 20.4" stroke="#c69a28" stroke-width="2" stroke-linecap="round"/><path d="M10.2 7.6 v5.2 M7.6 10.2 h5.2" stroke="#a67f1c" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+          <div class="u2-row-title">失物招领</div>
+          <div class="u2-row-sub">发布拾获或丢失信息</div>
+        </div>
+      </div>
+
+      <div class="u2-section">
+        <div class="u2-section-title">校园资讯</div>
+        <div class="u2-text-link">全部资讯 →</div>
+      </div>
+      <div class="u2-list">
+        <div class="u2-row">
+          <div class="u2-row-main"><div class="u2-row-title">把课堂所学，带进实践现场</div><div class="u2-row-sub">11-20</div></div>
+          <span class="u2-chev">›</span>
+        </div>
+        <div class="u2-row">
+          <div class="u2-row-main"><div class="u2-row-title">本周校园活动安排</div><div class="u2-row-sub">11-18</div></div>
+          <span class="u2-chev">›</span>
+        </div>
+      </div>
+      <div class="u2-source" style="margin:10px 16px 0;border-top:none;padding-top:0">
+        <div class="u2-source-line">来源：学校官网 · 最近写入 11-20 08:12</div>
+        <div class="u2-source-line">内容由云函数从官网同步，不是实时更新；详情页可复制原文链接核对。</div>
+      </div>
+
+      <div class="u2-section"><div class="u2-section-title">学校资料</div></div>
+      <div class="u2-card">
+        <div class="u2-body">学校设广州、清远两个校区，专业覆盖大健康、电子信息、智能制造、财经商贸与文化艺术等领域。</div>
+        <div class="u2-source">
+          <div class="u2-source-line">资料来源：学校官网简介</div>
+          <div class="u2-source-line">核查于 2026-09-17 · 广州、清远</div>
+        </div>
+        <button class="u2-btn u2-btn-secondary" style="margin-top:12px">复制学校官网链接</button>
       </div>
     </div>
+    <nav class="tabbar">
+      <a class="tabbar-item"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9"/></svg><span>今天</span></a>
+      <a class="tabbar-item"><svg viewBox="0 0 24 24"><path d="M4 5h16v16H4zM7 3v4M17 3v4M4 10h16M8 14h2M14 14h2M8 18h2"/></svg><span>课表</span></a>
+      <a class="tabbar-item"><svg viewBox="0 0 24 24"><path d="M3 4c4-1 7 0 9 2v15c-2-2-5-3-9-2ZM21 4c-4-1-7 0-9 2v15c2-2 5-3 9-2Z"/></svg><span>学习</span></a>
+      <a class="tabbar-item on"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-7h6v7M3 10l9-7 9 7"/></svg><span>校园</span></a>
+    </nav>
   </div>
-  <div class="state-note">第三格为空缺时的对齐方式与既有 grid 一致；卡片高 132px、触控面整体可点，满足 44px 下限。</div>
+  <div class="state-note">第三格与原两格同 grid、同 <code>min-height:132px</code>、同内边距；图标沿用仓库已有的 <code>assets/lost-found.svg</code>（放大镜加号，金色），不新画图标。卡片整体可点，触控面 ≥ 132px。</div>
 
   <div class="divider"></div>
 
-  <div class="screen-tag">状态 2 · 未授权账号 / 受控配置未开：只有原两张卡片</div>
-  <div class="nav">
-    <div class="nav-title">校园</div>
-    <div class="nav-sub">在岭南，发现日常</div>
-  </div>
-  <div class="card" style="padding:0;background:transparent;border:none">
-    <div class="card-title" style="margin:14px 16px 0">先找到你需要的</div>
-    <div class="campus-tools">
-      <div class="campus-tile">
-        <div class="tile-icon">🏛</div>
-        <div class="tile-title">学生部门</div>
-        <div class="tile-sub">认识组织，依据资料提问</div>
+  <div class="screen-tag">状态 2 · 未授权账号 / 受控配置未开：只有原两张卡片，其余版面完全相同</div>
+  <div class="app-cmp">
+    <div class="u2-page">
+      <div class="campus-head">
+        <div class="campus-head-main">
+          <div class="u2-kicker">在岭南，发现日常</div>
+          <div class="u2-h1">校园里的事。</div>
+        </div>
+        <div class="campus-gate"><svg class="campus-gate-img" viewBox="0 0 24 24" fill="none" stroke="#c41c23" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 8.4Q12 3.8 20.6 8.4"/><path d="M6.4 7.8v12M17.6 7.8v12"/><path d="M9.2 19.8v-5.6Q12 11.2 14.8 14.2v5.6"/></svg></div>
       </div>
-      <div class="campus-tile">
-        <div class="tile-icon">📅</div>
-        <div class="tile-title">校历与考试</div>
-        <div class="tile-sub">日期、适用范围与出处</div>
+
+      <div class="u2-card campus-school">
+        <div class="campus-mark">岭</div>
+        <div class="campus-school-main">
+          <div class="u2-card-title">广东岭南职业技术学院</div>
+          <div class="u2-xs u2-muted">校园资料与日常工具</div>
+          <div class="u2-xs u2-muted">学生参赛作品 · 非学校官方应用</div>
+        </div>
+      </div>
+
+      <div class="u2-section"><div class="u2-section-title">先找到你需要的</div></div>
+      <div class="campus-tools">
+        <div class="campus-tile">
+          <div class="u2-icon"><svg class="u2-icon-img" viewBox="0 0 24 24" fill="none" stroke="#c41c23" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.4" cy="8.4" r="2.9"/><path d="M3.8 20v-2.6a5.6 5.6 0 0 1 11.2 0V20"/><path d="M16 5.6a2.8 2.8 0 0 1 0 5.6M20.2 20v-2.6a5.4 5.4 0 0 0-2.8-4.7"/></svg></div>
+          <div class="u2-row-title">学生部门</div>
+          <div class="u2-row-sub">认识组织，依据资料提问</div>
+        </div>
+        <div class="campus-tile">
+          <div class="u2-icon"><svg class="u2-icon-img" viewBox="0 0 24 24" fill="none" stroke="#c41c23" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.8" y="5.6" width="16.4" height="14.6" rx="1.6"/><path d="M8.4 3.4v3.4M15.6 3.4v3.4M3.8 10.4h16.4"/></svg></div>
+          <div class="u2-row-title">校历与考试</div>
+          <div class="u2-row-sub">日期、适用范围与出处</div>
+        </div>
+      </div>
+
+      <div class="u2-section">
+        <div class="u2-section-title">校园资讯</div>
+        <div class="u2-text-link">全部资讯 →</div>
+      </div>
+      <div class="u2-list">
+        <div class="u2-row">
+          <div class="u2-row-main"><div class="u2-row-title">把课堂所学，带进实践现场</div><div class="u2-row-sub">11-20</div></div>
+          <span class="u2-chev">›</span>
+        </div>
+        <div class="u2-row">
+          <div class="u2-row-main"><div class="u2-row-title">本周校园活动安排</div><div class="u2-row-sub">11-18</div></div>
+          <span class="u2-chev">›</span>
+        </div>
+      </div>
+      <div class="u2-source" style="margin:10px 16px 0;border-top:none;padding-top:0">
+        <div class="u2-source-line">来源：学校官网 · 最近写入 11-20 08:12</div>
+        <div class="u2-source-line">内容由云函数从官网同步，不是实时更新；详情页可复制原文链接核对。</div>
+      </div>
+
+      <div class="u2-section"><div class="u2-section-title">学校资料</div></div>
+      <div class="u2-card">
+        <div class="u2-body">学校设广州、清远两个校区，专业覆盖大健康、电子信息、智能制造、财经商贸与文化艺术等领域。</div>
+        <div class="u2-source">
+          <div class="u2-source-line">资料来源：学校官网简介</div>
+          <div class="u2-source-line">核查于 2026-09-17 · 广州、清远</div>
+        </div>
+        <button class="u2-btn u2-btn-secondary" style="margin-top:12px">复制学校官网链接</button>
       </div>
     </div>
+    <nav class="tabbar">
+      <a class="tabbar-item"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9"/></svg><span>今天</span></a>
+      <a class="tabbar-item"><svg viewBox="0 0 24 24"><path d="M4 5h16v16H4zM7 3v4M17 3v4M4 10h16M8 14h2M14 14h2M8 18h2"/></svg><span>课表</span></a>
+      <a class="tabbar-item"><svg viewBox="0 0 24 24"><path d="M3 4c4-1 7 0 9 2v15c-2-2-5-3-9-2ZM21 4c-4-1-7 0-9 2v15c2-2 5-3 9-2Z"/></svg><span>学习</span></a>
+      <a class="tabbar-item on"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-7h6v7M3 10l9-7 9 7"/></svg><span>校园</span></a>
+    </nav>
   </div>
-  <div class="entry-off">隐藏策略：不渲染第三张卡片，也不留空格与占位说明。受控期未开放不向未授权账号暴露「有这个功能」。</div>
+  <div class="entry-off">隐藏策略：第三张卡片<b>不渲染</b>，也不留空格、不留「敬请期待」占位。受控期不向未授权账号暴露「有这个功能」。两格仍在同一 2 列 grid，左右对齐不变。</div>
 
   <div class="divider"></div>
 
-  <div class="screen-tag">状态 3 · 未授权账号直达页面：被拒且不返回任何帖子数据</div>
-  <div class="nav">
-    <div class="nav-title">失物招领</div>
-    <div class="nav-sub">受控体验</div>
+  <div class="screen-tag">状态 3 · 未授权账号直达页面：被拒，且不返回任何帖子数据</div>
+  <div class="app-cmp">
+    <div class="u2-page">
+      <div class="campus-head">
+        <div class="campus-head-main">
+          <div class="u2-kicker">失物招领 · 受控体验</div>
+          <div class="u2-h1">暂未开放。</div>
+        </div>
+      </div>
+      <div class="u2-card u2-card-line">
+        <div class="u2-card-title">失物招领还在受控体验中</div>
+        <div class="u2-card-copy">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</div>
+      </div>
+      <div class="u2-card u2-card-line">
+        <div class="u2-source" style="margin:0;padding-top:0;border-top:none">
+          <div class="u2-source-line">服务端返回 <code>failureClass: forbidden</code>：列表与详情都不返回数据。</div>
+        </div>
+      </div>
+      <button class="u2-btn u2-btn-secondary" style="margin-top:12px">返回校园</button>
+    </div>
+    <nav class="tabbar">
+      <a class="tabbar-item"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9"/></svg><span>今天</span></a>
+      <a class="tabbar-item"><svg viewBox="0 0 24 24"><path d="M4 5h16v16H4zM7 3v4M17 3v4M4 10h16M8 14h2M14 14h2M8 18h2"/></svg><span>课表</span></a>
+      <a class="tabbar-item"><svg viewBox="0 0 24 24"><path d="M3 4c4-1 7 0 9 2v15c-2-2-5-3-9-2ZM21 4c-4-1-7 0-9 2v15c2-2 5-3 9-2Z"/></svg><span>学习</span></a>
+      <a class="tabbar-item on"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-7h6v7M3 10l9-7 9 7"/></svg><span>校园</span></a>
+    </nav>
   </div>
-  <div class="card">
-    <div class="card-head"><span class="pill pill-warn">暂未开放</span></div>
-    <div class="card-title">失物招领还在受控体验中</div>
-    <div class="card-desc">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</div>
-  </div>
-  <div class="btn-row"><div class="btn btn-plain">返回校园</div></div>
-  <div class="state-note">判定在云函数入口：配置关闭或账号未授权时,任何 action 都返回 <code>forbidden</code>，列表与详情不返回数据。页面只把该结果渲染成本屏，不做「先展开再报错」。</div>
+  <div class="state-note">判定在云函数入口：受控配置关闭或账号未授权时，任何 action 都返回 <code>forbidden</code>，页面只把这个结果渲染成本屏，不做「先展开再报错」；直连深链也走同一条拒绝路径，不泄露帖子数量或标题。</div>
 
   <table class="act-table">
     <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
-    <tr><td>失物招领卡片</td><td>已授权</td><td>校园页第三格</td><td><code>/pages/lost-found/index</code> → 列表（状态 1）</td></tr>
-    <tr><td>返回校园</td><td>任意</td><td>直达被拒页</td><td>回到校园页（状态 2，无第三张卡片）</td></tr>
+    <tr><td>失物招领卡片</td><td>已授权</td><td>校园页第三格</td><td><code>/pages/lost-found/index</code> → 拾获列表（14 屏状态 A）</td></tr>
+    <tr><td>学生部门 / 校历与考试</td><td>任意</td><td>校园页第一、二格</td><td>原有路由，本轮不改</td></tr>
+    <tr><td>全部资讯 →</td><td>任意</td><td>校园资讯区块</td><td>原资讯列表，本轮不改</td></tr>
+    <tr><td>返回校园</td><td>任意</td><td>直达被拒页</td><td>校园页（状态 2，无第三张卡片）</td></tr>
+    <tr><td>底栏 今天 / 课表 / 学习 / 校园</td><td>任意</td><td>四 tab</td><td>原四个 tab，失物招领不占 tab</td></tr>
   </table>
 </div></body></html>

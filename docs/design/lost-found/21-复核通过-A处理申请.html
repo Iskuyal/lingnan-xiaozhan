@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>21 复核通过 · A 处理补充后的申请</title>
-<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
 <body><div class="mock">
   <p class="doc-title">21 复核通过 · <span class="role role-a">A 发布者</span>看到补充内容并通过</p>
-  <p class="doc-caption">B 补充后申请回到「待核验」，A 在同一帖的申请列表里看到新回答。通过时给确认弹窗，弹窗文案不出现「已确认是你的物品」这类系统裁定语。通过之后才出现交接确认入口。</p>
+  <p class="doc-caption">B 补充后申请回到「待核验」，A 在同一帖的申请列表里看到新回答。通过时给确认弹窗，弹窗文案不出现「已确认是你的物品」这类系统裁定语。通过之后才出现交接确认入口。本屏的失败同样按「结果待核实 / 未提交需修改」两类分开。</p>
 
   <div class="screen-tag">状态 A · 补充已到，待复核</div>
-  <div class="nav"><div class="nav-title">认领申请</div><div class="nav-sub">在一教 2 楼捡到一串钥匙 · 待核验</div></div>
+  <div class="nav"><div class="nav-title">认领申请</div><div class="nav-sub">在一教捡到一串钥匙 · 待核验</div></div>
   <div class="card">
     <div class="row-between"><span class="pill pill-warn">待核验 · 已补充</span><span class="card-meta" style="margin:0">11-25 17:02</span></div>
     <div class="kv"><b>关系说明：</b>本人遗失</div>
@@ -41,16 +41,31 @@
 
   <div class="divider"></div>
 
-  <div class="screen-tag">状态 D · 通过失败（可重试）</div>
-  <div class="note">这次操作没有送达，请稍后重试。申请仍是「待核验」。</div>
-  <div class="btn-row"><div class="btn btn-plain">稍后再试</div><div class="btn btn-primary">重新通过</div></div>
+  <div class="screen-tag">状态 D · 审核结果待核实（网络中断）</div>
+  <div class="card pending-verify">
+    <div class="card-head"><span class="pill pill-warn">结果待核实</span></div>
+    <div class="card-title">这次通过还没确认生效</div>
+    <div class="card-desc">网络中断，无法判断服务端是否已记录通过。请先刷新申请列表：卡片已显示「已通过」就说明生效了；仍是「待核验」再重新通过。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">刷新申请列表</div><div class="btn btn-plain btn-locked">重新通过</div></div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 E · 校验拒绝（未提交 · 需修改）</div>
+  <div class="card valid-reject">
+    <div class="card-head"><span class="badge badge-warn">未提交 · 需修改</span></div>
+    <div class="card-desc">服务端明确拒绝：这条申请当前状态不允许通过（可能已被拒绝或已过期）。申请状态没有改变。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">刷新申请列表</div></div>
+  <div class="state-note">这是业务状态冲突而不是网络不明，页面把服务端返回的 <code>conflict</code> 原文显示出来，并引导刷新看最新状态；不提供「重试通过」，因为重试不会成功。</div>
 
   <table class="act-table">
     <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
     <tr><td>通过</td><td>A（帖主）</td><td>申请卡片 / 弹窗</td><td><code>pending → accepted</code>，帖子保持 <code>verifying</code></td></tr>
-    <tr><td>再次要求补充</td><td>A</td><td>申请卡片</td><td><code>pending → needs_more_info</code>，可重复</td></tr>
-    <tr><td>拒绝</td><td>A</td><td>申请卡片</td><td><code>pending → rejected</code>（终态）</td></tr>
-    <tr><td>去确认交接</td><td>A</td><td>已通过卡片</td><td>交接确认（22 屏，A 视角）</td></tr>
-    <tr><td>重新通过</td><td>A</td><td>失败态</td><td>同一 claimId 重试，幂等</td></tr>
+    <tr><td>再次要求补充</td><td>A</td><td>申请卡片</td><td>写新 <code>reviewerNote</code>，可重复</td></tr>
+    <tr><td>拒绝</td><td>A</td><td>申请卡片</td><td><code>pending / needs_more_info → rejected</code>（终态）</td></tr>
+    <tr><td>去确认交接</td><td>A</td><td>已通过卡片</td><td>交接确认（22 屏状态 ①）</td></tr>
+    <tr><td>刷新申请列表</td><td>A</td><td>结果待核实 / 校验拒绝</td><td>重查本屏状态</td></tr>
+    <tr><td>重新通过（刷新后可用）</td><td>A</td><td>结果待核实态</td><td>确认仍未生效后再通过</td></tr>
   </table>
 </div></body></html>

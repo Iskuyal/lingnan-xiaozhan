@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>17 文本发布 · 两段输入与失败重试</title>
-<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"></head>
+<title>17 文本发布 · 两段输入与两类失败</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
 <body><div class="mock">
   <p class="doc-title">17 文本发布 · 公开描述与核验特征分两段</p>
-  <p class="doc-caption">首版不做图片上传，图面直接标注后置，避免用户以为漏了入口。公开描述任何人可见；核验特征只有发布者与服务端可见，且<b>不进候选解释</b>。类别沿用现有枚举。联系方式拦截由服务端执行，页面原样显示服务端文案。第三段是半途失败后的重试状态，用同一草稿编号避免重复发布。</p>
+  <p class="doc-caption">首版不做图片上传，图面直接标注后置，避免用户以为漏了入口。公开描述任何人可见；核验特征只有发布者与服务端可见，且<b>不进候选解释</b>。类别沿用现有枚举。<b>失败分两类，不混用</b>：网络中断 →「结果待核实」，先刷新，服务端确认仍未提交才允许重试；服务端明确的校验拒绝 →「未提交 · 需修改」，内容确定没写库，改完直接重交。</p>
 
   <div class="screen-tag">状态 A · 正常填写</div>
   <div class="nav"><div class="nav-title">发布信息</div><div class="nav-sub">公开可见的信息与他人才知道的信息分两段填</div></div>
@@ -13,24 +13,24 @@
 
   <div class="form">
     <div class="field"><div class="field-label"><span class="req">*</span> 类别</div>
-      <div class="filter-row" style="margin:0"><span class="chip on">钥匙</span><span class="chip">校园卡</span><span class="chip">证件</span><span class="chip">电子设备</span><span class="chip">其他</span></div>
+      <div class="chip-row" style="margin:0"><span class="chip on">钥匙</span><span class="chip">校园卡</span><span class="chip">证件</span><span class="chip">电子设备</span><span class="chip">其他</span></div>
     </div>
     <div class="field"><div class="field-label"><span class="req">*</span> 标题</div>
-      <input class="input" value="在一教 2 楼捡到一串钥匙">
+      <input class="input" value="在一教捡到一串钥匙">
       <div class="field-hint">最多 30 字，不要写联系方式</div></div>
     <div class="field"><div class="field-label"><span class="req">*</span> 公开描述</div>
-      <textarea class="input textarea">蓝色挂绳，共三把，已交给一教值班室保管。</textarea>
-      <div class="field-hint">最多 500 字 · 手机号、微信号会被服务端拒绝</div></div>
+      <textarea class="input textarea">蓝色挂绳，共三把，其中一把是车钥匙。</textarea>
+      <div class="field-hint">最多 500 字 · 手机号、微信号会被服务端拒绝；不要写楼层、座位或具体保管位置</div></div>
     <div class="field"><div class="field-label"><span class="req">*</span> 日期与时段</div>
-      <div class="filter-row" style="margin:0"><span class="chip on">11-25</span><span class="chip on">下午</span><span class="chip">上午</span><span class="chip">晚上</span></div>
+      <div class="chip-row" style="margin:0"><span class="chip on">11-25</span><span class="chip on">下午</span><span class="chip">上午</span><span class="chip">中午</span><span class="chip">晚上</span></div>
       <div class="field-hint">只到「日期 + 时段」，不要求精确时刻</div></div>
     <div class="field"><div class="field-label"><span class="req">*</span> 区域</div>
-      <div class="filter-row" style="margin:0"><span class="chip on">一教</span><span class="chip">图书馆</span><span class="chip">食堂</span><span class="chip">宿舍区</span></div>
+      <div class="chip-row" style="margin:0"><span class="chip on">一教</span><span class="chip">图书馆</span><span class="chip">食堂</span><span class="chip">宿舍区</span></div>
       <div class="field-hint">只到楼宇或片区，不填具体教室与门牌</div></div>
   </div>
 
   <div class="private-box" style="margin:12px 16px 0">
-    <strong>只有你和核验方能看到：</strong>下一栏填写的核验特征。它不会出现在列表、详情公开区与候选人解释里。
+    <strong>只有你和核验方能看到：</strong>下一栏填写的核验特征。它不会出现在列表、详情公开区与候选解释里。
   </div>
 
   <div class="form">
@@ -40,41 +40,51 @@
     <div class="field"><div class="field-label">图片</div>
       <div class="entry-off">首版不做图片上传：存储权限、审核与隐私遮挡另行决策</div></div>
     <div class="field"><div class="field-label"><span class="req">*</span> 授权</div>
-      <div class="field-hint">☑ 我确认以上内容不含真实证件号、联系方式与精确住址</div></div>
+      <div class="check-row"><span class="check-box">✓</span><span>我确认以上内容不含真实证件号、联系方式与精确位置</span></div></div>
   </div>
 
   <div class="btn-row"><div class="btn btn-plain">存草稿</div><div class="btn btn-primary">发布</div></div>
 
   <div class="divider"></div>
 
-  <div class="screen-tag">状态 B · 半途失败后重试（草稿保留，用同一编号）</div>
-  <div class="nav"><div class="nav-title">发布信息</div><div class="nav-sub">草稿已保存，发布失败可重试</div></div>
-  <div class="note">发布没有成功：失物招领服务暂时不可用，请稍后重试。你填写的内容已存为草稿，不会丢失。</div>
-  <div class="form">
-    <div class="field"><div class="field-label">标题</div><input class="input" value="在一教 2 楼捡到一串钥匙" disabled></div>
-    <div class="field"><div class="field-label">草稿编号</div><input class="input" value="post-…（服务端返回，重试沿用）" disabled></div>
+  <div class="screen-tag">状态 B · 网络中断 →「结果待核实」（先刷新，确认未提交才可重试）</div>
+  <div class="nav"><div class="nav-title">发布信息</div><div class="nav-sub">这次发布的结果还没确认</div></div>
+  <div class="card pending-verify">
+    <div class="card-head"><span class="pill pill-warn">结果待核实</span></div>
+    <div class="card-title">这次发布的结果还没确认</div>
+    <div class="card-desc">网络在提交过程中中断，无法判断服务端是否已经写入。请先刷新查看「我的发布」，确认没有这条帖子之后再重新发布。</div>
   </div>
-  <div class="btn-row"><div class="btn btn-plain">稍后再试</div><div class="btn btn-primary">重新发布</div></div>
-  <div class="state-note">重试沿用同一草稿编号；服务端按版本号校验，重复提交返回 <code>conflict</code>，不会变成两条帖子。</div>
+  <div class="btn-row"><div class="btn btn-primary">刷新查看我的发布</div><div class="btn btn-plain btn-locked">重新发布</div></div>
+  <div class="state-note">「重新发布」在刷新前是禁用态：此时重试可能产生两条帖子（或撞上服务端重复判定）。刷新后若「我的发布」里已有这条帖子，本屏直接关闭；若确实没有，重试按钮才可用，并沿用同一草稿编号。</div>
 
   <div class="divider"></div>
 
-  <div class="screen-tag">状态 C · 服务端拒绝（联系方式 / 时间倒置）</div>
+  <div class="screen-tag">状态 C · 服务端明确拒绝 →「未提交 · 需修改」（改完直接重交）</div>
+  <div class="nav"><div class="nav-title">发布信息</div><div class="nav-sub">内容没有通过校验，还没有提交</div></div>
+  <div class="card valid-reject">
+    <div class="card-head"><span class="badge badge-warn">未提交 · 需修改</span></div>
+    <div class="card-desc">这些内容确定没有写入。按提示修改后可以直接重新发布，不需要先刷新。</div>
+  </div>
   <div class="form">
     <div class="field"><div class="field-label"><span class="req">*</span> 公开描述</div>
       <textarea class="input textarea err">钥匙在一教，联系我 13800138000</textarea>
       <div class="field-error">描述中包含联系方式，请勿公开</div></div>
     <div class="field"><div class="field-label"><span class="req">*</span> 日期与时段</div>
-      <div class="filter-row" style="margin:0"><span class="chip on">11-26</span><span class="chip on" style="border-color:var(--warn);color:var(--warn)">11-20</span></div>
+      <div class="chip-row" style="margin:0"><span class="chip on">11-26</span><span class="chip on" style="border-color:var(--warn);color:var(--warn)">11-20</span></div>
       <div class="field-error">时间范围非法（倒置或晚于今天）</div></div>
   </div>
-  <div class="state-note">错误用琥珀描边与文案，不占品牌红（CONTEXT.md 既有规则）；文案直接取服务端 message。</div>
+  <div class="btn-row"><div class="btn btn-plain">存草稿</div><div class="btn btn-primary">修改后重新发布</div></div>
+  <div class="state-note">错误用琥珀描边与文案，不占品牌红（CONTEXT.md 既有规则）；文案直接取服务端 message。本屏与状态 B 的差别是「服务端已明确答复」，所以不要求先刷新。</div>
 
   <table class="act-table">
     <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
     <tr><td>我捡到了 / 我丢了</td><td>A 或 B</td><td>发布页分段</td><td><code>type=found / lost</code>，决定进哪个列表</td></tr>
+    <tr><td>类别 / 日期 / 时段 / 区域 胶囊</td><td>A 或 B</td><td>表单各段</td><td>就地选择，五个类别都完整可见</td></tr>
+    <tr><td>授权勾选</td><td>A 或 B</td><td>表单末段</td><td>未勾选时发布按钮禁用</td></tr>
     <tr><td>发布</td><td>A 或 B</td><td>表单底部</td><td><code>draft → open</code>；成功跳本人帖详情</td></tr>
-    <tr><td>存草稿</td><td>A 或 B</td><td>表单底部</td><td>落 <code>draft</code>，仅本人可见（非作者读应被拒）</td></tr>
-    <tr><td>重新发布</td><td>A 或 B</td><td>失败态</td><td>沿用同一草稿编号重试，幂等</td></tr>
+    <tr><td>存草稿</td><td>A 或 B</td><td>表单底部</td><td>落 <code>draft</code>，仅本人可见</td></tr>
+    <tr><td>刷新查看我的发布</td><td>A 或 B</td><td>结果待核实态</td><td>23 屏，核对是否已有一条新帖</td></tr>
+    <tr><td>重新发布（刷新后可用）</td><td>A 或 B</td><td>结果待核实态</td><td>沿用同一草稿编号重试，幂等</td></tr>
+    <tr><td>修改后重新发布</td><td>A 或 B</td><td>校验拒绝态</td><td>改完直接重交，无需刷新</td></tr>
   </table>
 </div></body></html>
