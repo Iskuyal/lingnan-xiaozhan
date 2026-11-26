@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>27 我的认领 · 已通过两态与状态索引</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
+<body><div class="mock">
+  <p class="doc-title">27 我的认领 · 已通过两态（<span class="role role-b">B 认领人</span>）与紧凑状态索引</p>
+  <p class="doc-caption">26 屏的严格镜像：同一套布局与索引，措辞换成认领人视角，页签「我的认领」为选中态。只画两态：C① 双方均未确认 → 可「去确认交接」；C② 仅对方已确认 → 可「我已接收」。<b>「已通过 · 仅自己已确认」在本屏同样只读、无按钮</b>（B 那一半已写进 <code>claimantConfirmedAt</code>）。<b>认领人视角不显示核验回答原文</b>——服务端把 <code>evidence</code> 投影为空字符串（<code>claims.ts:50</code>），所以任何预填都做不到，任何回显都不成立。</p>
+
+  <div class="nav"><div class="nav-title">我的失物招领</div><div class="nav-sub">发布与认领都在这里跟进</div></div>
+  <div class="tab-line"><div class="tab">我的发布（6）</div><div class="tab on">我的认领（4）</div></div>
+
+  <div class="screen-tag">态 C① · 已通过 · 双方均未确认</div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-ok">已通过</span></div>
+    <div class="card-title">在食堂捡到一副耳机</div>
+    <div class="card-desc">你的核验已通过，双方都还没确认交接。</div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-24</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认接收</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>发布者尚未确认交付</span></div>
+    </div>
+    <div class="readonly-line">核验回答原文不显示，只回显「已提交」与进度。</div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">去确认交接</div><div class="mini-btn mini-ghost">查看详情</div></div>
+  </div>
+  <div class="state-note">指向 22 屏态 ②（B 视角，主按钮「我已接收」）。B 在这一态最容易被卡住：申请通过了却看不到能推进的入口，所以这张卡片必须给出「去确认交接」。</div>
+
+  <div class="screen-tag">态 C② · 已通过 · 仅对方已确认（A 已交付）</div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-brand">等你确认</span></div>
+    <div class="card-title">在食堂捡到一副耳机</div>
+    <div class="card-desc">发布者已确认交付，等你确认接收后结案。</div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>发布者已确认交付</strong> · 11-24</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认接收</span></div>
+    </div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">我已接收</div><div class="mini-btn mini-ghost">查看详情</div></div>
+  </div>
+  <div class="state-note">卡片直点「我已接收」与进 23 屏态 ③ 的 B 视角再点（同一底层状态：<code>ownerConfirmedAt</code> 非空、<code>claimantConfirmedAt</code> 为空），写的是同一个 <code>claimantConfirmedAt</code>，不产生第二条申请；成功即落 24 屏态 ⑤ 已结案。</div>
+
+  <div class="divider"></div>
+
+  <div class="state-note"><b>紧凑状态索引 · 其余状态各一行（状态 + 去向）</b></div>
+  <div class="card-meta" style="margin:8px 16px 0"><span><b>待核验</b> · 已提交，等发布者复核 → 查看帖子（16 屏状态 B）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>需补充</b> · 可补充，表单默认留空 → 补充核验信息（20 屏状态 B）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>已通过 · 仅自己已确认</b> · <b>只读、无按钮</b> → 查看详情（23 屏态 ③ 的 B 视角）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>已完成</b> · 双方都确认过，只显示日期 → 查看详情（24 屏态 ⑤）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>已拒绝</b> · 终态，附发布者说明 → 查看帖子</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>已取消</b> · 帖子被关闭，申请随之终止 → 查看详情（24 屏态 ⑥）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>空态</b> · 还没有认领记录 → 去看看拾获信息（14 屏）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>读取失败</b> · 可重试，保留旧内容 → 重新加载</span></div>
+  <div class="state-note">索引是<b>只读图例</b>，不是可点列表：每行只说「这个状态长什么样、去哪儿做」。行高只有一行文字，做成可点会低于 44px 触控下限，所以真正的入口在各屏里（列表卡片 → 详情 → 对应动作）。「已通过 · 仅自己已确认」行不带按钮；「需补充」行指出的补充表单默认留空。</div>
+
+  <div class="state-note">越权对照（同一路径的不同结果）：<code>listClaimsForPost</code> 对<b>非帖主</b>返回 <code>forbidden</code>；认领人视角 <code>evidence</code> 为空字符串，页面拿不到原文也不缓存上一份；<b>C 旁观者看不到别人的进度</b>，只能看到公开详情并提交自己的认领。越权直达申请页只会拿到拒绝结果，不展示任何一条别人的申请。</div>
+
+  <table class="act-table" style="table-layout:fixed;word-break:break-word;overflow-wrap:anywhere">
+    <colgroup><col style="width:24%"><col style="width:9%"><col style="width:29%"><col style="width:38%"></colgroup>
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>去确认交接</td><td>B</td><td>态 C①（双方未确认）</td><td>22 屏态 ②，主按钮「我已接收」</td></tr>
+    <tr><td>我已接收</td><td>B</td><td>态 C②（仅对方已确认）</td><td>写 <code>claimantConfirmedAt</code> → 24 屏态 ⑤</td></tr>
+    <tr><td>查看详情 / 查看帖子</td><td>B</td><td>态 C①② 卡片</td><td>16 屏状态 B；已通过后进 22、23 屏只读</td></tr>
+    <tr><td>补充核验信息</td><td>B</td><td>「需补充」卡片（20 屏状态 A）</td><td>20 屏状态 B，表单默认留空</td></tr>
+    <tr><td>我的发布 页签</td><td>A/B</td><td>页头 tab-line</td><td>我的发布（26 屏）</td></tr>
+    <tr><td>（索引行 · 只读）</td><td>B</td><td>紧凑状态索引</td><td>不可点；「仅自己已确认」行无按钮</td></tr>
+    <tr><td>重新加载</td><td>B</td><td>读取失败错误条</td><td>重查我的认领，保留旧内容</td></tr>
+  </table>
+</div></body></html>

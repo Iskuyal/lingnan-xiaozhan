@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>22 交接确认 · 双方均未确认（A / B 两视角）</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
+<body><div class="mock">
+  <p class="doc-title">22 交接确认 · 双方均未确认（<span class="role role-a">A 发布者</span>/<span class="role role-b">B 认领人</span> 同一页两视角）</p>
+  <p class="doc-caption"><b>这是确认动作的起点：双方都还没确认。</b>顺序只有一条——<b>第一方点确认成功 → 只进入「等待对方」，本侧确认按钮立即消失；第二方点确认成功 → 直接结案，不停在中间态</b>。A 与 B 看的是同一张申请，同一态下两者差别只有三处：按钮文案（「我已交付」/「我已接收」）、timeline 措辞、返回入口（A→我的发布 26 屏，B→我的认领 27 屏）。字段归属：A 写 <code>ownerConfirmedAt</code>，B 写 <code>claimantConfirmedAt</code>。交接地点统一写<b>团队约定的公共见面点</b>，平台不展示联系方式、不代管物品。</p>
+
+  <div class="screen-tag">态 ① · 双方均未确认 — <span class="role role-a">A 发布者</span>视角</div>
+  <div class="nav"><div class="nav-title">交接确认</div><div class="nav-sub">在一教捡到一串钥匙</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-brand">待双方确认</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-25</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认交付</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>认领人尚未确认接收</span></div>
+    </div>
+    <div class="note-info" style="margin-left:0;margin-right:0">交接地点：<b>团队约定的公共见面点</b>（线下由两名当事人约定，平台不展示联系方式与具体位置）。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">我已交付</div><div class="btn btn-plain">关闭帖子</div></div>
+  <div class="state-note">A 在这一态写 <code>ownerConfirmedAt</code>。点成功只进入「等待对方」（23 屏态 ③），<b>本侧确认按钮立即消失</b>，不会原地再出现一次。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">态 ② · 双方均未确认 — <span class="role role-b">B 认领人</span>视角（同一态，镜像）</div>
+  <div class="nav"><div class="nav-title">交接确认</div><div class="nav-sub">在一教捡到一串钥匙</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-brand">待双方确认</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-25</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认接收</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>发布者尚未确认交付</span></div>
+    </div>
+    <div class="readonly-line"><span>核验回答原文不显示：认领人视角的正文由服务端投影为空字符串，页面只回显「已提交」与进度。</span></div>
+    <div class="note-info" style="margin-left:0;margin-right:0">交接地点：<b>团队约定的公共见面点</b>（线下由两名当事人约定，平台不展示联系方式与具体位置）。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">我已接收</div><div class="btn btn-plain">返回我的认领</div></div>
+  <div class="state-note">B 在这一态写 <code>claimantConfirmedAt</code>。B 若先点，A 那边看到「等你确认」（23 屏态 ④），A 点成功即落 24 屏已结案。<b>核验特征只由发布者本人读</b>，服务端另外读取它做受控比较与审计，不回传认领人。B 的返回入口固定是「我的认领」，A 的固定是「我的发布」。</div>
+
+  <table class="act-table" style="table-layout:fixed;word-break:break-word;overflow-wrap:anywhere">
+    <colgroup><col style="width:26%"><col style="width:10%"><col style="width:26%"><col style="width:38%"></colgroup>
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>我已交付</td><td>A</td><td>态 ①（帖主）</td><td>写 <code>ownerConfirmedAt</code> → 23 屏态 ③ 等对方</td></tr>
+    <tr><td>我已接收</td><td>B</td><td>态 ②（认领人）</td><td>写 <code>claimantConfirmedAt</code> → 23 屏态 ④</td></tr>
+    <tr><td>关闭帖子</td><td>A</td><td>态 ①（帖主）</td><td><code>verifying → closed</code>，写原因（24 屏态 ⑥）</td></tr>
+    <tr><td>返回我的发布</td><td>A</td><td>23 屏态 ③ ④</td><td>我的发布（26 屏）</td></tr>
+    <tr><td>返回我的认领</td><td>B</td><td>态 ②（认领人）</td><td>我的认领（27 屏）</td></tr>
+  </table>
+</div></body></html>

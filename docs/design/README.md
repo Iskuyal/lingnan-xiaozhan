@@ -61,7 +61,7 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
-- [失物招领受控体验（LF-2 阶段与受控计划评审件，13–24 屏待复审）](lost-found/README.md)
+- [失物招领受控体验（LF-2 阶段与受控计划评审件，13–27 屏已定稿）](lost-found/README.md)
 
 - [岭南红全量 UI/UX 重设计（79图已确认，三人实现已交付并集成审查）](lingnan-red-2026-11-11/README.md)
 

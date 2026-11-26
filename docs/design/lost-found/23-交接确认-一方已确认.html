@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>23 交接确认 · 一方已确认（仅自己 / 仅对方）</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
+<body><div class="mock">
+  <p class="doc-title">23 交接确认 · 一方已确认（<span class="role role-a">A 发布者</span>视角：仅自己 / 仅对方）</p>
+  <p class="doc-caption">这一屏是「只确认了一半」的两个分支，<b>按确认字段投影，不按 claim 状态一刀切</b>：两个分支的 claim 都是 <code>accepted</code>，能做什么只取决于谁已经确认过。① 自己已确认 → 只读，<b>本侧不再出现确认按钮</b>；② 对方已确认 → 本侧必须重新出现按钮，且这是<b>最后一次点击发生的地方</b>，点成功直接落 24 屏已结案。A 写 <code>ownerConfirmedAt</code>，B 写 <code>claimantConfirmedAt</code>；B 视角把文案镜像成「我已接收 / 你已确认接收 / 等待发布者确认交付」。</p>
+
+  <div class="screen-tag">态 ③ · 仅自己已确认（A 已点「我已交付」）</div>
+  <div class="nav"><div class="nav-title">交接确认</div><div class="nav-sub">在一教捡到一串钥匙</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-brand">待对方确认</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-25</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>你已确认交付</strong> · 11-25</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>等待认领人确认接收</span></div>
+    </div>
+    <div class="readonly-line"><span>你这一半已记入 <code>ownerConfirmedAt</code>。本侧确认按钮已移除，只剩只读进度与返回入口。</span></div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">返回我的发布</div></div>
+  <div class="state-note">自己已确认后<b>没有确认按钮</b>：重复点不会把流程推过去。服务端对同一方重复确认幂等——不改对方字段、不再推进状态，所以这一屏根本不需要给按钮。B 视角镜像成「你已确认接收 / 等待发布者确认交付」，同样无按钮。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">态 ④ · 仅对方已确认（B 已点「我已接收」，等你）</div>
+  <div class="nav"><div class="nav-title">交接确认</div><div class="nav-sub">在一教捡到一串钥匙</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-brand">等你确认</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-25</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>认领人已确认接收</strong> · 11-25</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认交付</span></div>
+    </div>
+    <div class="readonly-line"><span>对方那一半已记入 <code>claimantConfirmedAt</code>；你这一半仍是空。</span></div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">我已交付</div><div class="btn btn-plain">返回我的发布</div></div>
+  <div class="state-note"><b>这是最后一次点击发生的地方：点成功直接落 24 屏的已结案，不会停在 <code>accepted</code>。</b>上一版会停在中间态是<b>已复现缺陷</b>（双方并发确认时两个时间戳都落库、状态推进被旧快照跳过，停在 <code>accepted</code>/<code>verifying</code>）；阶段二以条件更新 + 写后重读修掉，修完本屏的动作就是「一按结案」。</div>
+
+  <table class="act-table" style="table-layout:fixed;word-break:break-word;overflow-wrap:anywhere">
+    <colgroup><col style="width:24%"><col style="width:9%"><col style="width:30%"><col style="width:37%"></colgroup>
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>（无确认按钮）</td><td>A</td><td>态 ③ 只读</td><td><code>ownerConfirmedAt</code> 已非空，不给重复确认</td></tr>
+    <tr><td>我已交付</td><td>A</td><td>态 ④（帖主）</td><td>写 <code>ownerConfirmedAt</code> → 24 屏态 ⑤</td></tr>
+    <tr><td>我已接收</td><td>B</td><td>B 视角「仅对方已确认」＝态 ③ 的底层状态</td><td>写 <code>claimantConfirmedAt</code> → 24 屏态 ⑤</td></tr>
+    <tr><td>返回我的发布</td><td>A</td><td>态 ③ ④</td><td>我的发布（26 屏，只读卡片）</td></tr>
+    <tr><td>返回我的认领</td><td>B</td><td>B 视角「仅自己已确认」＝态 ④ 的底层状态</td><td>我的认领（27 屏，只读索引行）</td></tr>
+  </table>
+</div></body></html>
