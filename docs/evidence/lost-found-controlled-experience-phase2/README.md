@@ -708,3 +708,145 @@ A 恢复 → A 抢占位（此刻能抢到）→ A 写业务表 → 第二条帖
 3. **三处确认的编号生命周期**：页面里 `clientToken` 在成功与「服务端明确拒绝」时清空，
    在传输失败时保留。请核对有没有哪条路径会「保留了一个已经被用作新一次操作的编号」
    ——那会让下一次正常操作被当成重放。
+
+## 13. 第二次复审修复补记（2026-11-27，基线 `4d21fdb`）
+
+复审点名三处：写入与核对的持久化缺口、交接仲裁的顺序、页面恢复的锁与快照。
+本轮仍是**先写能稳定失败的回归，再改实现**；新增 40 项，修前 **20 红 / 20 绿**，修后 40 全绿。
+
+故障注入统一收在 [`tests/lost-found-faults.cjs`](../../../tests/lost-found-faults.cjs)：
+按「集合 / 目标 / 第几次」注入,支持 `throw` / `zero` / `lose-response` / `pause` / `hook`。
+本轮的失败窗口都在**两个持久化动作之间**,靠并发跑两遍碰运气测不出来。
+
+### 13.1 写入与核对：四类持久化缺口
+
+| 缺陷 | 起点 `4d21fdb` 的实际行为 |
+| --- | --- |
+| 占位后读回执超时 | 抢占位后的复查只判 `found`,`error` 与 `missing` 走同一条路 → 落到 `go`,写出第二条 |
+| 发布已落库但回读超时 | `readPost` 把异常吞成 `null` → 当「没写进去」→ 删私密行、清占位、报失败;公开与私密不再配对 |
+| 核对跨过占位转回执 | 两次读都空即报 `absent`,而那笔写入已经落地并清掉占位 → 页面解锁重复写入 |
+| 业务成功后两个持久化结果均失败 | 只剩业务表,`checkWrite` 只认回执与占位 → 永久 `unknown`,同编号重试永久 `inflight` |
+
+**修法**（`writes.ts` / `posts.ts` / `claims.ts`）：
+
+1. **业务表成为第三方证据**。五类写入都在业务行上留操作编号与类型
+   （帖子 `clientToken` / `lastWriteToken` + `writeKind` / `lastWriteKind`，
+   申请 `clientToken` / `lastWriteToken` + `lastWriteKind`）；`checkWrite` 与 `beginWrite`
+   的复查都按编号回查业务表,查得到就报 `committed`。
+2. **残骸可接手,不删**。确认业务表没写 → 标 `abandoned + abandonedCertain: true` → 核对报
+   `absent`（同编号可重试）；无法确认 → `certain: false` → 报 `unknown`。超过
+   `STALE_INTENT_MS`（15 分钟）的占位一律当残骸。接手用条件更新（按 `createdAt`）抢。
+3. **三态读贯彻到底**。`posts.readPostStrict` / `claims.readClaimStrict` 区分
+   「文档不存在」与「读失败」；发布回读失败时**不动**私密行、**不动**占位,交给核对。
+4. **`absent` 必须是稳定结论**。下 `absent` 前复读回执与占位,期间有落地迹象就报 `committed`。
+
+### 13.2 交接仲裁：先校验，再对账
+
+起点 `confirmHandover` 的循环体第一行就是 `reconcileSettlement`（**会写库**），校验在
+`attemptConfirm` 里——于是陌生账号、拿不存在申请编号的调用都会先改库再被拒。
+
+**修法**：新增只读的 `handoverGate`（帖子存在 → 申请存在 → 申请属于这条帖 → 调用者是双方
+→ 帖子未删除），校验不过直接返回,一次写库都不发生；对账挪到校验之后。
+`reconcileSettlement` 读结案申请失败时**什么都不做**——读失败不是「申请消失了」,
+否则一次抖动就把真实的结案退回 `verifying`。`cancelClaim` 同样改用严格读。
+
+最后一方确认的收尾改为只按 `status` 做条件更新（不再把 `version` 当条件）：
+后到的一方可能刚在自己的半边补写过时间戳,拿旧 `version` 会命中 0 行,留下
+「帖子已结案、申请还 accepted」。
+
+### 13.3 页面恢复：锁住的是「重新提交」，不是「核对」
+
+| 缺陷 | 起点 `4d21fdb` 的实际行为 |
+| --- | --- |
+| 核对按钮被禁用 | `disabled="{{retryLocked}}"` → 唯一的解除手段被锁掉,用户既不能重试也不能核对 |
+| 核对用核对那一刻的页面状态 | 现读 `this.data.clientToken` / `pendingKind`;同页并行操作改写后问到另一次操作上 |
+| 核对成功后不释放锁 | `committed` 分支把 `retryLocked` 留在 `true`,后续合法操作全被挡住 |
+
+**修法**：
+
+- 新增 `pendingWrite`（`{ kind, clientToken, postId, claimId }`）作为**发送时快照**,
+  三条写路径在提交前落进去,核对只认它；
+- `checkAfterPending` 的 `committed` 分支清空快照并 `retryLocked: false`,编号一并丢掉；
+- `claim/index.wxml` 与 `mine/index.wxml` 的核对按钮去掉 `disabled`；
+- `claim` 页 `refresh()` 不再清掉待核实态的 `actionError`；
+- 「服务端写入前拒绝」（`rejected`）与「结果未知」（`pending`）维持两副面孔,互不借用。
+
+### 13.4 红绿对照（每项都可按命令复跑）
+
+| 用例文件 | 项数 | 修前 | 修后 |
+| --- | --- | --- | --- |
+| `tests/lost-found-phase2-write-durability.test.cjs` | 11 | 1 绿 / 10 红 | 11 绿 |
+| `tests/lost-found-phase2-handover-arbitration.test.cjs` | 13 | 10 绿 / 3 红 | 13 绿 |
+| `tests/lost-found-phase2-page-recovery.test.cjs` | 16 | 9 绿 / 7 红 | 16 绿 |
+| 合计 | 40 | 20 绿 / 20 红 | 40 绿 |
+
+修前红的最短输出（在 `4d21fdb` 实现上实测）：
+
+```
+✖ 占位后读回执超时：不写业务表,结果保持 unknown,不报「确定没写」
+✖ 发布回读超时：不得报「确定没写」,也不得清掉占位让重试再写一条
+✖ 发布回读超时：公开与私密记录保持配对,不留孤儿
+✖ 核对交错：读完回执为空、核对中写入落地并清掉占位,仍要报 committed
+✖ 核对交错：占位清掉后回执才落下,同样不得报 absent
+✖ 双持久化失败：业务已写入,核对仍要能报 committed
+✖ 双持久化失败：同编号重试不产生第二条帖
+✖ 双持久化失败：认领申请同样按业务表恢复,不重复建申请
+✖ 核对三态：占位还活着时不得报 absent,过期后才允许按未提交处理
+✖ 核对三态：业务表读失败时不得报 absent
+✖ 先校验后对账：陌生账号确认不得改动帖子        → 帖子被改成 verifying
+✖ 先校验后对账：不存在的申请不得触发对账写库    → 帖子被改成 verifying
+✖ 结案后读申请失败：对账不得把已成立的结案退回待核验 → 帖子退回 verifying
+✖ 待核实渲染：核对按钮存在且不被禁用（锁的只是「重新提交」）
+✖ 我的认领渲染：卡片待核实时核对按钮可点
+✖ 发送时快照：核对按发送那一刻的编号与目标问,不被后来的合法操作改写
+✖ 发送时快照：审核的核对用发送时的申请编号,不受后续审核另一条影响
+✖ 核对成功：已提交后释放锁,新出现的合法操作可以继续
+✖ 核对成功：解锁之后同一个确认按钮能再次写入
+✖ B 从「我的认领」确认：传输失败后渲染出可点的核对入口
+```
+
+保留的既有回归全部沿用，未放宽断言。**一处旧用例的前提被本轮改掉了**，见 13.6。
+
+### 13.5 本轮验证
+
+| 命令 | 结果 |
+| --- | --- |
+| `npm run verify:lost-found-phase2` | **22 项全通过**（新增 3 项：持久化缺口 11、交接仲裁 13、页面恢复 16） |
+| `npm test` | **1299 项全通过**，0 失败（本阶段上一轮 1259，本轮 +40） |
+| `npm run docs:check` | 244 个 Markdown、1657 个本地引用，0 错误 |
+| `npm run typecheck` | 退出码 0（含 `cloudfunctions/tsconfig.json`） |
+
+复跑方式：任一干净检出上 `npm run build && node --test tests/lost-found-phase2-write-durability.test.cjs`
+（另两份同法），或一次跑完 `npm run verify:lost-found-phase2`。
+
+### 13.6 旧用例调整（前提过时，不是放宽断言）
+
+`tests/lost-found-phase2-settlement-pages.test.cjs` 的「交接页确认：核对报已提交时不解锁重试」
+原本断言 `retryLocked === true`——那**正是本轮第 3 条缺陷**（已完成的操作把后续合法操作
+一起锁死）。改为断言：锁释放（`false`）+ 重读带回已落库的确认时间 + `handoverAction`
+变 `readonly`。也就是说「不许再确认一次」由**状态**保证，而不是靠一把不该留下的锁。
+新用例文件名同步改成「核对报已提交时不重复确认,但锁要放开给后续操作」。
+
+### 13.7 本轮未覆盖项
+
+- 全部结论仍来自内存 db 桩与页面桩；`STALE_INTENT_MS` 的真实取值缺少线上分布支撑
+  （15 分钟是按「一次云函数调用 + 冷启动余量」估的），属阶段 3 的运维参数。
+- `lastWriteToken` / `lastWriteKind` 是新增的业务表字段，云端历史数据没有它们：
+  老数据靠回执与占位仍能核对，只是走不到「业务表兜底」那条路。迁移策略属阶段 3。
+- 三处确认的核对仍只在页面桩上验证；真机输入法与弱网行为属阶段 3。
+- 三个写入集合的云端权限规则仍未配置（与 §11.8、§12.7 同一批）。
+
+### 13.8 请 Codex 本轮重点复验
+
+1. **业务表兜底的可信度**：`writes.ts` 的 `findBusinessRow` 与
+   `posts.ts` / `claims.ts` 里的 `lastWriteToken` 写入点。请确认「业务行上有这个编号」
+   确实等价于「这一次操作生效了」——特别是 `update` 与 `confirm` 这两类**改已有行**的操作,
+   它们的编号只在成功写入时才会落到业务行上。
+2. **残骸接手的边界**：`takeIntent` 的接手条件（`abandoned === true || 超过 STALE_INTENT_MS`）
+   与 `checkWrite` 里 `abandonedCertain` 的分支。请确认「能接手」与「报 absent」
+   这两件事的判据是否一致——接手允许更多情形（还会复查回执与业务表），
+   报 `absent` 更严（要求确认过没写）。
+3. **`handoverGate` 之后的状态漂移**：校验是只读且短暂的，校验通过后到 `attemptConfirm`
+   之间帖子可能被别人改。请确认 `attemptConfirm` 自己的终态判定（`ownsClose` 三条分支）
+   足以兜住这段窗口，不需要在校验里加锁。
+

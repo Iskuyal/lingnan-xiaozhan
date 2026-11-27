@@ -21,7 +21,7 @@ import { validTimeRange, validateList, validatePost } from './validate';
 import { canTransitionPost, isPostActive, settlementView } from './state';
 import { hasContactToken, ownerHashOf } from './security';
 import { record } from './audit';
-import { WriteHandoff, WriteIntent, abortWrite, backfillReceipt, beginWrite, completeWrite } from './writes';
+import { WriteHandoff, WriteIntent, abandonWrite, abortWrite, backfillReceipt, beginWrite, completeWrite } from './writes';
 
 const POSTS = 'lost_found_posts';
 const PRIVATE = 'lost_found_post_private';
@@ -77,6 +77,38 @@ async function readPost(db: Db, postId: string): Promise<(PostRecord & { _id: st
   } catch {
     return null;
   }
+}
+
+/**
+ * 三态读:区分「明确不存在」与「这次读没成功」。
+ *
+ * 为什么必须分开:发布时公开表 `add` 报错并不等于没写进去(响应可能只是丢了),
+ * 所以要按自己编号回查。回查若把读失败也吞成 `null`,就会把「无法确认」当成
+ * 「确认没写」——于是删掉刚写的私密行、清掉占位、报失败,而库里其实已有公开帖。
+ * 公开与私密不再配对,同编号重试还会再写一条。
+ */
+type PostRead =
+  | { state: 'found'; post: PostRecord & { _id: string } }
+  | { state: 'missing' }
+  | { state: 'error' };
+
+async function readPostStrict(db: Db, postId: string): Promise<PostRead> {
+  try {
+    const doc = await db.collection(POSTS).doc(postId).get();
+    const value = doc === null || doc === undefined ? undefined : doc.data;
+    if (value === null || value === undefined || typeof value !== 'object') return { state: 'missing' };
+    return { state: 'found', post: value as PostRecord & { _id: string } };
+  } catch (error) {
+    return isMissingDocumentError(error) ? { state: 'missing' } : { state: 'error' };
+  }
+}
+
+/** 云数据库「文档不存在」的异常句式;其余(网络/超时/5xx/权限)一律按读失败。 */
+function isMissingDocumentError(error: unknown): boolean {
+  if (error === null || typeof error !== 'object') return false;
+  const typed = error as { message?: unknown; errMsg?: unknown };
+  const text = `${typeof typed.message === 'string' ? typed.message : ''} ${typeof typed.errMsg === 'string' ? typed.errMsg : ''}`;
+  return /does not exist|not exist|不存在|DOCUMENT_NOT_FOUND/i.test(text);
 }
 
 /** 供 claims/matches 复用的公开视图（字段白名单只在这一处维护）。 */
@@ -176,13 +208,19 @@ export async function createPost(
     return fail('internal', '发布没有完成，内容没有保存，请重试');
   }
   try {
-    await db.collection(POSTS).add({ data: { ...post, _id: postId } });
+    await db.collection(POSTS).add({ data: { ...post, _id: postId, writeKind: 'create' } });
   } catch {
     // 公开表报错不等于没写进去:响应丢失时数据已经到了库里,只是调用方没收到回执。
     // 直接当失败会留下「一条已经存在的帖 + 一个被清掉的占位」,同编号重试再写第二条。
-    // 所以先按自己的编号回查一次,真在库里就按成功继续。
-    const written = await readPost(db, postId);
-    if (written === null) {
+    // 所以先按自己的编号回查一次。
+    const written = await readPostStrict(db, postId);
+    if (written.state === 'error') {
+      // 回查读失败:结果不明。**不动**私密行、**不动**占位——删掉任何一样都可能
+      // 把一条已经写进去的帖变成半成品。交给核对按原编号回答。
+      if (write !== null) await abandonWrite(db, write.key);
+      return fail('internal', '发布结果暂时无法确认，请先核对，不要重复提交');
+    }
+    if (written.state === 'missing') {
       // 公开表确实没写:把刚写的私密行清掉,不留半成品。
       await removeQuietly(db, PRIVATE, postId);
       if (write !== null) await abortWrite(db, write.key);
@@ -328,6 +366,10 @@ export async function updatePost(
       status: post.status,
       version: post.version,
       updatedAt: post.updatedAt,
+      // 业务行上也留一份操作编号与类型:两个记账写入都失败时,
+      // 核对仍然能靠它认出「这一次编辑确实落过库」。
+      lastWriteToken: clientToken,
+      lastWriteKind: 'update',
     },
   });
   if (written === undefined || written.stats === undefined || written.stats.updated !== 1) {

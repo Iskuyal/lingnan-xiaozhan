@@ -249,6 +249,8 @@ Page({
         }
         const state = writeStateOf(result);
         if (state === 'committed') {
+          // 已落库:收尾这一次并**解除锁**。锁只针对「结果不明的那一次」,
+          // 结果清楚了就该放开,否则这一页后续的合法确认全被挡住。
           this.setData({ cardPending: { ...EMPTY_CARD_PENDING }, actionError: '' });
           this.loadClaims();
           return;

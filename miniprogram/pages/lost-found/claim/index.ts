@@ -48,8 +48,22 @@ type WriteFailure = '' | 'pending' | 'rejected';
  * 这一页有三条写路径（提交核验 / 审核 / 确认交接）,它们共用同一套
  * 「编号 → 传输失败 → 核对 → 放行或锁定」的流程,所以必须记住「待核实的是哪一条」,
  * 否则核对会拿着确认的编号去问申请的写入结果,永远问不出东西。
+ *
+ * **发送时保存**这一点同样重要:核对是一次独立的往返,这中间页面状态可能被同页的
+ * 另一次操作改写(切页返回、onShow 重读、另点一条申请)。核对必须按**发送那一刻**
+ * 的编号与目标去问,现读 `this.data` 会问到另一次操作上,答案必然是「没写过」,
+ * 于是解锁一次本该被拦住的重复写入。
  */
 type PendingKind = '' | 'claim' | 'confirm' | 'review';
+
+interface PendingWrite {
+  kind: PendingKind;
+  clientToken: string;
+  postId: string;
+  claimId: string;
+}
+
+const NO_PENDING: PendingWrite = { kind: '', clientToken: '', postId: '', claimId: '' };
 
 Page({
   data: {
@@ -79,6 +93,13 @@ Page({
     /** 审核待核对的申请编号（审核的目标是申请,不是帖子）。 */
     pendingClaimId: '',
     clientToken: '',
+    /**
+     * 待核对的**发送时快照**。
+     *
+     * 与 `pendingKind` / `pendingClaimId` / `clientToken` 并存是有意的:那三个是渲染用的
+     * 页面状态,会被同页的另一次操作改写;核对只认这一份快照,保证问的是同一次操作。
+     */
+    pendingWrite: { ...NO_PENDING } as PendingWrite,
     confirming: false,
     /** 发布者填写「要求补充」的说明。 */
     reviewNote: '',
@@ -107,7 +128,9 @@ Page({
   },
 
   refresh() {
-    this.setData({ loading: true, error: '', actionError: '' });
+    // 只清「与数据相关」的错误:待核实状态(锁、编号、待核对快照)属于页面自己的
+    // 进行中操作,不能被一次重读冲掉——冲掉了用户就没法再核对那一次写入。
+    this.setData({ loading: true, error: '', actionError: this.data.failure === 'pending' ? this.data.actionError : '' });
     return getPost(this.data.postId)
       .then((result) => {
         if (!result.ok) {
@@ -209,15 +232,23 @@ Page({
     this.setData({ submitting: true, actionError: '', failure: '' });
     const clientToken = data.clientToken || newClientToken('claim');
     if (data.clientToken === '') this.setData({ clientToken });
-    this.setData({ pendingKind: 'claim' });
+    this.setData({
+      pendingKind: 'claim',
+      // 发送时快照:核对只认这一份,不受同页后续操作影响。
+      pendingWrite: { kind: 'claim', clientToken, postId: data.postId, claimId: data.claimId },
+    });
     return submitClaim(data.postId, { relation: data.relation.trim(), evidence: data.evidence.trim() }, clientToken)
       .then((result) => {
         this.setData({ submitting: false });
         if (!result.ok) {
-          this.setData({ failure: 'rejected', actionError: userMessage(result), pendingKind: '' });
+          this.setData({
+            failure: 'rejected', actionError: userMessage(result), pendingKind: '', pendingWrite: { ...NO_PENDING },
+          });
           return;
         }
-        this.setData({ relation: '', evidence: '', clientToken: '', failure: '', pendingKind: '' });
+        this.setData({
+          relation: '', evidence: '', clientToken: '', failure: '', pendingKind: '', pendingWrite: { ...NO_PENDING },
+        });
         wx.showToast({ title: '核验信息已提交，等待发布者复核', icon: 'none' });
         this.refresh();
       })
@@ -237,21 +268,20 @@ Page({
    *
    * **必须按原操作编号问服务端**,不能「读一遍我的认领、看到有申请就解锁」——
    * 同一条帖上早就有旧申请时,那个判断会把「其实没写进去」看成「已经写进去了」。
-   * 三种回答对应三种处理:已提交 → 跳过去,不许重试;确定没写 → 解锁并沿用同一编号;
+   * 三种回答对应三种处理:已提交 → 收尾并放行后续操作;确定没写 → 解锁并沿用同一编号;
    * 仍不明(核对失败或占位还在)→ 保持锁定。
    *
-   * 三条写路径共用这里:提交核验、审核、确认交接。`pendingKind` 决定问的是哪一种,
-   * 问错了就会拿到「没写过」的答案,然后解锁一次本该被拦住的重复写入。
+   * 输入只取 `pendingWrite` 这一份发送时快照:现读 `this.data` 会在同页另一次操作
+   * 之后问到另一次写入上(见 `PendingWrite` 的说明)。
    */
   checkAfterPending() {
-    const kind = this.data.pendingKind;
-    if (kind === '') return undefined;
-    const claimId = kind === 'review' ? this.data.pendingClaimId : this.data.claimId;
+    const pending = this.data.pendingWrite;
+    if (pending.kind === '' || pending.clientToken === '') return undefined;
     return checkWrite({
-      kind,
-      clientToken: this.data.clientToken,
-      postId: this.data.postId,
-      claimId,
+      kind: pending.kind,
+      clientToken: pending.clientToken,
+      postId: pending.postId,
+      claimId: pending.claimId,
     })
       .then((result) => {
         if (!result.ok) {
@@ -265,8 +295,18 @@ Page({
         }
         const state = writeStateOf(result);
         if (state === 'committed') {
-          // 已落库:丢掉编号与待核实标记,重读让界面自己落位。
-          this.setData({ retryLocked: true, failure: '', actionError: '', clientToken: '', pendingKind: '', pendingClaimId: '' });
+          // 已落库:收尾这一次待核实。**必须解锁**——锁的语义是「这次写入的结果不明,
+          // 别再交一遍」,结果清楚了锁就该放开,否则这条页面上后续的合法操作全被挡住。
+          // 编号同时丢掉,免得下一次正常操作被当成重放。
+          this.setData({
+            retryLocked: false,
+            failure: '',
+            actionError: '',
+            clientToken: '',
+            pendingKind: '',
+            pendingClaimId: '',
+            pendingWrite: { ...NO_PENDING },
+          });
           this.refresh();
           return;
         }
@@ -320,15 +360,32 @@ Page({
     // 重试时沿用原编号;新的一次处理才生成新编号。
     const reusing = this.data.pendingKind === 'review' && this.data.pendingClaimId === claimId;
     const clientToken = reusing && this.data.clientToken !== '' ? this.data.clientToken : newClientToken('review');
-    this.setData({ clientToken, pendingKind: 'review', pendingClaimId: claimId, actionError: '', failure: '' });
+    this.setData({
+      clientToken,
+      pendingKind: 'review',
+      pendingClaimId: claimId,
+      // 审核的目标是申请,不是帖子:快照里也记申请编号。
+      pendingWrite: { kind: 'review', clientToken, postId: this.data.postId, claimId },
+      actionError: '',
+      failure: '',
+    });
     return reviewClaim(claimId, toStatus, note, clientToken)
       .then((result) => {
         if (!result.ok) {
           // 服务端明确拒绝:确定没写库,清掉待核实标记,改完可直接重试。
-          this.setData({ actionError: userMessage(result), clientToken: '', pendingKind: '', pendingClaimId: '', failure: 'rejected' });
+          this.setData({
+            actionError: userMessage(result),
+            clientToken: '',
+            pendingKind: '',
+            pendingClaimId: '',
+            pendingWrite: { ...NO_PENDING },
+            failure: 'rejected',
+          });
           return;
         }
-        this.setData({ reviewNote: '', clientToken: '', pendingKind: '', pendingClaimId: '', failure: '' });
+        this.setData({
+          reviewNote: '', clientToken: '', pendingKind: '', pendingClaimId: '', pendingWrite: { ...NO_PENDING }, failure: '',
+        });
         wx.showToast({ title: '已处理', icon: 'none' });
         this.refresh();
       })
@@ -353,17 +410,31 @@ Page({
     if (this.data.retryLocked) return undefined;
     this.setData({ confirming: true, actionError: '', failure: '' });
     const clientToken = this.data.clientToken || newClientToken('confirm');
-    this.setData({ clientToken, pendingKind: 'confirm', pendingClaimId: claim.claimId });
+    this.setData({
+      clientToken,
+      pendingKind: 'confirm',
+      pendingClaimId: claim.claimId,
+      pendingWrite: { kind: 'confirm', clientToken, postId: this.data.postId, claimId: claim.claimId },
+    });
     return confirmHandover(this.data.postId, claim.claimId, clientToken)
       .then((result) => {
         this.setData({ confirming: false });
         if (!result.ok) {
           // 服务端明确拒绝:确定没写库。清掉待核实标记,重读让界面落位。
-          this.setData({ actionError: userMessage(result), clientToken: '', pendingKind: '', pendingClaimId: '', failure: 'rejected' });
+          this.setData({
+            actionError: userMessage(result),
+            clientToken: '',
+            pendingKind: '',
+            pendingClaimId: '',
+            pendingWrite: { ...NO_PENDING },
+            failure: 'rejected',
+          });
           this.refresh();
           return;
         }
-        this.setData({ clientToken: '', pendingKind: '', pendingClaimId: '', failure: '' });
+        this.setData({
+          clientToken: '', pendingKind: '', pendingClaimId: '', pendingWrite: { ...NO_PENDING }, failure: '',
+        });
         wx.showToast({ title: '已记录确认', icon: 'none' });
         this.refresh();
       })

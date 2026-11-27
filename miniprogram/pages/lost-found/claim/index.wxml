@@ -47,13 +47,16 @@
     三类写操作（提交核验 / 审核 / 确认交接）共用的「结果待核实」提示。
     为什么三处共用一段:它们走的是同一条「编号 → 传输失败 → 核对 → 放行或锁定」流程,
     各写一段必然漂移,而这条流程正是本轮复审点名要统一的地方。
-    核对按钮在锁定期禁用:结果不明时点它只会重复问同一次。
+
+    核对按钮**不加 disabled**:锁的语义是「这次结果不明,别把同一次再交一遍」,
+    而核对正是解除这个锁的唯一手段。把它一起禁用,用户既不能重试也不能核对,
+    只能退出去——那是设计 25 屏明确不许出现的死路。
   -->
   <view class="note" wx:if="{{failure === 'pending'}}">
     <view>这次操作的结果还没确认：网络在操作过程中中断。</view>
     <view class="field-hint">请先核对；确认这次操作没有写入之后，才能用同一份输入重试。</view>
     <view class="btn-row">
-      <button class="btn btn-plain {{retryLocked ? 'btn-disabled' : ''}}" disabled="{{retryLocked}}" bindtap="checkAfterPending">刷新核对结果</button>
+      <button class="btn btn-plain" bindtap="checkAfterPending">刷新核对结果</button>
     </view>
   </view>
   <view class="note" wx:elif="{{failure === 'rejected'}}">

@@ -54,6 +54,18 @@ import { LostFoundResponse } from './types';
 
 const INTENTS = 'lost_found_write_intents';
 const RECEIPTS = 'lost_found_write_receipts';
+const POSTS = 'lost_found_posts';
+const CLAIMS = 'lost_found_claims';
+
+/**
+ * 占位多久算「没人会再来写」。
+ *
+ * 一个占位只在一次云函数调用的生命周期内活着(写业务表 → 标占位 → 落回执 → 清占位),
+ * 正常是秒级。留 15 分钟给冷启动、重试与时钟漂移,超过就是中断留下的残骸:
+ * 它挡不住任何真实的并发写入,却会让这个编号永久停在 `unknown`——用户既不能重试,
+ * 也永远核对不出结果。只有过了这个窗口,占位才不再算「写入可能还在飞」。
+ */
+const STALE_INTENT_MS = 15 * 60 * 1000;
 
 /**
  * 操作类型。
@@ -203,6 +215,145 @@ function settledResultOf(record: Record<string, unknown>): WriteReceipt | null {
   return record as unknown as WriteReceipt;
 }
 
+/**
+ * 占位是不是「中断留下的残骸」。
+ *
+ * 过期占位不该再算「写入可能还在飞」:它挡不住真实并发(那次调用早已结束),
+ * 却会让这个编号永久停在 `unknown`。`now` 允许调用方注入,便于测试与重放同一时刻。
+ */
+function isStaleIntent(record: Record<string, unknown>, now: number): boolean {
+  const createdAt = typeof record.createdAt === 'number' ? record.createdAt : 0;
+  return now - createdAt > STALE_INTENT_MS;
+}
+
+/** 业务表里查到的结果摘要,与回执同一形状,便于调用方统一处理。 */
+interface BusinessHit {
+  postId: string;
+  claimId: string;
+  status: string;
+}
+
+/**
+ * 按原编号到**业务表**里找这次写入。
+ *
+ * 为什么必须有这条路:占位与回执都是记账用的辅助集合,而业务表才是「这次操作到底
+ * 生效了没有」的最终事实。两个辅助写入都失败时(先标占位失败、再落回执失败),
+ * 只剩业务表;只认回执与占位的核对会永远报 `unknown`,同编号重试也永远撞 `inflight`
+ * ——用户被锁死在一个既不能重试、也核对不出结果的确认框里。
+ *
+ * 五种操作各写在自己那张表上,所以按类型分别定位;业务行上也带编号与操作类型,
+ * 取回后照样逐字段复核(`recordMatches` 的口径一致)。
+ */
+async function findBusinessRow(
+  db: Db,
+  kind: WriteKind,
+  ownerOpenId: string,
+  clientToken: string,
+  target: WriteTarget,
+): Promise<{ state: 'found' | 'missing' | 'error'; hit: BusinessHit | null }> {
+  const { postId, claimId } = normalize(target);
+  if (kind === 'create' || kind === 'update') {
+    // 一次发布用 `clientToken`,一次编辑用 `lastWriteToken`:两者是不同字段,
+    // 否则后一次编辑会覆盖发布编号,`checkWrite('create')` 就再也查不到自己那一笔。
+    let rows: Record<string, unknown>[] = [];
+    try {
+      const query = kind === 'create' ? { ownerOpenId, clientToken } : { ownerOpenId, lastWriteToken: clientToken };
+      const result = await db.collection(POSTS).where(query).get();
+      rows = (result.data ?? []) as Record<string, unknown>[];
+    } catch {
+      return { state: 'error', hit: null };
+    }
+    const hit = rows.find((row) => {
+      if (row.deleted === true) return false;
+      const written = typeof row.writeKind === 'string' ? row.writeKind : kind;
+      if (written !== kind) return false;
+      if (kind === 'update' && postId !== '' && row.postId !== postId) return false;
+      return true;
+    });
+    if (hit === undefined) return { state: 'missing', hit: null };
+    return {
+      state: 'found',
+      hit: {
+        postId: typeof hit.postId === 'string' ? hit.postId : '',
+        claimId: '',
+        status: typeof hit.status === 'string' ? hit.status : '',
+      },
+    };
+  }
+
+  let rows: Record<string, unknown>[] = [];
+  try {
+    // 首次申请与补充都记在申请自己的 `clientToken` 上;审核与确认只改已有申请,
+    // 用单独一对字段记「最后一次写这一行的是哪次操作」。
+    const query = kind === 'claim'
+      ? { claimantOpenId: ownerOpenId, clientToken }
+      : { lastWriteToken: clientToken, lastWriteKind: kind };
+    const result = await db.collection(CLAIMS).where(query).get();
+    rows = (result.data ?? []) as Record<string, unknown>[];
+  } catch {
+    return { state: 'error', hit: null };
+  }
+  const hit = rows.find((row) => {
+    if (kind === 'claim' && postId !== '' && row.postId !== postId) return false;
+    if ((kind === 'review' || kind === 'confirm') && claimId !== '' && row.claimId !== claimId) return false;
+    return true;
+  });
+  if (hit === undefined) return { state: 'missing', hit: null };
+  return {
+    state: 'found',
+    hit: {
+      postId: typeof hit.postId === 'string' ? hit.postId : '',
+      claimId: typeof hit.claimId === 'string' ? hit.claimId : '',
+      status: typeof hit.status === 'string' ? hit.status : '',
+    },
+  };
+}
+
+/**
+ * 放弃这次写入的占位:让它变成「可以被接手」的状态,而不是删掉。
+ *
+ * 为什么留痕而不是直接删:删掉之后,同编号的下一次尝试既拿不到占位、也读不到回执,
+ * 只能落到「从未发生过」——可这次操作确实发生过,只是没写进去。
+ * 留痕加上 `certain` 区分两件事:
+ *
+ * - `certain: true`——业务表**确认没有**这次写入(例如公开行回查确认不存在)。
+ *   下次核对据此报 `absent`,同一个编号可以放心重试;
+ * - `certain: false`——无法排除「别人已经写完、只是回执没读到」(复查读失败)。
+ *   下次核对必须报 `unknown`;重试仍然允许,因为接手前会再查一遍回执与业务表,
+ *   两者都空才真的写,绝不会在已有结果上再写一次。
+ *
+ * 无论哪种,下一笔同编号请求都能接手:否则一次中断就把这个编号永久锁死。
+ */
+async function abandonIntent(db: Db, key: string, options: { certain: boolean }): Promise<void> {
+  try {
+    await db.collection(INTENTS).doc(key).update({
+      data: { abandoned: true, abandonedCertain: options.certain === true },
+    });
+  } catch {
+    // 标不上不影响本次返回:占位到 `STALE_INTENT_MS` 之后同样会被当成残骸接手。
+  }
+}
+
+/**
+ * 接手一个「已放弃 / 已过期」的占位。
+ *
+ * 条件更新保证只有一个请求能接手:条件里带上读到的 `createdAt`,别人先改写就命中 0 行。
+ * 拿到之后 `createdAt` 刷新到现在,这个占位重新算「正在写」。
+ *
+ * 为什么可以安全接手:调用点刚刚确认过回执与业务表都没有这一笔。真正还在跑的那次写入
+ * 必然持有占位(它没放弃),所以这里能接手只说明持有者已经结束。
+ */
+async function takeoverIntent(db: Db, key: string, record: Record<string, unknown>, now: number): Promise<boolean> {
+  try {
+    const updated = await db.collection(INTENTS).where({
+      _id: key, createdAt: record.createdAt,
+    }).update({ data: { abandoned: false, abandonedCertain: false, createdAt: now } });
+    return updated !== undefined && updated.stats !== undefined && updated.stats.updated === 1;
+  } catch {
+    return false;
+  }
+}
+
 export interface BeginResult {
   /** `go` = 拿到占位,可以写业务表;`replay` = 已有回执,直接返回摘要;`inflight` = 别人正在写。 */
   state: 'go' | 'replay' | 'inflight';
@@ -240,10 +391,71 @@ export async function beginWrite(
   // 交给调用方按「结果不明」处理（占位都不占,把判断权留给核对路径）。
   if (before.state === 'error') return { state: 'inflight', receipt: null, record: null, key };
 
+  const taken = await takeIntent(db, kind, ownerOpenId, clientToken, target, ctx.now);
+  if (taken.state !== 'go') return { ...taken, key };
+
+  // 抢到占位之后的复查——交错防线。见函数头的第三条。
+  const after = await readRecord(db, RECEIPTS, key);
+  if (after.state === 'found') {
+    await releaseIntent(db, key);
+    return { state: 'replay', receipt: after.value as unknown as WriteReceipt, record: after.value, key };
+  }
+  // 复查读失败:占位刚拿到手,但无法排除「别人已经写完并落了回执」。
+  // 这里必须放弃并报不明——按 `go` 走下去就会在一条已提交的编号上再写一次。
+  if (after.state === 'error') {
+    await abandonIntent(db, key, { certain: false });
+    return { state: 'inflight', receipt: null, record: null, key };
+  }
+
+  // 业务表复查:占位与回执都可能缺失,而这一笔可能已经生效
+  // (两个持久化写入都失败的那条路,或别人刚写完还没落回执)。
+  // 不复查就会在同一条已提交的编号上再写一次。
+  const landed = await findBusinessRow(db, kind, ownerOpenId, clientToken, target);
+  if (landed.state === 'error') {
+    await abandonIntent(db, key, { certain: false });
+    return { state: 'inflight', receipt: null, record: null, key };
+  }
+  if (landed.state === 'found' && landed.hit !== null) {
+    // 这一笔已经生效:把占位就地标成已提交再落回执,与 `completeWrite` 同一口径。
+    // 直接删占位会让「已提交」少一份证据,只剩业务表一条路可查。
+    const { postId, claimId } = normalize(target);
+    const summary: Record<string, unknown> = {
+      kind, ownerOpenId, clientToken, postId, claimId, createdAt: ctx.now,
+      settled: true,
+      postIdResult: landed.hit.postId,
+      claimIdResult: landed.hit.claimId,
+      status: landed.hit.status,
+    };
+    await completeWrite(db, key, summary as unknown as WriteIntent, {
+      postId: landed.hit.postId,
+      claimId: landed.hit.claimId,
+      status: landed.hit.status,
+    });
+    return { state: 'replay', receipt: summary as unknown as WriteReceipt, record: summary, key };
+  }
+  return { state: 'go', receipt: null, record: null, key };
+}
+
+/**
+ * 抢占位。抢不到时按「别人在写 / 别人已写完 / 残骸可接手」三种情况分流。
+ *
+ * 残骸(已放弃或过期)必须能被接手:否则一次中断就把这个编号永久锁死,
+ * 用户既重试不了,也核对不出结果。
+ */
+async function takeIntent(
+  db: Db,
+  kind: WriteKind,
+  ownerOpenId: string,
+  clientToken: string,
+  target: WriteTarget,
+  now: number,
+): Promise<BeginResult> {
+  const key = keyOf(kind, ownerOpenId, clientToken, target);
   const { postId, claimId } = normalize(target);
-  const intent: WriteIntent = { kind, ownerOpenId, clientToken, postId, claimId, createdAt: ctx.now };
+  const intent: WriteIntent = { kind, ownerOpenId, clientToken, postId, claimId, createdAt: now };
   try {
     await db.collection(INTENTS).add({ data: { ...intent, _id: key } });
+    return { state: 'go', receipt: null, record: null, key };
   } catch {
     // 抢不到占位:可能是别人正在写,也可能刚好写完了(回执刚落)。再读一次能分辨。
     const raced = await readRecord(db, RECEIPTS, key);
@@ -257,17 +469,27 @@ export async function beginWrite(
       if (settled !== null) {
         return { state: 'replay', receipt: settled, record: intentNow.value, key };
       }
+      // 残骸:上一次写到一半就断了。接手它,让这个编号还能再试一次。
+      if (intentNow.value.abandoned === true || isStaleIntent(intentNow.value, now)) {
+        const owned = await takeoverIntent(db, key, intentNow.value, now);
+        if (owned) return { state: 'go', receipt: null, record: null, key };
+      }
+      // 占位还在、也接手不了:但**业务表**可能已经有这一笔(两个持久化都写失败的那条路)。
+      // 业务行存在就说明这次写入确实生效了,按重放回答,不必等占位自己过期。
+      const landed = await findBusinessRow(db, kind, ownerOpenId, clientToken, target);
+      if (landed.state === 'found' && landed.hit !== null) {
+        const settled: Record<string, unknown> = {
+          ...intentNow.value,
+          settled: true,
+          postIdResult: landed.hit.postId,
+          claimIdResult: landed.hit.claimId,
+          status: landed.hit.status,
+        };
+        return { state: 'replay', receipt: settled as unknown as WriteReceipt, record: settled, key };
+      }
     }
     return { state: 'inflight', receipt: null, record: null, key };
   }
-
-  // 抢到占位之后的复查——交错防线。见函数头的第三条。
-  const after = await readRecord(db, RECEIPTS, key);
-  if (after.state === 'found') {
-    await releaseIntent(db, key);
-    return { state: 'replay', receipt: after.value as unknown as WriteReceipt, record: after.value, key };
-  }
-  return { state: 'go', receipt: null, record: null, key };
 }
 
 /**
@@ -372,6 +594,17 @@ export async function abortWrite(db: Db, key: string): Promise<void> {
   await releaseIntent(db, key);
 }
 
+/**
+ * 放弃这次写入,但留下「不确定」的痕迹(结果未知,不能当作没写)。
+ *
+ * 与 `abortWrite` 的区别只在业务表的状态:确认没写才用 `abortWrite`(清掉占位,
+ * 编号回到从未用过的样子);无法确认时用这个——占位留着,核对据此报 `unknown`,
+ * 同编号重试仍可接手(接手前会再查回执与业务表,两者都空才真的写)。
+ */
+export async function abandonWrite(db: Db, key: string): Promise<void> {
+  await abandonIntent(db, key, { certain: false });
+}
+
 export interface CheckWriteInput {
   kind?: unknown;
   clientToken?: unknown;
@@ -423,24 +656,35 @@ function committedResponse(kind: WriteKind, receipt: Record<string, unknown>): L
 
 function unknownResponse(kind: WriteKind): LostFoundResponse {
   return { ok: true, failureClass: '', message: '', data: { state: 'unknown', kind } };
-}
-
-/**
+}/**
  * 按原操作编号核对结果——服务端唯一可信的「这次写入到底有没有落地」。
  *
  * 三种状态:
- * - `committed`:有回执（或占位已被就地标记为已提交）,带上结果摘要;调用方据此跳转,
- *   不许重试;
- * - `absent`:回执与占位都**明确**不存在,确定没写进去;允许用同一编号重试;
- * - `unknown`:占位还在（有人在写或上次中断）、或任何一次读失败。**不许解锁重试**——
+ * - `committed`:有回执、占位已被就地标记为已提交、或**业务表里查得到这一笔**;
+ *   带上结果摘要,调用方据此跳转,不许重试;
+ * - `absent`:回执、占位与业务表三方都**明确不存在**,确定没写进去;允许用同一编号重试;
+ * - `unknown`:占位还在（写入在飞）、或任何一次读失败。**不许解锁重试**——
  *   此时重试可能产生第二条。
+ *
+ * 两处是本轮修复的重点:
+ *
+ * 1. **业务表也是证据**。占位与回执都是记账辅助集合,两个都写失败时只剩业务表;
+ *    只认它们会让「其实已经写进去了」永远报 `unknown`,用户被锁死。
+ * 2. **absent 必须是稳定结论**。核对不是原子的:读完回执为空之后,那笔写入可能正好
+ *    落地并清掉占位——此时占位也读不到,单看两次读就是 `absent`,而它已经提交了。
+ *    所以下 `absent` 之前必须**复读一次回执**;复读期间有落地迹象就报 `committed`。
  *
  * `unknown` 与 `absent` 的边界是本轮修复的重点:读失败不是「不存在」。
  *
  * 只返回本人的回执:四元组键里带 `ownerOpenId`,别人的编号算出来是另一把键,
  * 自然落到 `absent`;取回之后还要再比一遍记录的字段（`recordMatches`）。
  */
-export async function checkWrite(db: Db, openid: string, input: CheckWriteInput): Promise<LostFoundResponse> {
+export async function checkWrite(
+  db: Db,
+  openid: string,
+  input: CheckWriteInput,
+  ctx: { now?: number } = {},
+): Promise<LostFoundResponse> {
   if (!isValidKind(input.kind)) {
     return { ok: false, failureClass: 'invalid_request', message: '操作类型非法', data: {} };
   }
@@ -454,27 +698,65 @@ export async function checkWrite(db: Db, openid: string, input: CheckWriteInput)
     claimId: typeof input.claimId === 'string' ? input.claimId : '',
   };
   const key = keyOf(kind, openid, clientToken, target);
+  const now = typeof ctx.now === 'number' ? ctx.now : Date.now();
 
   const receipt = await readRecord(db, RECEIPTS, key);
   if (receipt.state === 'error') return unknownResponse(kind);
   if (receipt.state === 'found') {
     if (!recordMatches(receipt.value, kind, openid, clientToken, target)) {
-      return { ok: true, failureClass: '', message: '', data: { state: 'absent', kind } };
+      return absentResponse(kind);
     }
     return committedResponse(kind, receipt.value);
   }
 
   const intent = await readRecord(db, INTENTS, key);
   if (intent.state === 'error') return unknownResponse(kind);
+
+  let intentRecord: Record<string, unknown> | null = null;
   if (intent.state === 'found') {
-    if (!recordMatches(intent.value, kind, openid, clientToken, target)) {
-      return { ok: true, failureClass: '', message: '', data: { state: 'absent', kind } };
-    }
+    if (!recordMatches(intent.value, kind, openid, clientToken, target)) return absentResponse(kind);
     // 占位已被就地标记为已提交:业务表确实写进去了,只是回执还没落。
-    const settled = settledResultOf(intent.value);
-    if (settled !== null) return committedResponse(kind, intent.value);
-    return unknownResponse(kind);
+    if (settledResultOf(intent.value) !== null) return committedResponse(kind, intent.value);
+    intentRecord = intent.value;
   }
 
+  // 业务表:两个记账写入都失败时唯一还能回答「有没有生效」的地方。
+  const business = await findBusinessRow(db, kind, openid, clientToken, target);
+  if (business.state === 'error') return unknownResponse(kind);
+  if (business.state === 'found' && business.hit !== null) {
+    return committedResponse(kind, {
+      ...(intentRecord ?? {}),
+      postIdResult: business.hit.postId,
+      claimIdResult: business.hit.claimId,
+      status: business.hit.status,
+    });
+  }
+
+  // 走到这里:回执空、业务表也空。下 `absent` 之前复读一次回执——
+  // 这中间可能正好有一笔写入落地并清掉了占位(见文件头第二条)。
+  const reconfirm = await readRecord(db, RECEIPTS, key);
+  if (reconfirm.state === 'error') return unknownResponse(kind);
+  if (reconfirm.state === 'found') {
+    if (!recordMatches(reconfirm.value, kind, openid, clientToken, target)) return absentResponse(kind);
+    return committedResponse(kind, reconfirm.value);
+  }
+  const intentAgain = await readRecord(db, INTENTS, key);
+  if (intentAgain.state === 'error') return unknownResponse(kind);
+  if (intentAgain.state === 'found') {
+    if (!recordMatches(intentAgain.value, kind, openid, clientToken, target)) return absentResponse(kind);
+    const settledAgain = settledResultOf(intentAgain.value);
+    if (settledAgain !== null) return committedResponse(kind, intentAgain.value);
+    // 已放弃且放弃时确认过业务表没写 → 这才是「确认未提交」。
+    if (intentAgain.value.abandoned === true) {
+      return intentAgain.value.abandonedCertain === true ? absentResponse(kind) : unknownResponse(kind);
+    }
+    // 残骸(过期未清)不再算「写入可能还在飞」:它挡不住真实并发,却会锁死这个编号。
+    if (!isStaleIntent(intentAgain.value, now)) return unknownResponse(kind);
+  }
+
+  return absentResponse(kind);
+}
+
+function absentResponse(kind: WriteKind): LostFoundResponse {
   return { ok: true, failureClass: '', message: '', data: { state: 'absent', kind } };
 }

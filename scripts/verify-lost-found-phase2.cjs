@@ -25,9 +25,12 @@
  * 12. 页面行为：tests/lost-found-phase2-pages.test.cjs
  * 13. 页面事件与筛选：tests/lost-found-phase2-events.test.cjs
  * 14. 审核/交接/卡片确认接入同一核对流程：tests/lost-found-phase2-settlement-pages.test.cjs
- * 15. 既有失物招领回归：entry / flow / validate-state-security
- * 16. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
- * 17. 文档链接：docs:check
+ * 15. 写入与核对的四类持久化缺口：tests/lost-found-phase2-write-durability.test.cjs
+ * 16. 交接仲裁（先校验后对账）：tests/lost-found-phase2-handover-arbitration.test.cjs
+ * 17. 页面恢复（核对入口 / 发送时快照 / 锁释放）：tests/lost-found-phase2-page-recovery.test.cjs
+ * 18. 既有失物招领回归：entry / flow / validate-state-security
+ * 19. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
+ * 20. 文档链接：docs:check
  */
 'use strict';
 
@@ -55,6 +58,9 @@ const steps = [
   { name: '页面行为（23 项）', command: ['node', '--test', 'tests/lost-found-phase2-pages.test.cjs'] },
   { name: '页面事件与筛选（24 项）', command: ['node', '--test', 'tests/lost-found-phase2-events.test.cjs'] },
   { name: '三处确认接入同一核对流程（17 项）', command: ['node', '--test', 'tests/lost-found-phase2-settlement-pages.test.cjs'] },
+  { name: '写入与核对的持久化缺口（11 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-durability.test.cjs'] },
+  { name: '交接仲裁：先校验后对账（13 项）', command: ['node', '--test', 'tests/lost-found-phase2-handover-arbitration.test.cjs'] },
+  { name: '页面恢复：核对入口与锁（16 项）', command: ['node', '--test', 'tests/lost-found-phase2-page-recovery.test.cjs'] },
   {
     name: '既有失物招领回归（33 项）',
     command: ['node', '--test',

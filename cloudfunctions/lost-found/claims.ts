@@ -41,6 +41,37 @@ async function readClaim(db: Db, claimId: string): Promise<(ClaimRecord & { _id:
   }
 }
 
+/**
+ * 读申请,区分三态。
+ *
+ * 与 `writes.ts` 的 `readRecord` 同一口径:数据库读失败不是「不存在」。
+ * 这个区分在结算路径上是关键——对账靠「结案申请还在不在」决定要不要作废结案,
+ * 把读失败当成「申请消失了」会直接推翻一个真实的结案。
+ */
+type ClaimRead =
+  | { state: 'found'; claim: ClaimRecord & { _id: string } }
+  | { state: 'missing' }
+  | { state: 'error' };
+
+async function readClaimStrict(db: Db, claimId: string): Promise<ClaimRead> {
+  try {
+    const doc = await db.collection(CLAIMS).doc(claimId).get();
+    const value = doc === null || doc === undefined ? undefined : doc.data;
+    if (value === null || value === undefined || typeof value !== 'object') return { state: 'missing' };
+    return { state: 'found', claim: value as ClaimRecord & { _id: string } };
+  } catch (error) {
+    return isMissingDocumentError(error) ? { state: 'missing' } : { state: 'error' };
+  }
+}
+
+/** 云数据库「文档不存在」的异常句式;其余（网络/超时/5xx/权限）一律按读失败。 */
+function isMissingDocumentError(error: unknown): boolean {
+  if (error === null || typeof error !== 'object') return false;
+  const typed = error as { message?: unknown; errMsg?: unknown };
+  const text = `${typeof typed.message === 'string' ? typed.message : ''} ${typeof typed.errMsg === 'string' ? typed.errMsg : ''}`;
+  return /does not exist|not exist|不存在|DOCUMENT_NOT_FOUND/i.test(text);
+}
+
 async function readPost(db: Db, postId: string): Promise<Record<string, unknown> | null> {
   try {
     const doc = await db.collection(POSTS).doc(postId).get();
@@ -387,7 +418,15 @@ export async function reviewClaim(
   }
   const reviewerNote = typeof note === 'string' ? note.trim().slice(0, 200) : '';
   const updated = await db.collection(CLAIMS).where({ claimId, status: claim.status, version: claim.version }).update({
-    data: { status: toStatus, reviewerNote, version: claim.version + 1, updatedAt: ctx.now },
+    data: {
+      status: toStatus,
+      reviewerNote,
+      version: claim.version + 1,
+      updatedAt: ctx.now,
+      // 业务行留一份操作编号:两个记账写入都失败时,核对靠它认出这次审核确实落过库。
+      lastWriteToken: clientToken,
+      lastWriteKind: 'review',
+    },
   });
   if (updated === undefined || updated.stats === undefined || updated.stats.updated !== 1) {
     await release();
@@ -468,12 +507,17 @@ export async function reconcileSettlement(db: Db, postId: string, now: number): 
   }
   if (resolvedClaimId === '') return;
 
-  const claim = await readClaim(db, resolvedClaimId);
-  if (claim === null) {
-    // 结案申请消失了:这个结案没有主体,退回可流转态。
+  const claimRead = await readClaimStrict(db, resolvedClaimId);
+  // 读失败**不是**「结案申请消失了」。这条分支尤其要紧:这里的一句 `null`
+  // 会把一个已经成立的结案退回 `verifying`——一次数据库抖动就推翻真实的结案,
+  // 双方都会看到「其实没交接过」。读不到就不动,留给下一次对账。
+  if (claimRead.state === 'error') return;
+  if (claimRead.state === 'missing') {
+    // 结案申请确实不见了:这个结案没有主体,退回可流转态。
     await rollbackSettlement(db, post, now);
     return;
   }
+  const claim = claimRead.claim;
   if (claim.status === 'completed') return;
 
   if (claim.status === 'accepted' && settledInFact(claim)) {
@@ -525,8 +569,11 @@ async function rollbackSettlement(db: Db, post: Record<string, unknown>, now: nu
 }
 
 export async function cancelClaim(db: Db, openid: string, claimId: string, ctx: { now: number }): Promise<LostFoundResponse> {
-  const claim = await readClaim(db, claimId);
-  if (claim === null) return fail('not_found', '申请不存在');
+  const claimRead = await readClaimStrict(db, claimId);
+  // 读失败不是「申请不存在」:一次抖动就报 not_found,用户会以为自己的申请没了。
+  if (claimRead.state === 'error') return fail('internal', '暂时无法读取这条申请，请稍后重试');
+  if (claimRead.state === 'missing') return fail('not_found', '申请不存在');
+  const claim = claimRead.claim;
   const post = await readPost(db, claim.postId);
   const isParty = claim.claimantOpenId === openid || (post !== null && post.ownerOpenId === openid);
   if (!isParty) return fail('forbidden', '只有申请双方可以取消');
@@ -610,14 +657,26 @@ export async function confirmHandover(
     };
   }
 
+  // 先校验,再对账。
+  //
+  // 起点实现把 `reconcileSettlement` 放在循环体第一行,于是**任何**调用者——包括
+  // 陌生账号、包括拿着不存在申请编号的调用——都会先触发一次写库,然后才被告知
+  // `forbidden` / `not_found`。一个被拒的请求不该留下任何副作用。
+  //
+  // 校验本身是只读的:帖子和申请都在,双方之一、帖子没删除。判定的完整性交给
+  // `attemptConfirm`(它按最新快照做终态判定),这里只挡「根本无权问」和「根本不存在」。
+  const gate = await handoverGate(db, openid, postId, claimId);
+  if (gate !== null) {
+    if (write !== null) await abortWrite(db, write.key);
+    return gate;
+  }
+
   let lastConflict = false;
   for (let attempt = 0; attempt < CONFIRM_ATTEMPTS; attempt += 1) {
     try {
-      // 先对账:上一轮可能在「帖子已写 resolved」与「申请写 completed」之间断掉,
-      // 或被检测到不一致的历史数据。判定的前提必须是一份自洽的数据,
-      // 否则会把「帖子说已结案、申请是 cancelled」当成正常状态继续往下走。
+      // 对账放在校验之后:它只修「有权参与这条交接的人」看到的不一致数据。
       await reconcileSettlement(db, postId, ctx.now + attempt);
-      const settled = await attemptConfirm(db, openid, postId, claimId, ctx.now + attempt);
+      const settled = await attemptConfirm(db, openid, postId, claimId, ctx.now + attempt, clientToken);
       if (settled.kind === 'done') {
         if (write !== null) {
           if (settled.response.ok) {
@@ -641,10 +700,50 @@ export async function confirmHandover(
 }
 
 /**
+ * 确认交接的前置校验:只读,不写库。
+ *
+ * 返回 `null` 表示「有权参与、且确实存在」,可以进入对账与推进;
+ * 返回响应表示必须直接拒绝,且此时**一次写库都没发生**。
+ *
+ * 三类拒绝分得很细,是因为它们的处理完全不同:
+ * - `not_found`:申请不存在、或申请的帖子对不上——重试没用,得回列表;
+ * - `forbidden`:帖子在、申请在,但你不是双方——重试也没用,别让它改数据;
+ * - `conflict`:帖子已删除/已关闭——状态变了,刷新才看得到真相。
+ */
+async function handoverGate(
+  db: Db,
+  openid: string,
+  postId: string,
+  claimId: string,
+): Promise<LostFoundResponse | null> {
+  if (typeof postId !== 'string' || postId === '' || typeof claimId !== 'string' || claimId === '') {
+    return fail('invalid_request', '缺少帖子或申请编号');
+  }
+  const claimRead = await readClaimStrict(db, claimId);
+  if (claimRead.state === 'error') return fail('internal', '暂时无法读取这条申请，请稍后重试');
+  if (claimRead.state === 'missing') return fail('not_found', '申请不存在');
+  const claim = claimRead.claim;
+  if (claim.postId !== postId) return fail('not_found', '申请不存在');
+
+  const post = await readPost(db, postId);
+  if (post === null) return fail('not_found', '帖子不存在');
+  if (post.deleted === true) return fail('conflict', '帖子已被删除，请刷新后重试');
+
+  const isOwner = post.ownerOpenId === openid;
+  if (claim.claimantOpenId !== openid && !isOwner) {
+    return fail('forbidden', '只有申请双方可以确认交接');
+  }
+  return null;
+}
+
+/**
  * 单次确认尝试。
  *
  * 返回 `retry` 表示「这次没成,但重读后值得再试」——条件更新没命中、或中途某步写失败
  * 都属于这一类;返回 `done` 则带上最终响应。
+ *
+ * `writeToken` 只是顺便把操作编号写进业务行,让「两个记账写入都失败」时核对仍有依据;
+ * 它不参与任何状态判定,空串表示这次调用没带编号。
  */
 async function attemptConfirm(
   db: Db,
@@ -652,6 +751,7 @@ async function attemptConfirm(
   postId: string,
   claimId: string,
   now: number,
+  writeToken = '',
 ): Promise<{ kind: 'done'; response: LostFoundResponse } | { kind: 'retry' }> {
   const claim = await readClaim(db, claimId);
   if (claim === null || claim.postId !== postId) {
@@ -705,6 +805,11 @@ async function attemptConfirm(
     const patch: Record<string, unknown> = { version: claim.version + 1, updatedAt: now };
     if (isOwner) patch.ownerConfirmedAt = now;
     else patch.claimantConfirmedAt = now;
+    if (writeToken !== '') {
+      // 本侧确认也是一次写入:编号一并留在业务行上,核对据此认出它。
+      patch.lastWriteToken = writeToken;
+      patch.lastWriteKind = 'confirm';
+    }
     const updated = await db.collection(CLAIMS).where({ claimId, status: 'accepted', version: claim.version }).update({ data: patch });
     if (updated === undefined || updated.stats === undefined || updated.stats.updated !== 1) {
       // 另一个请求先写了:重读后再判定,不拿旧快照下结论。
@@ -753,8 +858,20 @@ async function attemptConfirm(
   }
 
   // 到这里帖子已由本条申请结案(或早已如此)。现在把申请本身收尾。
+  //
+  // 条件更新只按 `status` 判定,**不把 version 当条件**:双方并发时,后到的一方可能
+  // 刚在自己的半边补写过时间戳(version 变过一次),拿旧 version 做条件会命中 0 行,
+  // 于是留下「帖子已结案、申请还是 accepted」——那一态要等 `reconcileSettlement` 才修。
+  // 这里能一次做完就不留给下一轮。
   const completed = await db.collection(CLAIMS).where({ claimId, status: 'accepted' }).update({
-    data: { status: 'completed', version: current.version + 1, updatedAt: now },
+    data: {
+      status: 'completed',
+      version: current.version + 1,
+      updatedAt: now,
+      // 业务行留一份编号与类型:两个记账写入都失败时,核对靠它认出这次确认落过库。
+      lastWriteToken: writeToken,
+      lastWriteKind: writeToken === '' ? '' : 'confirm',
+    },
   });
   const completedNow = completed !== undefined && completed.stats !== undefined && completed.stats.updated === 1;
   if (!completedNow) {

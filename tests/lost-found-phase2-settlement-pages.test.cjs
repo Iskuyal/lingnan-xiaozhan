@@ -148,18 +148,30 @@ test('交接页确认：只有核对明确未提交才解锁,并且沿用同一�
   assert.deepEqual(tokens, ['confirm-reuse', 'confirm-reuse'], '重试必须沿用同一编号');
 });
 
-test('交接页确认：核对报已提交时不解锁重试', async () => {
+test('交接页确认：核对报已提交时不重复确认,但锁要放开给后续操作', async () => {
   const stub = wxStub();
+  let confirmedAt = null;
   const page = claimPage(stub, {
     confirmHandover: async () => { throw new Error('网络中断'); },
     checkWrite: async () => ({ ok: true, failureClass: '', message: '', data: { state: 'committed', claimId: 'claim-1' } }),
+    // 核对之后重读:这一笔已经落库,申请变成「本侧已确认」。
+    getMyClaims: async () => ({
+      ok: true, failureClass: '', message: '',
+      data: { claims: [{ ...claimAcceptedNone, claimantConfirmedAt: 9 }] },
+    }),
   });
   await page.refresh();
   await page.confirm();
   await page.checkAfterPending();
-  assert.equal(page.data.retryLocked, true, '已写入就不许再确认一次');
+
   assert.equal(page.data.failure, '', '已提交就不再是待核实');
   assert.equal(page.data.clientToken, '', '已确认的编号要丢掉');
+  // 这一条的前提在本轮改了:旧断言要求 `retryLocked` 留在 true,那正好是第 3 条缺陷
+  // （已完成的操作把后续合法操作一起锁死）。锁放开之后,「不许再确认一次」由
+  // 重读后的状态保证——申请已经带本侧确认时间,`handoverAction` 变成 readonly。
+  assert.equal(page.data.retryLocked, false, '结果清楚了就必须释放锁,否则后续合法操作全被挡住');
+  assert.equal(page.data.myClaim.claimantConfirmedAt, 9, '重读要把已落库的确认带回来');
+  assert.equal(page.data.handoverAction, 'readonly', '本侧已确认时不能再确认一次');
 });
 
 test('交接页确认：核对按「账号/类型/目标/编号」四元组发起', async () => {
