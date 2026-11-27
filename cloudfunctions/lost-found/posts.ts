@@ -217,8 +217,12 @@ export async function createPost(
     if (written.state === 'error') {
       // 回查读失败:结果不明。**不动**私密行、**不动**占位——删掉任何一样都可能
       // 把一条已经写进去的帖变成半成品。交给核对按原编号回答。
+      //
+      // 这里必须显式带 `data.state: 'unknown'`:页面据它分辨「结果待核实」与
+      // 「未提交 · 需修改」。只给 `internal` 会被渲染成后者,用户改完直接重交,
+      // 正好撞上可能已经落库的那一次。
       if (write !== null) await abandonWrite(db, write.key);
-      return fail('internal', '发布结果暂时无法确认，请先核对，不要重复提交');
+      return unknownFailure('internal', '发布结果暂时无法确认，请先核对，不要重复提交');
     }
     if (written.state === 'missing') {
       // 公开表确实没写:把刚写的私密行清掉,不留半成品。
@@ -264,6 +268,21 @@ export async function updatePost(
   options: { clientToken?: string } = {},
 ): Promise<LostFoundResponse> {
   const clientToken = typeof options.clientToken === 'string' ? options.clientToken.trim().slice(0, 80) : '';
+
+  // **先校验权限与存在性,再占位。**
+  //
+  // 起点把 `beginWrite` 放在最前面,于是任何调用者——非帖主、拿错 postId 的调用——
+  // 都会先往 `lost_found_write_intents` 写一行占位再被拒。被拒的请求不该留下任何
+  // 记账痕迹,更不该占用一个编号:用户随后用同一串编号正常编辑时,会被那次失败尝试
+  // 留下的占位当成重放或冲突。
+  //
+  // 前置的只有这两项(都是只读的)。**版本与字段校验必须留在重放分支之后**:
+  // 重放时客户端手里的版本已经旧了,按版本先判会把一次已落库的编辑报成「已被修改」,
+  // 那正是「靠编号识别、不靠 version 猜」要避免的。
+  const post = await readPost(db, postId);
+  if (post === null || post.deleted) return fail('not_found', '帖子不存在或已删除');
+  if (post.ownerOpenId !== openid) return fail('forbidden', '只能编辑自己的帖子');
+
   let write: WriteHandoff | null = null;
 
   // 编辑/发布/补充的写入记账:写完但响应丢失时,重放靠回执认出「这是同一次编辑」,
@@ -289,15 +308,6 @@ export async function updatePost(
     if (write !== null) await abortWrite(db, write.key);
   };
 
-  const post = await readPost(db, postId);
-  if (post === null || post.deleted) {
-    await release();
-    return fail('not_found', '帖子不存在或已删除');
-  }
-  if (post.ownerOpenId !== openid) {
-    await release();
-    return fail('forbidden', '只能编辑自己的帖子');
-  }
   if (!isPostActive(post.status) && post.status !== 'draft') {
     await release();
     return fail('conflict', '当前状态的帖子不可编辑');
@@ -354,6 +364,7 @@ export async function updatePost(
     }
     post.status = 'open';
   }
+
   post.version += 1;
   post.updatedAt = ctx.now;
   const written = await db.collection(POSTS).where({ postId, version: input.version }).update({
@@ -373,8 +384,10 @@ export async function updatePost(
     },
   });
   if (written === undefined || written.stats === undefined || written.stats.updated !== 1) {
-    await release();
-    return fail('conflict', '帖子已被修改,请刷新后重试');
+    // 条件更新没命中只说明「版本已经变了」——这次编辑到底有没有落库,判不出来。
+    // 按「结果未知」回答,页面才能进待核实而不是让人改完重交。
+    if (write !== null) await abandonWrite(db, write.key);
+    return unknownFailure('conflict', '状态已变化，请刷新后重试');
   }
   if (write !== null) await completeWrite(db, write.key, write.intent, { postId, status: post.status });
   await record(db, { actorOpenId: openid, action: 'updatePost', postId, summary: post.status === 'draft' ? '编辑草稿' : '编辑帖子' });

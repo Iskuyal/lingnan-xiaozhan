@@ -31,9 +31,16 @@
  * 18. 阶段二收口 · 操作记录按操作者绑定：tests/lost-found-phase2-write-record.test.cjs
  * 19. 阶段二收口 · 取消与最终确认的仲裁：tests/lost-found-phase2-cancel-arbitration.test.cjs
  * 20. 阶段二收口 · 页面保留原操作并可核对：tests/lost-found-phase2-page-unknown.test.cjs
- * 21. 既有失物招领回归：entry / flow / validate-state-security
- * 22. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
- * 23. 文档链接：docs:check
+ * 21. 阶段二收口（三轮）· 写入回查的四元组绑定与取消边界：tests/lost-found-phase2-binding-closeout.test.cjs
+ * 22. 阶段二收口（三轮）· 赢家响应丢失后带编号重试的收尾：tests/lost-found-phase2-replay-closeout.test.cjs
+ * 23. 阶段二收口（三轮）· 真实未知态响应驱动页面恢复：tests/lost-found-phase2-unknown-response.test.cjs
+ * 24. 阶段二收口（四轮）· 重放不得对未结案一律返回成功：tests/lost-found-phase2-replay-conflict.test.cjs
+ * 25. 阶段二收口（四轮）· 审核取消的写入记账闭环：tests/lost-found-phase2-review-cancel-ledger.test.cjs
+ * 26. 阶段二收口（四轮）· 取消仲裁的三态读帖：tests/lost-found-phase2-post-read-strict.test.cjs
+ * 27. 阶段二收口（四轮）· 核对的记账短路与末尾复读：tests/lost-found-phase2-check-ledger-shortcut.test.cjs
+ * 28. 既有失物招领回归：entry / flow / validate-state-security
+ * 29. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
+ * 30. 文档链接：docs:check
  */
 'use strict';
 
@@ -67,6 +74,13 @@ const steps = [
   { name: '阶段二收口 · 操作记录按操作者绑定（6 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-record.test.cjs'] },
   { name: '阶段二收口 · 取消与最终确认仲裁（6 项）', command: ['node', '--test', 'tests/lost-found-phase2-cancel-arbitration.test.cjs'] },
   { name: '阶段二收口 · 页面保留原操作并可核对（8 项）', command: ['node', '--test', 'tests/lost-found-phase2-page-unknown.test.cjs'] },
+  { name: '阶段二收口（三轮）· 写入回查的四元组绑定与取消边界（16 项）', command: ['node', '--test', 'tests/lost-found-phase2-binding-closeout.test.cjs'] },
+  { name: '阶段二收口（三轮）· 赢家响应丢失后带编号重试的收尾（5 项）', command: ['node', '--test', 'tests/lost-found-phase2-replay-closeout.test.cjs'] },
+  { name: '阶段二收口（三轮）· 真实未知态响应驱动页面恢复（7 项）', command: ['node', '--test', 'tests/lost-found-phase2-unknown-response.test.cjs'] },
+  { name: '阶段二收口（四轮）· 重放不得对未结案一律返回成功（4 项）', command: ['node', '--test', 'tests/lost-found-phase2-replay-conflict.test.cjs'] },
+  { name: '阶段二收口（四轮）· 审核取消的写入记账闭环（6 项）', command: ['node', '--test', 'tests/lost-found-phase2-review-cancel-ledger.test.cjs'] },
+  { name: '阶段二收口（四轮）· 取消仲裁的三态读帖（4 项）', command: ['node', '--test', 'tests/lost-found-phase2-post-read-strict.test.cjs'] },
+  { name: '阶段二收口（四轮）· 核对的记账短路与末尾复读（4 项）', command: ['node', '--test', 'tests/lost-found-phase2-check-ledger-shortcut.test.cjs'] },
   {
     name: '既有失物招领回归（33 项）',
     command: ['node', '--test',

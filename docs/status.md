@@ -1,5 +1,84 @@
 # 项目当前状态
 
+## 2026年11月27日 失物招领受控体验阶段2 收口（第四轮：重放不假成功、取消记账与三态读帖）
+
+在 `codex-lost-found-controlled-experience` 完成阶段二收口的第四轮修复，仍交付到阶段二复审。
+本轮不进入阶段三：**不部署云函数、不改阶段三配置**。四份新文件、**18 项**回归，
+四项阻断逐条先红后绿（起点红绿按「把对应实现临时回退成上一轮写法」实测，不是推断）。
+
+1. **`finishReplay` 不再对未结案一律返回 `ok: true`**（`tests/lost-found-phase2-replay-conflict.test.cjs`，4 项）。
+   起点忽略 `completeSettlementFromClaim` 与 `reconcileSettlement` 的返回值，只要重读到的申请不是
+   `completed` 就回 `ok({ duplicate: true })`。现在：读帖走三态；`deleted` / `closed` 返 `conflict`；
+   帖子已由**另一条**申请结案时先 `closeLosingClaim` + `releaseSlot` 再返 `conflict`；
+   双方已确认但补完失败时返 `unknownFailure('internal', …)`，**不写**永久成功回执；
+   只有「正常单方确认重放且帖子仍活跃」或「已收尾的唯一赢家」才回 `ok`。
+2. **审核取消（`accepted → cancelled`）的写入记账闭环**（`tests/lost-found-phase2-review-cancel-ledger.test.cjs`，6 项）。
+   起点 `cancelAcceptedClaim` 之后直接 `release()`：取消已落库，占位被删、回执没写、业务行不留编号，
+   于是断线后 `checkWrite(kind: 'review')` 误报 `absent`，同编号重试报 `conflict`。现在
+   `cancelClaimAfterReconcile` 在有编号时写 `lastWriteToken` / `lastWriteKind` / `lastWriteActorOpenId`
+   并 `completeWrite`；条件更新未命中时按「结果未知」走 `abandonWrite` + `unknownFailure`。
+   页面侧从 `claim/index.wxml` 的 `bindtap="review"` + `data-to-status="cancelled"` 按钮触发，
+   覆盖「取消落库后响应丢失 → `checkAfterPending` 返 `committed` 并收敛解锁」。
+3. **取消仲裁路径消除吞异常 `readPost`**（`tests/lost-found-phase2-post-read-strict.test.cjs`，4 项）。
+   新增三态 `readPostStrict`（`found` / `missing` / `error`），在 `cancelClaim`、`cancelAcceptedClaim`、
+   `reconcileSettlement`、`handoverGate`、`finishReplay` 中使用；遇 `error` 一律 `fail('internal', …)`
+   （`reconcileSettlement` 返回 `false`）。起点把读失败当 `null`，`settlementOf(null, …)` 判成 `free`、
+   `postAfter !== null` 的二次确认被整段跳过，直接产出「帖子 `resolved` + `resolvedClaimId = 本条` +
+   申请 `cancelled`」的空事实。
+4. **`checkWrite` 记账不匹配不再短路，`abandoned` 分支走到末尾复读**（`tests/lost-found-phase2-check-ledger-shortcut.test.cjs`，4 项）。
+   回执或占位 `!recordMatches` 时只当「这份文档对本调用方无效」，继续回查业务表，不直接 `absent`；
+   `abandonedCertain: false` 且业务表为空时不再中途返回，而是走到末尾复读 `RECEIPTS`——
+   覆盖「核对途中并发接手提交落回执 + T2 覆盖 `lastWriteToken`」。`takeIntent` 的业务表兜底
+   改为按调用方四元组显式构造摘要，不展开未校验的 `intentNow.value`。
+
+同时按前提更新修正两条旧用例（`tests/lost-found-phase2-write-interleave.test.cjs`）：
+「回执账号 / 编号对不上」原来断言 `absent`，第 4 条改严后脏回执不再短路，
+断言改为「答案必须来自业务表里本账号真实那条帖子，且不采信脏回执的摘要」——比原来更严，不是放宽。
+
+验证：`npm run verify:lost-found-phase2` **32 项全通过**（本轮新增 4 步）、`npm test` **1365 项全通过**
+（起点 1347，本轮 +18）、`docs:check` 0 错误（245 个 Markdown / 1667 个本地引用）、
+`git diff --check` 退出码 0、`typecheck` 退出码 0。逐条红绿证据、与起点的差异表、
+未覆盖项见[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#11-第四轮重放不假成功取消记账与三态读帖)。
+
+## 2026年11月27日 失物招领受控体验阶段2 收口（第三轮：四元组绑定与真实未知态）
+
+在 `codex-lost-found-controlled-experience`（起点 `e7cf34a`）完成阶段二收口的第三轮修复，仍交付到阶段二复审。
+本轮不进入阶段三部署，不新增页面，只把「写入回查凭什么算证据」「取消与审核取消走同一套仲裁」
+「真实未知态响应怎么驱动页面」三件事收紧。
+
+**新增 28 项回归，起点 25 红**（三份新文件；起点红绿在隔离工作树 `e7cf34a` 上实测）：
+
+1. **写入回查的四元组绑定**（`tests/lost-found-phase2-binding-closeout.test.cjs`，16 项）：`confirm` 分支原来把
+   `ownerConfirmToken` / `claimantConfirmToken` / `lastWriteToken` 混在一个候选集合里比，于是「A 确认过」这一
+   事实会让任何拿到同一编号的账号问出 `committed`，一次**审核**残留的 `lastWriteToken` 也能被当成确认证据。
+   现在先校验 `postId`，再按调用方身份**只匹配己方字段**（认领人看 `claimantOpenId` + `claimantConfirmToken`，
+   帖主核帖子 `ownerOpenId` + `ownerConfirmToken`），不再认 `lastWriteToken`。`review` 分支原来只按
+   `{lastWriteToken, lastWriteKind}` 查、不含归属，现在写入时记 `lastWriteActorOpenId` 并在回查时校验。
+   `beginWrite` / `takeIntent` 命中回执或占位时同样走 `recordMatches`，且 `recordMatches` 改为对必填字段
+   **严格相等**（缺字段返回 false，不再放行 `undefined`）。`checkWrite` 在确认占位 `missing` 之后、
+   返 `absent` 之前**再复读一次回执**——核对期间落库且回执落下、随后另一笔更新覆盖业务行编号时，
+   原来会误报 `absent`。`updatePost` / `reviewClaim` 的权限与存在性校验提到 `beginWrite` 之前，越权零记账。
+2. **赢家响应丢失带编号重试的收尾**（`tests/lost-found-phase2-replay-closeout.test.cjs`，5 项）：
+   `confirmHandover` 的 `replay` 分支原来只读一遍申请就回 `ok`，于是「赢家已 completed、同帖另一条仍
+   `accepted`、槽位没清」的重试把所有收尾都留下了。现在新增 `finishReplay`：先按结案事实补完
+   （`completeSettlementFromClaim` / `reconcileSettlement`），再做终态一致校验与幂等收尾
+   （`settleClaimConsistency` + `releaseSlot` + `closeOtherClaims`）。
+   同时修好故障注入桩：`mode: 'lose-response'` 原来只对 `add` 生效，在 `where.update` / `doc.update` 上
+   等同「什么都没注入」，用它写的用例是假绿；现在三类写入目标都真的「先落库再抛错」。
+3. **取消入口与真实未知态**（`tests/lost-found-phase2-unknown-response.test.cjs`，7 项）：`rollbackSettlement`
+   与 `clearResolvedClaimId` 改为检查 `stats.updated === 1` 并返回 `boolean`，失败时 `reconcileSettlement`
+   返回 `false`；`cancelClaim` 检查 `completeSettlementFromClaim` 的返回值，并在对账后、调
+   `cancelClaimAfterReconcile` 前确认重读到的帖子不再处于 `status === 'resolved' && resolvedClaimId === claimId`。
+   `reviewClaim(..., 'cancelled')` 不再绕过仲裁：`accepted → cancelled` 走与 `cancelClaim` 共用的
+   `cancelAcceptedClaim`。`posts.createPost` 公开表回读超时改用 `unknownFailure('internal', …)`，
+   入口 `failInternal` 与 `submitClaim` 的 `CLAIMS.add` 异常回读同样带 `state: 'unknown'`；
+   发布页 `pending` 区块渲染 `{{error}}`。
+
+验证：`npm run verify:lost-found-phase2` **28 项全通过**（本轮新增 3 步）、`npm test` **1347 项全通过**
+（起点 1319，本轮 +28）、`docs:check` 0 错误（245 个 Markdown / 1665 个本地引用）、
+`git diff --check` 退出码 0、`typecheck` 退出码 0。先红后绿的逐条结果、与起点的差异表、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md)。
+
 ## 2026年11月27日 失物招领受控体验阶段2 收口
 
 在 `codex-lost-found-controlled-experience`（起点 `5f8056f`）完成阶段二收口，交付到阶段二复审。

@@ -489,10 +489,18 @@ test('四元组核对：回执内容被改成别的账号时不认', async () =>
   receipt.ownerOpenId = STRANGER;
 
   const checked = await writes.checkWrite(db, OWNER, { kind: 'create', postId: '', clientToken: token });
+  // 前提已更新（第 4 轮）：一份**不匹配**的记账文档不再直接短路成 `absent`，
+  // 它只是「对本调用方无效」，核对继续回查业务表。要害没变——不得凭这份脏回执
+  // 认成自己的结果；答案必须来自业务表里**本账号真实那条**帖子。
   assert.equal(
-    checked.data.state, 'absent',
-    `回执账号对不上就不是本次操作,实际 ${checked.data.state}`,
+    checked.data.state, 'committed',
+    `帖子确实已落库,答案必须来自业务表而不是脏回执,实际 ${checked.data.state}`,
   );
+  assert.equal(
+    checked.data.postId, created.data.postId,
+    '不得把脏回执里的结果摘要当成本次发布的结果',
+  );
+  assert.equal(receipt.postIdResult, checked.data.postId, '真实回执摘要与业务表应当一致');
 });
 
 test('四元组核对：回执里的操作编号对不上时不认', async () => {
@@ -503,7 +511,12 @@ test('四元组核对：回执里的操作编号对不上时不认', async () =>
   receipts(stores)[0].clientToken = 'someone-else-token';
 
   const checked = await writes.checkWrite(db, OWNER, { kind: 'create', postId: '', clientToken: token });
-  assert.equal(checked.data.state, 'absent', `回执编号对不上就不是本次操作,实际 ${checked.data.state}`);
+  // 同上：编号对不上的回执对本调用方无效，但业务表里那一笔真实存在。
+  assert.equal(
+    checked.data.state, 'committed',
+    `帖子确实已落库,不得因编号对不上就报 ${checked.data.state}`,
+  );
+  assert.equal(checked.data.postId, created.data.postId);
 });
 
 // ---------------------------------------------------------------------------

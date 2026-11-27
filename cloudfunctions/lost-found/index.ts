@@ -53,9 +53,26 @@ function currentGate(): AccessGate {
   return testGate ?? gateFromEnv();
 }
 
+/**
+ * 入口级的兜底异常。
+ *
+ * 异常逃到这一层时,这次写入**可能已经落库**:数据层是「先写业务表、再补记账」的,
+ * 任何一步之后抛错都会留下一个已经生效的业务行。所以写操作一律带
+ * `data.state: 'unknown'`,让页面进「结果待核实」并锁住重试,而不是渲染成
+ * 「未提交 · 需修改」——后者会让人改完直接重交,正好撞上可能已经写进去的那一次。
+ *
+ * 只读动作没有这个顾虑(`getPost` / `listPosts` 之类改了也白改),但那几条路
+ * 由 `guard` 内各自的 try 兜住,走不到这里;真走到了,页面按「读取失败可重试」
+ * 处理即可,`unknown` 对它无害。
+ */
 function failInternal(error: unknown): LostFoundResponse {
   const message = error instanceof Error ? error.message : String(error);
-  return { ok: false, failureClass: 'internal', message: `服务开小差了(${message.slice(0, 120)})`, data: {} };
+  return {
+    ok: false,
+    failureClass: 'internal',
+    message: `服务开小差了(${message.slice(0, 120)})`,
+    data: { state: 'unknown' },
+  };
 }
 
 /** 入口签名供测试与部署调用(与 timetable/ai 云函数一致的 main 风格)。 */

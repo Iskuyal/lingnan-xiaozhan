@@ -224,3 +224,252 @@ PASS  阶段二收口 · 页面保留原操作并可核对（8 项）  tests=8 p
 3. **`absent` 的两次业务表回查**：`checkWrite` 现在在复读回执前后各回查一次业务表。
    请确认这两次回查不会把「业务表读失败」当成「业务表为空」——
    每次回查的 `error` 都直接返回 `unknown`，但值得独立确认一遍。
+
+## 10. 第三轮（起点 `e7cf34a`）：四元组绑定、取消仲裁与真实未知态
+
+### 10.1 做法与红绿证据
+
+同样先写能在起点稳定失败的回归，再改实现。三份新文件，**共 28 项**：
+
+| 用例文件 | 项数 | 起点 `e7cf34a` | 本提交 |
+| --- | --- | --- | --- |
+| `tests/lost-found-phase2-binding-closeout.test.cjs` | 16 | 14 红 / 2 绿 | 16 绿 |
+| `tests/lost-found-phase2-replay-closeout.test.cjs` | 5 | 5 红 | 5 绿 |
+| `tests/lost-found-phase2-unknown-response.test.cjs` | 7 | 6 红 / 1 绿 | 7 绿 |
+| 合计 | 28 | **25 红 / 3 绿** | 28 绿 |
+
+起点红绿在隔离工作树实测（`git worktree add --detach` 到 `e7cf34a`，链接同一份
+`node_modules`，`npm run build` 后逐份跑）：
+
+```
+=== binding
+✖ 确认回查按操作者绑定：A 确认后,别的账号拿同一串编号问不出 committed
+✖ 确认回查按操作者绑定：认领人用同一串编号确认仍能正常落库并结案
+✖ 确认回查不得拿 lastWriteToken 当证据：审核编号问 confirm 必须返 absent
+✖ 审核回查按帖主绑定：非帖主拿同一串编号问不出 committed
+✖ 记账复核：回执缺必填字段时不得当成自己的已提交结果
+✖ 记账复核：占位缺必填字段时同样不得当成自己的写入
+✖ 记账复核：别人的回执落在我的键上时,不当作重放
+✖ 核对期间落库后另一笔覆盖业务行编号：仍必须报 committed
+✖ 越权编辑零记账：非帖主带编号编辑不写任何记账
+✖ 越权审核零记账：非帖主带编号审核不写任何记账
+✖ 回滚写失败：单方确认残留 resolved 时取消返 internal,且不产出指向已取消申请的结案
+✔ 对账读申请失败（非双确认短路）：取消返 internal,帖子与申请都不动
+✖ 结案补完失败：取消返 internal,不得把「补完失败」静默忽略
+✖ 审核取消旁路：双方确认都已落库时,reviewClaim(cancelled) 必须被拒并把结案补完
+✖ 审核取消旁路：假事实（单方确认 + 帖子已 resolved）下与 cancelClaim 同规
+✔ 审核取消仍然是正常路径：待核验的申请可以由帖主取消
+ℹ tests 16  ℹ pass 2  ℹ fail 14
+
+=== replay
+✖ 故障桩：where.update 上的 lose-response 必须真的写进库,再把响应换成异常
+✖ 故障桩：doc.update 上的 lose-response 同样先落库再抛错
+✖ 响应丢失带编号重试：首次结果未知,重试后 otherClaim 收成 cancelled 且槽位清零
+✖ 响应丢失带编号重试：重放分支也要收尾,不能只回 ok
+✖ 重放分支要把未补完的结案补齐：业务行里认出的重放同样要结算
+ℹ tests 5  ℹ pass 0  ℹ fail 5
+
+=== unknown
+✖ 真实发布回读超时：响应带 unknown 未知态,不再判成「确定没写」
+✖ 真实发布回读超时：驱动发布页进入待核实并保留编号与输入
+✖ 真实发布回读超时：待核实期间再点存草稿仍被拒,且编号不被冲掉
+✖ 真实入口内部异常：申请已落库后帖子推进抛错,响应必须带 unknown 未知态
+✖ 真实入口内部异常：驱动交接页提交进入待核实并保留快照与输入
+✔ 真实入口内部异常：我的认领卡片确认按未知处理并保留卡片快照
+✖ 发布页 pending 态必须渲染 {{error}}：核对说明与存草稿提示都看得见
+ℹ tests 7  ℹ pass 1  ℹ fail 6
+```
+
+三条在起点就绿的是**故意保留**的既有能力，与红的成对，防止为修一处而放松另一处：
+「对账读申请失败已有 `internal` 短路」（对应第 10.2 节第 4 条的边界收严）、
+「待核验申请可以由帖主取消」（对应「不要为堵旁路把正常审核取消也堵死」）、
+「我的认领卡片已按未知处理」（对应新增的入口 `failInternal` 未知态不得破坏既有卡片路径）。
+
+### 10.2 缺陷与修法（起点实测）
+
+| # | 缺陷 | 起点行为 | 修法 |
+| --- | --- | --- | --- |
+| 1 | `confirm` 业务回查不绑定操作者 | 三个 token 字段混比 → 任何账号拿同一编号都读到 `committed`；一次**审核**的 `lastWriteToken` 也被当确认证据 | 先校验 `postId`，再按调用方身份只匹配己方字段；不再认 `lastWriteToken` |
+| 2 | `review` 业务回查不绑定操作者 | 查询只有 `{lastWriteToken, lastWriteKind}`，无归属条件 | 写入时记 `lastWriteActorOpenId`，回查与定位查询都带上它 |
+| 3 | 记账文档不做四元组复核 | `beginWrite` / `takeIntent` 凭键取回就信；`recordMatches` 对 `undefined` 放行 | 两处命中都走 `recordMatches`；必填字段改为严格相等，缺字段返回 false |
+| 4 | 下 `absent` 前只复读回执与占位 | 核对期间落库 + 后一笔覆盖业务行编号 → 两次业务表回查都空 → 误报 `absent` | 确认占位 `missing` 后、返 `absent` 前**再复读一次回执** |
+| 5 | `updatePost` / `reviewClaim` 先占位后校验 | 越权与不存在的请求先写一行占位再被拒 | 权限与存在性校验提前到 `beginWrite` 之前；版本与字段校验仍留在重放分支之后 |
+| 6 | `reviewClaim(..., 'cancelled')` 绕过交接仲裁 | `accepted → cancelled` 直接条件更新，不查结案事实、不做对账 | 该分支改走与 `cancelClaim` 共用的 `cancelAcceptedClaim` |
+| 7 | `rollbackSettlement` 吞掉失败 | 仍返回「成功」，取消继续把申请改成 `cancelled` | 检查 `stats.updated === 1` 并返回 `boolean`；失败时 `reconcileSettlement` 返回 `false` |
+| 8 | `completeSettlementFromClaim` 的返回值没人看 | 补完失败被静默忽略，仍报「不能取消」 | `cancelClaim` 检查返回值，失败报 `internal` |
+| 9 | 重放分支不收尾 | 只读一遍申请就回 `ok` | 新增 `finishReplay`：补完结案事实 → 终态一致校验 → 释放槽位 → 收掉其它申请 |
+| 10 | 故障桩 `lose-response` 只对 `add` 生效 | 在 `where.update` / `doc.update` 上等同没注入，用例假绿 | 三类写入目标都真的「先落库再抛错」 |
+| 11 | 公开表回读超时判成「确定没写」 | `fail('internal', …)` 不带 `data.state` | 改用 `unknownFailure('internal', …)` |
+| 12 | 入口 `failInternal` 与 `submitClaim` 的 `CLAIMS.add` 异常不带未知态 | 写路径上的异常被渲染成「未提交 · 需修改」 | 都带 `state: 'unknown'`；`CLAIMS.add` 异常先按自己编号回查 |
+| 13 | 发布页 `pending` 区块不渲染 `{{error}}` | 服务端说明与「存草稿被拒」的提示都看不见 | `wx:if="{{failure === 'pending'}}"` 区块内加 `{{error}}` |
+
+**第 12 条的分支判断**（本轮要求第 5 条给的两种口径里选了前者）：入口内部异常一律带
+`state: 'unknown'`。理由是数据层「先写业务表、再补记账」——异常逃到入口时业务行可能已经生效，
+「确定没写」这个结论在这一层拿不到证据。页面侧的 `isUnknownFailure` 本来只认
+`data.state === 'unknown'`，所以这一改不需要页面改判据。
+
+### 10.3 与起点 `e7cf34a` 的差异
+
+| 项 | 起点 | 现在 |
+| --- | --- | --- |
+| `confirm` 回查的操作者维度 | 三个 token 混比，任何人问都命中 | 按身份只匹配己方字段，`lastWriteToken` 不算证据 |
+| `review` 回查的操作者维度 | 查询无归属条件 | `lastWriteActorOpenId` 参与写入与回查 |
+| 记账文档的四元组复核 | 凭键取回就信；缺字段放行 | 命中即复核；必填字段严格相等 |
+| `absent` 的最终确认 | 复读回执 → 查占位 → 回查业务表 | 再复读一次回执（覆盖「后一笔更新覆盖业务行编号」） |
+| 越权请求的记账 | 先占位再被拒 | 先校验，零记账写入、不占编号 |
+| 审核取消 `accepted → cancelled` | 绕过结案事实与对账 | 与 `cancelClaim` 共用 `cancelAcceptedClaim` |
+| `rollbackSettlement` | `void`，吞异常 | 返回 `boolean`，失败让对账报 `false` |
+| 取消对账后的二次确认 | 只重读申请状态 | 还确认帖子不再 `resolved + resolvedClaimId = 本条` |
+| 重放分支 | 只回 `ok` | `finishReplay` 补齐结案、释放槽位、收掉其它申请 |
+| 故障桩 `lose-response` | 只有 `add` 生效 | `add` / `doc.update` / `where.update` / `where.remove` 全部生效 |
+| `createPost` 回读超时 | `internal` + 空 `data` | `internal` + `data.state: 'unknown'` |
+| 入口内部异常 | `internal` + 空 `data` | `internal` + `data.state: 'unknown'` |
+| 发布页 `pending` 区块 | 不渲染 `{{error}}` | 渲染 `{{error}}` |
+
+### 10.4 本轮验证结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `npm run verify:lost-found-phase2` | **28 项全通过**（本轮新增 3 步：16 / 5 / 7 项） |
+| `npm test` | **1347 项全通过**，0 失败（起点 1319，本轮 +28） |
+| `npm run docs:check` | 245 个 Markdown、1665 个本地引用、**0 个错误** |
+| `npm run typecheck` | 退出码 0（含 `cloudfunctions/tsconfig.json`） |
+| `git diff --check` | 退出码 0（仅 LF→CRLF 提示，非空白错误） |
+
+### 10.5 第三轮未覆盖项与待验
+
+- 本轮仍是**内存 db 桩 + 页面桩**：真实云函数未部署、未回读线上版本；双账号与真机仍属阶段 3。
+- `lastWriteActorOpenId` 是本轮新增的业务字段。历史数据没有它，老数据的审核核对仍可靠回执与占位，
+  只是走不到「业务表兜底」那条路。迁移策略属阶段 3。
+- `reviewClaim → cancelAcceptedClaim` 的仲裁与 `cancelClaim` 共用同一函数，但**两条入口的页面路径**
+  （交接页「取消这条申请」按钮 vs 取消接口）未在页面层各写一遍用例；服务端已同源。
+  本轮要求第 2 条提到「推荐同时在服务端拦截并将页面取消按钮切到 `cancelClaim`」——
+  服务端拦截已做，页面按钮本轮**未切换**（仍走 `reviewClaim`），因为服务端已同源等价。
+  若复审要求页面也统一入口，属下一轮的小改动。
+- `cancelClaim` 新增的「对账后帖子仍指向本条 → `internal`」分支只由构造态用例覆盖，
+  真实并发下要在两次读之间插入一次写入才会触发，未做这样的交错用例。
+
+### 10.6 请复审本轮重点复验
+
+1. **`confirm` 的身份分支**：`writes.ts` 的 `findBusinessRow` `confirm` 分支按 `claimantOpenId`
+   分流，帖主一侧优先读申请行上的 `ownerOpenId`、缺失时回查帖子。请确认这条回查不会在
+   「申请行缺帖主字段 + 帖子读失败」时把 `error` 误当 `missing`（现在返回的是 `error`）。
+2. **`recordMatches` 改严之后的历史数据**：缺 `ownerOpenId` 或 `clientToken` 的回执现在一律不认。
+   请确认这不会让「已经落库、但记账行是旧格式」的操作永远停在 `absent`——
+   现在业务表那条路仍然独立生效（`findBusinessRow`），答案应仍是 `committed`。
+3. **`finishReplay` 的动作顺序**：先 `completeSettlementFromClaim` 再 `reconcileSettlement`，
+   两者都幂等。请确认「帖子由另一条申请结案」时它会返回 `conflict` 而不是 `ok`。
+4. **`cancelAcceptedClaim` 与 `cancelClaim` 是否真的同源**：`reviewClaim` 的 `cancelled` 分支调用的
+   就是 `cancelClaim` 的同一段逻辑，但入口参数（`claim` 快照）取自 `reviewClaim` 的读。
+   请确认两者在「读申请之后、条件更新之前被别人改动」时不会给出不一致的结论。
+
+## 11. 第四轮：重放不假成功、取消记账与三态读帖
+
+### 11.1 做法与红绿证据
+
+同样先写能在起点稳定失败的回归，再改实现。四份新文件，**共 18 项**：
+
+| 用例文件 | 项数 | 起点 | 本提交 |
+| --- | --- | --- | --- |
+| `tests/lost-found-phase2-replay-conflict.test.cjs` | 4 | 2 红 / 2 绿 | 4 绿 |
+| `tests/lost-found-phase2-review-cancel-ledger.test.cjs` | 6 | 4 红 / 2 绿 | 6 绿 |
+| `tests/lost-found-phase2-post-read-strict.test.cjs` | 4 | 3 红 / 1 绿 | 4 绿 |
+| `tests/lost-found-phase2-check-ledger-shortcut.test.cjs` | 4 | 3 红 / 1 绿 | 4 绿 |
+| 合计 | 18 | **12 红 / 6 绿** | 18 绿 |
+
+起点的红绿不是推断，而是**把对应实现临时回退成上一轮写法**后逐份实测：本轮没有独立的起点提交，
+第三轮工作树的实现就是本轮起点，所以按「逐处回退 + 重跑该文件」取证。
+
+```
+=== 回退 finishReplay（重放分支回到「未结案即 ok」）
+✖ 重放不得假成功：帖子已由另一条申请结案时,输家带原编号重试返 conflict 且收成 cancelled
+✖ 重放不得写永久成功：双方已确认而帖子仍写不进去时,返 ok:false 而不是成功
+✔ 重放不得跨过关闭：双方已确认后帖子被 closePost,带原编号重试返 conflict
+✔ 重放不得跨过删除：双方已确认后帖子被删,带原编号重试返 conflict
+ℹ tests 4  ℹ pass 2  ℹ fail 2
+
+=== 回退 reviewClaim 取消分支 + cancelClaimAfterReconcile 记账 + 三处三态读帖
+（两份文件合计 10 项）
+✖ 审核取消记账：accepted → cancelled 落库后,同编号核对必须返 committed
+✖ 审核取消记账：同编号重试返 ok:true duplicate:true,不重复写库
+✖ 审核取消记账：条件更新没命中时按「结果未知」回答,不得报成功
+✖ 页面取消：取消落库后响应丢失,核对必须返 committed 并收敛解锁
+✖ 页面取消：核对确认已落库后,同编号重试被识别为重放而不是 conflict
+✖ 取消不吞读失败：认领人调 cancelClaim 时读帖失败,返 internal 且不得放行取消
+✖ 取消不吞读失败：发布者 reviewClaim(cancelled) 时读帖失败,返 internal 且申请仍 accepted
+✖ 取消吞读失败：对账后帖子被写回 resolved 且二次读帖失败,返 internal
+✔ 对照：读恢复后,假事实下的取消仍能赢并把帖子退出结案
+✔ 页面绑定：取消已通过申请走的是 review + data-to-status=cancelled
+ℹ 合计 tests 10  ℹ pass 2  ℹ fail 8
+
+=== 回退 checkWrite 的四处短路与 takeIntent 的展开
+✖ 记账短路：真实已落库的帖子 + 回执缺 ownerOpenId,checkWrite 仍须返 committed
+✖ 记账短路：占位缺字段时同样继续查业务表,不得直接 absent
+✖ abandoned 分支：核对途中并发接手提交并落回执 + T2 覆盖业务行编号,仍须返 committed
+✔ 对照：回执缺字段且业务表确实没有这一笔时,仍报 absent
+ℹ tests 4  ℹ pass 1  ℹ fail 3
+```
+
+六条在起点就绿的是**故意保留的既有能力**，与红的成对，防止为修一处而放松另一处：
+
+- 「帖子被 `closePost` 后重放返 `conflict`」与「帖子被删后重放返 `conflict`」：
+  第三轮的 `handoverGate` / `settleClaimConsistency` 已挡住这两条，本轮不得把它们改坏；
+- 「读恢复后假事实下的取消仍能赢」：收严读帖不能让正常取消路径被堵死；
+- 「取消按钮的绑定形状」：按钮确实走 `review` + `data-to-status=cancelled`；
+- 「脏回执但业务表确实没这一笔仍报 absent」：不短路不等于永远不报 `absent`。
+
+### 11.2 缺陷与修法
+
+| # | 缺陷 | 起点行为 | 修法 |
+| --- | --- | --- | --- |
+| 1 | `finishReplay` 丢掉补完与对账的返回值 | 只要申请不是 `completed` 就回 `ok({ duplicate: true })` | 检查两个返回值；双方已确认且补完失败时 `unknownFailure` |
+| 2 | 重放不分辨「本条是否赢家」 | 帖子由另一条申请结案时仍回 `ok` | `closeLosingClaim` + `releaseSlot` 后返 `conflict` |
+| 3 | 重放不检查 `deleted` / `closed` | 读帖虽非空，但从不看这两个字段 | 两者都返 `conflict` |
+| 4 | 重放只认「非 completed」 | 申请已 `cancelled`、或帖子 `resolved` 但不由本条结案时也回 `ok` | 只有「单方确认重放 + 帖子活跃」或「已收尾赢家」才 `ok` |
+| 5 | 审核取消不写记账 | `cancelAcceptedClaim` 后直接 `release()` | 业务行写 `lastWriteToken` / `lastWriteKind` / `lastWriteActorOpenId` + `completeWrite`；未命中走 `abandonWrite` 并报未知 |
+| 6 | 取消仲裁吞读失败 | 两态 `readPost`，读失败得到的 `null` 被 `settlementOf` 当成「没结案」 | 新增 `readPostStrict`，五处调用点遇 `error` 返 `internal`（或 `false`） |
+| 7 | 二次确认被读失败跳过 | `postAfter !== null` 为假时整段检查不执行 | 三态读，`error` 直接 `internal` |
+| 8 | `checkWrite` 记账不匹配即 `absent` | 脏回执 / 脏占位让已落库的写入报「确定没写」 | 视作「对本调用方无效」，继续回查业务表 |
+| 9 | `abandoned` 分支中途返 `absent` | 跳过末尾 `RECEIPTS` 复读 | 继续走到末尾复读再下结论 |
+| 10 | `takeIntent` 展开未校验的 `intentNow.value` | 把脏占位字段冒充成本次凭据 | 按调用方四元组显式构造摘要 |
+
+### 11.3 旧用例的前提更新（不是放宽断言）
+
+`tests/lost-found-phase2-write-interleave.test.cjs` 的两条「回执被篡改」用例原来断言 `absent`。
+第 8 条改严后，脏回执不再短路，而业务表里那条帖子**确实存在**，正确答案是 `committed`。
+
+现在改成三步断言，比原来更严：**答案必须来自业务表**（`data.postId` 等于真实发布的那条）→
+**不得采信脏回执的摘要**（`postIdResult` 与业务表一致）→ 覆盖「账号对不上」与「编号对不上」两种篡改。
+改的是「什么条件下该报什么」，不是把断言放松。
+
+### 11.4 本轮验证结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `npm run typecheck` | 退出码 0（含 `cloudfunctions/tsconfig.json`） |
+| `npm run verify:lost-found-phase2` | **32 项全通过**（本轮新增 4 步：4 / 6 / 4 / 4 项） |
+| `npm test` | **1365 项全通过**，0 失败（起点 1347，本轮 +18） |
+| `npm run docs:check` | 245 个 Markdown、1667 个本地引用、**0 个错误** |
+| `git diff --check 5f8056f9c80b3ec71d75b79135ded53557a914c5..HEAD` | 退出码 0（仅 LF→CRLF 提示，非空白错误） |
+
+### 11.5 第四轮未覆盖项与待验
+
+- 仍是**内存 db 桩 + 页面桩**：真实云函数未部署、未回读线上版本；双账号与真机属阶段 3。
+- `finishReplay` 的「输家」分支用 `closeLosingClaim`（按 `version` 的条件更新）。若输家在同一瞬间
+  被别的请求改过版本，这次收成会命中 0 行；此时返 `conflict` 仍成立，但申请会停在 `accepted`，
+  要靠 `closeOtherClaims` 的下一次调用收尾。未做该交错的用例。
+- 审核取消与 `cancelClaim` 共用 `cancelClaimAfterReconcile`，页面侧仍只走 `reviewClaim`；
+  本轮按复审要求把记账补全，**入口未切换**。
+- `readPostStrict` 已在五个写路径调用点生效；`advancePost` 与只读路径仍用两态 `readPost`
+  （读失败与不存在同解，对只读与「读不到就不推进」无害）。
+
+### 11.6 请复审本轮重点复验
+
+1. **`finishReplay` 的四段判定顺序**：删除/关闭 → 他人结案 → 补完与对账 → 未结案分流。
+   请确认「双方已确认但补完失败」一定落在 `unknownFailure`，不会漏到 `ok`。
+2. **`cancelClaimAfterReconcile` 的两种收尾**：成功 `completeWrite`、条件更新未命中 `abandonWrite`。
+   请确认没有第三条路径会在不确定的状态下 `abortWrite`。
+3. **`readPostStrict` 的 `error` 分布**：五处调用点是否都在 `error` 时返回 `internal`（或 `false`），
+   特别是 `reconcileSettlement` 与 `handoverGate`。
+4. **`checkWrite` 不短路之后的 `absent` 仍稳定**：请在「脏回执 + 业务表为空」下确认仍报 `absent`，
+   且末尾复读不会被跳过。

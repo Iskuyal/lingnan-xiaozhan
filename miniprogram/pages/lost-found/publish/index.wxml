@@ -99,6 +99,11 @@
          pending = 结果待核实(琥珀);rejected = 未提交 · 需修改(品牌红描边)。 -->
     <view class="note" wx:if="{{failure === 'pending'}}">
       <view>这次操作的结果还没确认：网络在提交过程中中断，无法判断服务端是否已经写入。</view>
+      <!--
+        服务端的说明必须看得见:它区分「这次还在处理中」与「回查读不通」两种未知,
+        也是「存草稿被拒」唯一的提示位置。少了它,用户只看到一句静态文案。
+      -->
+      <view class="field-hint" wx:if="{{error !== ''}}">{{error}}</view>
       <view class="field-hint">请先核对「我的发布」；核对完成、确认没有这次内容之后，才能用同一份输入重试。</view>
       <view class="btn-row">
         <button class="btn btn-plain" bindtap="checkAfterPending">刷新查看我的发布</button>

@@ -54,6 +54,22 @@ function createFaults(db) {
     return fallback.run();
   }
 
+  /**
+   * 「先落库、再把响应换成异常」。
+   *
+   * 为什么必须单独处理而不是交给 `apply`:`lose-response` 的意义是**写入已经生效、
+   * 调用方拿不到回执**——它是「响应丢失」这一类交错的标准形状,也是核对与重放
+   * 唯一能复现的入口。落进 `apply` 的默认分支就等于什么都没注入,用它写的用例
+   * 会假绿(库里的状态与「没注入」完全一样)。
+   *
+   * 所有写入目标(`add` / `doc.update` / `where.update`)都要走这一条:确认路径上的
+   * 「帖子先写成 resolved」正是 `where.update`,丢的恰恰是它的响应。
+   */
+  async function loseResponse(run) {
+    await run();
+    throw writeFailure('网络中断:响应没有回到客户端');
+  }
+
   db.collection = (name) => {
     const real = originals(name);
     const proxy = { ...real };
@@ -61,11 +77,7 @@ function createFaults(db) {
     proxy.add = async (options) => {
       const rule = pick(name, 'add', { data: options === undefined ? undefined : options.data });
       if (rule === null) return real.add(options);
-      if ((rule.mode ?? 'throw') === 'lose-response') {
-        // 真写进去了,但响应没有回到调用方——「已落库 + 结果未知」的标准形状。
-        await real.add(options);
-        throw writeFailure('网络中断:响应没有回到客户端');
-      }
+      if ((rule.mode ?? 'throw') === 'lose-response') return loseResponse(() => real.add(options));
       return apply(rule, { run: () => real.add(options) });
     };
 
@@ -80,6 +92,7 @@ function createFaults(db) {
         async update(options) {
           const rule = pick(name, 'doc.update', { id, data: options === undefined ? undefined : options.data });
           if (rule === null) return scoped.update(options);
+          if ((rule.mode ?? 'throw') === 'lose-response') return loseResponse(() => scoped.update(options));
           return apply(rule, { run: () => scoped.update(options) });
         },
         async remove() {
@@ -107,11 +120,13 @@ function createFaults(db) {
             data: options === undefined ? undefined : options.data,
           });
           if (rule === null) return scoped.update(options);
+          if ((rule.mode ?? 'throw') === 'lose-response') return loseResponse(() => scoped.update(options));
           return apply(rule, { run: () => scoped.update(options) });
         },
         async remove(options) {
           const rule = pick(name, 'where.remove', { query });
           if (rule === null) return scoped.remove(options);
+          if ((rule.mode ?? 'throw') === 'lose-response') return loseResponse(() => scoped.remove(options));
           return apply(rule, { run: () => scoped.remove(options) });
         },
         orderBy() {
