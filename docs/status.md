@@ -1,5 +1,55 @@
 # 项目当前状态
 
+## 2026年11月27日 失物招领受控体验阶段2 收口（第五轮·最终：重放回执时序、对账后三态重读与入口错误降级）
+
+在 `codex-lost-found-controlled-experience`（起点 `cfbcd0715a5e075155573619918a275986c11821`）
+完成阶段二收口的第五轮修复，仍交付到阶段二复审。本轮不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面、不动设计稿**。一份新文件 + 一处用例加强，**17 项**回归。
+
+起点是独立提交，因此本轮的**红绿不是推测**：把实现改动 `git stash` 掉、只留新用例，
+在起点构建产物上实测 `tests 17 / pass 0 / fail 17`；恢复实现后同一份文件
+`tests 17 / pass 17 / fail 0`。第 4 项是断言强度问题，另做反证：把 `checkWrite` 的
+`recordMatches` 短路临时改成 `if (true)`，新断言立刻在 `post-spoofed` 上变红。
+
+1. **重放不得在 `finishReplay` 成功之前写下永久回执**（`tests/lost-found-phase2-closeout-round5.test.cjs`）。
+   `confirmHandover` 原来先 `backfillReceipt`（`claims.ts:947-950`），而 `beginWrite` 在业务表
+   命中时直接 `completeWrite`（`writes.ts:502-519`）。于是 `finishReplay` 随后返回
+   `unknownFailure`（双方已确认、帖子写不进去）或 `conflict`（帖子已关）时，
+   `lost_found_write_receipts` 里已经躺着一条「这次确认已收尾」的永久凭据——页面据此
+   不再给核对入口，双方卡在 readonly。现在新增 `BeginOptions.deferCommit`：
+   `confirmHandover` 先跑 `finishReplay`，`ok === true` 才 `settleIntent` + 补回执 +
+   `releaseIntent`，否则只 `abandonWrite`（不落回执、不删占位）。
+2. **`finishReplay` 不再用对账前的陈旧 post 快照**。原来的 `postStillActive`（`claims.ts:1084`）
+   读的是 `claims.ts:1025` 的旧 post：假 resolved 被对账退回 `verifying` 后仍误报 conflict；
+   并发间帖子被关闭/删除/被他人结案后仍按旧快照判「活跃」而假成功 `ok`。现在对账后
+   用 `readClaimStrict` + `readPostStrict` 重读，活跃度判据取
+   `deleted !== true && status !== 'closed' && status !== 'resolved'`，并在重读后发现
+   「他人结案」时补 `closeLosingClaim` + `releaseSlot` 再返 `conflict`。
+3. **对账后的重读全部走三态，`transient` 与「确定冲突」分开**。
+   `finishReplay` 末尾的两态 `readClaim`（`claims.ts:1067`）把瞬时读失败吞成 `null` 并返回
+   确定性 `not_found`；并发第二方落下确认时间戳时也不补结算，直接在 `claims.ts:1086`
+   报「这次确认没有生效」。`settleClaimConsistency` 补写 `resolvedClaimId` 不校验
+   `stats.updated === 1`（命中 0 行仍返 `consistent: true`），写异常与 `ensurePostResolved`
+   的读写异常也没标成瞬时错误——调用方于是把一次抖动说成「帖子已由另一条申请结案」。
+   `attemptConfirm` 在**写确认时间戳之后**用两态读重读（`claims.ts:1248`），读失败返
+   `not_found` 并触发外层 `abortWrite` 删占位；入口读申请（`claims.ts:1165`）与
+   `reviewClaim` / `cancelClaim` / `cancelAcceptedClaim` 的入口及对账后重读同样吞读失败，
+   分别误报 `not_found` / `forbidden` / `conflict`。现在：一致性校验校验
+   `updated === 1` 并把读写失败标 `transient`（调用方报 `unknownFailure('internal', …)`）；
+   `attemptConfirm` 两处读失败返 `{ kind: 'retry' }`（绝不走 `done + not_found + abortWrite`）；
+   其余入口遇 `error` 返 `fail('internal', …)`，已有占位且确定未写时才 `abortWrite`。
+4. **「回执被篡改」用例补上自证断言**（`tests/lost-found-phase2-write-interleave.test.cjs`）。
+   两条用例原来只改 `ownerOpenId` / `clientToken`，证明不了 `checkWrite` 忽略了脏回执。
+   现在同时篡改 `receipt.postIdResult = 'post-spoofed'` 与 `receipt.status = 'closed'`，
+   断言 `state === 'committed'`、`postId === created.data.postId`（且 `!== 'post-spoofed'`）、
+   `status === 'open'`。
+
+验证：`npm run verify:lost-found-phase2` **33 项全通过**（本轮新增 1 步 / 17 项）；
+`npm test` **1382 项全通过**（起点 1365，本轮 +17）；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1668 个本地引用）；
+`git diff --check cfbcd07..HEAD` 退出码 0。红绿证据、缺陷与修法逐条对照、
+未覆盖项见[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#12-第五轮起点-cfbcd07重放回执时序对账后重读与入口错误降级最终收口)。
+
 ## 2026年11月27日 失物招领受控体验阶段2 收口（第四轮：重放不假成功、取消记账与三态读帖）
 
 在 `codex-lost-found-controlled-experience` 完成阶段二收口的第四轮修复，仍交付到阶段二复审。

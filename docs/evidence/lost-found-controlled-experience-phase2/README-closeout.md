@@ -473,3 +473,124 @@ PASS  阶段二收口 · 页面保留原操作并可核对（8 项）  tests=8 p
    特别是 `reconcileSettlement` 与 `handoverGate`。
 4. **`checkWrite` 不短路之后的 `absent` 仍稳定**：请在「脏回执 + 业务表为空」下确认仍报 `absent`，
    且末尾复读不会被跳过。
+
+## 12. 第五轮（起点 `cfbcd07`）：重放回执时序、对账后重读与入口错误降级（最终收口）
+
+本轮仍是阶段二收口，**不部署云函数、不改阶段三配置、不新增页面、不动设计稿**。
+独立审查复跑出 4 项具体缺陷，逐条先红后绿。
+
+### 12.1 做法与红绿证据
+
+起点是独立提交 `cfbcd0715a5e075155573619918a275986c11821`，因此红绿**不靠回退推测**：
+把实现改动 `git stash` 掉、只留新用例，在起点构建产物上实测红；恢复实现后实测绿。
+
+```
+=== 红：起点 cfbcd07（实现已 stash,只留新用例）
+node --test tests/lost-found-phase2-closeout-round5.test.cjs
+ℹ tests 17   ℹ pass 0   ℹ fail 17
+
+✖ 重放回执时序：finishReplay 返 unknownFailure 时不得留下该编号的永久回执
+    AssertionError: finishReplay 没有成功,不得写下永久回执——那会让页面不再提供核对入口
+✖ 重放回执时序：finishReplay 返 conflict（帖子已关）时不得留下该编号的永久回执
+    AssertionError: 冲突是确定结论,更不该写下「这次确认已收尾」的回执
+✖ beginWrite 的 deferCommit：业务表命中时不得提前落回执,收尾交给成功的重放
+    AssertionError: deferCommit 下 beginWrite 不得落回执
+✖ 陈旧快照：单方确认 + 假 resolved 被对账退回 verifying 后,重放应报成功
+    AssertionError: 对账已把假 resolved 退回可流转态,单方确认重放不该报冲突: conflict
+✖ 陈旧快照：并发间帖子被关闭后,单方确认重放不得报成功
+    AssertionError: 帖子在并发间被关闭,重放不得按旧快照报成功
+✖ 陈旧快照：并发间帖子被另一条申请结案后,单方确认重放不得报成功
+    AssertionError: 帖子已由另一条申请结案,重放不得报成功
+✖ 三态重读：末尾读申请瞬时失败时报未知,而不是确定性的 not_found
+✖ 并发第二方确认：对账后读到双方确认都在时,应补完结算并报成功
+    AssertionError: 双方确认都已落库,重放必须把结案补完而不是报「这次确认没有生效」
+✖ 结算一致性：补写 resolvedClaimId 命中 0 行时必须报未知,不能返 consistent: true
+✖ 结算一致性：补写 resolvedClaimId 抛错时必须报未知,不能报「已由另一条申请结案」
+    AssertionError: 一次写失败不能被说成业务结论,实际 conflict
+✖ 结算一致性：把帖子推到 resolved 时读失败必须报未知,不能报「已由另一条申请结案」
+✖ attemptConfirm 入口读申请失败时重试,不得误报 not_found 并清掉占位
+    AssertionError: 一次瞬时读失败不该让确认失败: conflict 这次确认还在进行中
+✖ attemptConfirm 写入确认时间戳之后读失败时报未知,不得走 done + not_found + abortWrite
+    AssertionError: 时间戳已经写进库,读失败不能让这次确认以 not_found 收场: not_found 申请不存在
+✖ reviewClaim 入口读申请失败时报未知,不得误报 not_found   （实际 not_found）
+✖ reviewClaim 入口读帖失败时报未知,不得误报 forbidden     （实际 forbidden）
+✖ cancelClaim 对账后重读申请失败时报未知,不得误报「申请状态已变化」   （实际 conflict）
+✖ cancelAcceptedClaim 对账后重读申请失败时报未知,不得误报「申请状态已变化」 （实际 conflict）
+
+=== 绿：恢复实现后同一份文件
+ℹ tests 17   ℹ pass 17   ℹ fail 0
+```
+
+第 4 项（回执被篡改用例的自证力）是**断言强度**问题，不是行为缺陷，所以另做反证：
+把 `checkWrite` 的 `recordMatches` 短路临时改成 `if (true)`（即采信脏回执），
+新增的三条断言立刻在 `post-spoofed` 上变红——证明它们真的能识别「答案来自脏回执」。
+
+```
+=== 反证：临时让 checkWrite 采信脏回执
+✖ 四元组核对：回执内容被改成别的账号时不认
+    AssertionError: 不得把脏回执里的结果摘要当成本次发布的结果
+    actual: 'post-spoofed'   expected: 'post-1795792607766-a5ydb24b'
+✖ 四元组核对：回执里的操作编号对不上时不认
+    actual: 'post-spoofed'   expected: 'post-1795792607766-oz9feknc'
+ℹ tests 20   ℹ pass 18   ℹ fail 2
+（恢复实现后：tests 20   pass 20   fail 0）
+```
+
+### 12.2 缺陷与修法
+
+| # | 缺陷 | 起点行为 | 修法 |
+| --- | --- | --- | --- |
+| 1 | 重放分支在 `finishReplay` 之前就落永久回执 | `confirmHandover` 先 `backfillReceipt`（`claims.ts:947-950`）；`beginWrite` 业务表命中即 `completeWrite`（`writes.ts:502-519`） | 新增 `BeginOptions.deferCommit`；`confirmHandover` 先跑 `finishReplay`，`ok === true` 才 `settleIntent` + 回执 + `releaseIntent`，否则 `abandonWrite` |
+| 2 | `finishReplay` 用对账前的陈旧 post 快照 | `claims.ts:1084` 的 `postStillActive` 读的是 `claims.ts:1025` 的旧 post：假 resolved 被退回后误报 conflict，并发关闭后假成功 | 改为对账后 `readPostStrict` 重读，判据取 `deleted !== true && status !== 'closed' && status !== 'resolved'` |
+| 3 | 对账后两态读 `readClaim` | `claims.ts:1067` 瞬时读失败吞成 `null` → 确定性 `fail('not_found')` | 改 `readClaimStrict`，`error` 返 `unknownFailure('internal', …)` |
+| 4 | 并发第二方确认不补结算 | `fresh = accepted + settledInFact` 且对账返 `true` 时直接 `conflict`「这次确认没有生效」 | 重读到该态时补跑 `completeSettlementFromClaim` + 三态重读；仍未 completed 时按最新 post 区分 conflict 与 unknown |
+| 5 | 对账后才出现的「他人结案」不收尾 | 只按进门快照判输赢，输家停在 `accepted` | 重读后发现 `resolved` 且 `resolvedClaimId` 是别人时，`closeLosingClaim` + `releaseSlot` 再返 `conflict` |
+| 6 | `settleClaimConsistency` 不校验 `stats.updated` | `claims.ts:1386-1389` 命中 0 行仍返 `consistent: true` | 校验 `updated === 1`；失败与写异常标 `transient: true` |
+| 7 | `ensurePostResolved` 用两态读 | 读失败与不存在同解，被说成「帖子已由另一条申请结案」 | 改 `readPostStrict`，`error` 返 `false`（调用方按 `transient` 报 `internal`） |
+| 8 | `attemptConfirm` 入口两态读 | `claims.ts:1165` 读失败报 `not_found`，外层 `abortWrite` 删占位 | 改 `readClaimStrict`，`error` 返 `{ kind: 'retry' }` |
+| 9 | 写确认时间戳之后两态读 | `claims.ts:1248` 读失败走 `done + not_found`，占位被删 | 改 `readClaimStrict`，`error` 返 `{ kind: 'retry' }` |
+| 10 | `reviewClaim` 入口两态读 | 读申请失败报 `not_found`，读帖失败报 `forbidden` | 两处都改三态读，`error` 返 `fail('internal', …)` |
+| 11 | `cancelClaim` / `cancelAcceptedClaim` 对账后两态读 | 读失败命中断言分支，报 `conflict`「申请状态已变化」 | 改 `readClaimStrict`；`cancelAcceptedClaim` 里「确定未写」时才 `abortWrite` |
+| 12 | 回执被篡改用例自证不足 | 只改 `ownerOpenId` / `clientToken`，没改 `postIdResult` / `status`，无法证明答案来自业务表 | 两条用例同时篡改 `postIdResult = 'post-spoofed'`、`status = 'closed'`，断言 `state === 'committed'`、`postId === created.data.postId`、`!== 'post-spoofed'`、`status === 'open'` |
+
+### 12.3 一个实现细节上的取舍（回执写成什么）
+
+`deferCommit` 命中业务行时，`beginWrite` 给出的摘要里 `status` 是**业务行当时**的状态
+（结案之前可能是 `accepted`）。重放成功之后补写回执时不能照抄它，否则回执会写
+「已提交、状态 accepted」——页面据此判不出结案。所以收尾用
+`{ ...intent, postId, claimId, status: 'confirmed', settled: true }` 显式构造。
+这一条是先被用例抓到（`expected 'confirmed' / actual 'accepted'`）才补的，不是先写对。
+
+### 12.4 本轮验证结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `npm run typecheck` | 退出码 0（含 `cloudfunctions/tsconfig.json`） |
+| `npm run verify:lost-found-phase2` | **33 项全通过**（本轮新增 1 步：17 项；起点 32 步） |
+| `npm test` | **1382 项全通过**，0 失败（起点 1365，本轮 +17） |
+| `npm run docs:check` | 245 个 Markdown、1668 个本地引用、**0 个错误** |
+| `git diff --check cfbcd0715a5e075155573619918a275986c11821..HEAD` | 退出码 0 |
+| `git status --short` | 提交后为空（工作树干净） |
+
+### 12.5 第五轮未覆盖项与待验
+
+- 仍是**内存 db 桩 + 页面桩**：云端未部署、未回读线上版本；双账号与真机属阶段 3。
+- `test('陈旧快照：并发间…')` 与 `test('并发第二方确认…')` 用故障桩的 `hook` 在
+  `finishReplay` 首次读帖之后改写库内状态来制造交错。它证明的是「按最新快照判定」这一
+  性质，不覆盖「两笔请求在真实时钟下同时落地」的每一种交织。
+- `closeLosingClaim` 仍按 `version` 做条件更新：输家在同一瞬间被别的请求改过版本时会命中
+  0 行，本次仍返 `conflict`（结论对），申请靠在后续 `closeOtherClaims` 收尾。
+- `readClaim`（两态）仍保留给只读路径与 `submitClaim` / `reviewClaim` 的重放摘要投影；
+  写路径的判定点已全部换成三态读或已显式校验返回值的 `settleClaimConsistency`。
+
+### 12.6 请复审本轮重点复验
+
+1. **回执时序**：`confirmHandover` 的 replay 分支是否只在 `finishReplay` 返回 `ok: true`
+   之后写回执；`ok: false` 时占位是否只 `abandonWrite`（不删、不落回执）。
+2. **`deferCommit` 的边界**：除 `confirm` 外没有别的调用点传它；不传时 `beginWrite`
+   行为与第四轮完全一致（命中业务行即 `completeWrite`）。
+3. **对账后重读的四个出口**：`readClaimStrict` / `readPostStrict` 的 `error` 是否都落在
+   `unknownFailure('internal', …)`；`missing` 是否仍是 `not_found`。
+4. **`transient` 的传播**：`settleClaimConsistency` 的两个调用点（`finishReplay`、
+   `attemptConfirm` 的 completed 分支）是否都按 `transient` 报未知，而不是「已由另一条
+   申请结案」。

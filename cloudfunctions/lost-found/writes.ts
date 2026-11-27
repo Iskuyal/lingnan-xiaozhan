@@ -452,6 +452,20 @@ export interface BeginResult {
  *   （写完、或失败放弃）,不说明「这个编号没被写过」。交错里 A 会在 B 完整跑完之后
  *   才抢到占位,只有这一次复查能拦住 A 写出第二条。
  */
+export interface BeginOptions {
+  /**
+   * 业务表命中时**不**落回执、也**不**删占位,把收尾交给调用方。
+   *
+   * 为什么需要它:确认路径的重放不只判定「这一笔确认落过库」,还要判定**结案是
+   * 否真的收尾**——帖子可能已被关掉、被别人结案、或双方确认都在而帖子写不进去。
+   * 起点在 `beginWrite` 里一命中业务行就 `completeWrite`,于是「重放还没算完」
+   * 就已经写下一条永久回执:页面据此认为这次确认已收尾,不再给核对入口,
+   * 双方界面一起卡在 readonly。带上这个选项,`confirmHandover` 才有机会先跑完
+   * `finishReplay`,只在它返回成功之后补回执、清占位。
+   */
+  deferCommit?: boolean;
+}
+
 export async function beginWrite(
   db: Db,
   kind: WriteKind,
@@ -459,6 +473,7 @@ export async function beginWrite(
   clientToken: string,
   target: WriteTarget,
   ctx: { now: number },
+  options: BeginOptions = {},
 ): Promise<BeginResult> {
   const key = keyOf(kind, ownerOpenId, clientToken, target);
   const before = await readRecord(db, RECEIPTS, key);
@@ -510,6 +525,10 @@ export async function beginWrite(
       claimIdResult: landed.hit.claimId,
       status: landed.hit.status,
     };
+    // 延后收尾:返回摘要让调用方判定,回执与占位都不动（见 `BeginOptions.deferCommit`）。
+    if (options.deferCommit === true) {
+      return { state: 'replay', receipt: summary as unknown as WriteReceipt, record: summary, key };
+    }
     await completeWrite(db, key, summary as unknown as WriteIntent, {
       postId: landed.hit.postId,
       claimId: landed.hit.claimId,

@@ -16,7 +16,7 @@ import { validateClaim } from './validate';
 import { canReviewClaimTo, canTransitionPost, isClaimActive, isClaimTerminal, isPostActive } from './state';
 import { record } from './audit';
 import { fail, ok } from './posts';
-import { WriteHandoff, WriteIntent, abandonWrite, abortWrite, backfillReceipt, beginWrite, completeWrite, unknownFailure } from './writes';
+import { WriteHandoff, WriteIntent, abandonWrite, abortWrite, backfillReceipt, beginWrite, completeWrite, releaseIntent, settleIntent, unknownFailure } from './writes';
 
 const CLAIMS = 'lost_found_claims';
 const POSTS = 'lost_found_posts';
@@ -431,10 +431,18 @@ export async function reviewClaim(
   //
   // 状态合法性(`canReviewClaimTo` 与帖子活跃度)仍留在占位之后:它们以读到的快照
   // 为条件,而条件更新的结果才是最终判据。
-  const claim = await readClaim(db, claimId);
-  if (claim === null) return fail('not_found', '申请不存在');
-  const post = await readPost(db, claim.postId);
-  if (post === null || post.ownerOpenId !== openid) {
+  // 入口读同样是三态:这里占位还没抢,读失败与「不存在」混为一谈会把一次抖动报成
+  // `not_found`,用户以为申请没了。
+  const claimRead = await readClaimStrict(db, claimId);
+  if (claimRead.state === 'error') return fail('internal', '暂时无法读取这条申请，请稍后重试');
+  if (claimRead.state === 'missing') return fail('not_found', '申请不存在');
+  const claim = claimRead.claim;
+  const postReadEntry = await readPostStrict(db, claim.postId);
+  // 读帖失败同理:报 `forbidden` 等于告诉帖主「你不是帖主」,而他明明是。
+  if (postReadEntry.state === 'error') return fail('internal', '暂时无法核对帖子状态，请稍后重试');
+  if (postReadEntry.state === 'missing') return fail('not_found', '帖子不存在');
+  const post = postReadEntry.post;
+  if (post.ownerOpenId !== openid) {
     return fail('forbidden', '只有发布者可以处理认领申请');
   }
 
@@ -741,7 +749,15 @@ export async function cancelClaim(db: Db, openid: string, claimId: string, ctx: 
     // `resolved + resolvedClaimId = 本条`,放行取消就会让帖子指向一条已取消的申请。
     // 宁可这次判不出来让用户重试,也不能拿一次读失败去推翻结案。
     if (reconciled !== true) return fail('internal', '暂时无法核对交接结果，请稍后重试');
-    const after = await readClaim(db, claimId);
+    // **对账之后的二次读申请同样必须三态。**
+    //
+    // 两态读把瞬时失败吞成 `null`,下面 `after === null` 就会命中「申请状态已变化」——
+    // 一次数据库抖动被说成一个业务结论,而这次取消其实什么都没写。
+    const afterRead = await readClaimStrict(db, claimId);
+    if (afterRead.state === 'error') {
+      return fail('internal', '暂时无法核对交接结果，请稍后重试');
+    }
+    const after = afterRead.state === 'found' ? afterRead.claim : null;
     // **对账之后的二次确认同样必须区分读失败。**
     //
     // 起点用 `postAfter !== null` 做条件:读失败时整段检查被跳过,于是「对账后又有人
@@ -837,7 +853,15 @@ async function cancelAcceptedClaim(
     if (write !== null) await abortWrite(db, write.key);
     return fail('internal', '暂时无法核对交接结果，请稍后重试');
   }
-  const after = await readClaim(db, claim.claimId);
+  // 对账后重读申请同样是三态:两态读失败会让下面 `after === null` 命中
+  // 「申请状态已变化」,而这次取消其实什么都没写——一次抖动被说成业务结论。
+  const afterRead = await readClaimStrict(db, claim.claimId);
+  if (afterRead.state === 'error') {
+    // 确定未写:这次取消一步都没落库,占位可以放心收掉。
+    if (write !== null) await abortWrite(db, write.key);
+    return fail('internal', '暂时无法核对交接结果，请稍后重试');
+  }
+  const after = afterRead.state === 'found' ? afterRead.claim : null;
   const postAfterRead = await readPostStrict(db, claim.postId);
   if (postAfterRead.state === 'error') {
     if (write !== null) await abortWrite(db, write.key);
@@ -943,10 +967,39 @@ export async function confirmHandover(
 
   let write: WriteHandoff | null = null;
   if (clientToken !== '') {
-    const begun = await beginWrite(db, 'confirm', openid, clientToken, { postId, claimId }, { now: ctx.now });
+    // **`deferCommit`:这一笔的收尾由下面 `finishReplay` 的判定决定。**
+    //
+    // 确认的重放不只问「这一笔确认落过库没有」,还要问「结案真的收尾了没有」……
+    // 帖子可能已被关闭、被别人结案,或双方确认都在而帖子写不进去。起点让
+    // `beginWrite` 一命中业务行就 `completeWrite`（落回执 + 删占位）,于是上面那几种
+    // 「重放最终报失败」的情形也会留下一条永久回执——页面据此认为已收尾,不再给核对
+    // 入口,双方卡在 readonly。延后到 `finishReplay` 返回成功之后再补。
+    const begun = await beginWrite(db, 'confirm', openid, clientToken, { postId, claimId }, { now: ctx.now }, { deferCommit: true });
     if (begun.state === 'replay' && begun.receipt !== null) {
-      if (begun.record !== null) await backfillReceipt(db, begun.key, begun.record);
-      return await finishReplay(db, openid, postId, claimId, ctx.now);
+      // **先判定,再收尾。** 顺序反过来就是「结果未知也留下永久回执」。
+      const replayed = await finishReplay(db, openid, postId, claimId, ctx.now);
+      if (replayed.ok === true) {
+        // 成功之后才补回执、收占位。三步都幂等:回执已在时不重复写（`backfillReceipt`
+        // 先查后写）,占位就地标记再删,重放再跑一遍结果一样。
+        const commitIntent: WriteIntent = {
+          kind: 'confirm', ownerOpenId: openid, clientToken, postId, claimId, createdAt: ctx.now,
+        };
+        const result = {
+          postId: begun.receipt.postIdResult ?? postId,
+          claimId: begun.receipt.claimIdResult ?? claimId,
+          status: 'confirmed',
+        };
+        await settleIntent(db, begun.key, commitIntent, result);
+        // 回执要写成**这次收尾的结论**,不能把 `beginWrite` 那份「业务行当时的摘要」
+        // 原样铺开:`beginWrite` 看到的 status 可能是结案之前的 `accepted`。
+        await backfillReceipt(db, begun.key, { ...commitIntent, ...result, settled: true });
+        await releaseIntent(db, begun.key);
+      } else {
+        // 重放没成功:回执不能落,占位也不能删——这一笔的结果仍是「未知」,
+        // 让同编号的后续请求还能再核对一次。
+        await abandonWrite(db, begun.key);
+      }
+      return replayed;
     }
     if (begun.state === 'inflight') {
       return unknownFailure('conflict', '这次确认还在进行中，请稍后刷新核对');
@@ -1064,8 +1117,61 @@ async function finishReplay(
   const reconciled = await reconcileSettlement(db, postId, now);
   if (reconciled !== true) settlementFailed = true;
 
-  const fresh = await readClaim(db, claimId);
-  if (fresh === null) return fail('not_found', '申请不存在');
+  // **对账之后必须重读,而且必须是三态读。**
+  //
+  // 上面那一轮用的是刚进门时读到的 `claim` / `post`。对账是会改库的:它可能把
+  // 「单方确认 + 假 resolved」退回 `verifying`、也可能补完一次结案。拿对账**之前**
+  // 的快照做判定,两种错都会出:
+  // - 假 resolved 已被退回,却仍按旧快照判成「帖子已结案」→ 单方确认重放被误报冲突;
+  // - 并发间帖子被关闭/被别人结案,旧快照还是「活跃」→ 重放假成功 `ok`。
+  //
+  // 两态读同样不行:一次瞬时读失败会被吞成 `null`,于是这里给出确定性的
+  // 「申请不存在」——可它明明还在。读不到就如实报未知。
+  const claimAfter = await readClaimStrict(db, claimId);
+  if (claimAfter.state === 'error') {
+    return unknownFailure('internal', '暂时无法核对交接结果，请稍后重试');
+  }
+  if (claimAfter.state === 'missing') return fail('not_found', '申请不存在');
+  let fresh = claimAfter.claim;
+
+  const postAfterRead = await readPostStrict(db, postId);
+  if (postAfterRead.state === 'error') {
+    return unknownFailure('internal', '暂时无法核对交接结果，请稍后重试');
+  }
+  if (postAfterRead.state === 'missing') return fail('not_found', '帖子不存在');
+  const latestPost = postAfterRead.post;
+
+  // **对账之后才出现的「帖子已由另一条申请结案」也要收尾。**
+  //
+  // 进门时的快照是 `verifying`,并发间另一条申请结案了:这一态只在重读之后可见。
+  // 按 `attemptConfirm` 的落败分支同一套动作把本条收成 `cancelled`、释放槽位,
+  // 否则输家永远停在 accepted——「我的认领」里它一直显示还能交接。
+  const latestResolvedBy = typeof latestPost.resolvedClaimId === 'string' ? latestPost.resolvedClaimId : '';
+  if (latestPost.status === 'resolved' && latestResolvedBy !== '' && latestResolvedBy !== claimId) {
+    await closeLosingClaim(db, claimId, fresh.version, now);
+    await releaseSlot(db, slotIdOf(postId, fresh.claimantOpenId));
+    const loser = await readClaim(db, claimId);
+    return fail('conflict', '帖子已由另一条申请结案', {
+      claim: claimView(loser ?? fresh, isOwner),
+    });
+  }
+
+  // 并发间另一方把确认时间戳也落下来了:此刻「双方确认都在」是**新事实**,
+  // 上面那轮补完发生在它之前,可能什么都没做。补跑一次,再按最新状态重读。
+  //
+  // 少了这一步会误报「这次确认没有生效」:申请是 `accepted + settledInFact`,
+  // 而 `reconcileSettlement` 因为帖子仍 `verifying` 返 `true`(settlementFailed
+  // 为 false),旧代码落到下面那句确定性 conflict —— 可事实已经成立,只差补完。
+  if (fresh.status === 'accepted' && settledInFact(fresh)) {
+    const completed = await completeSettlementFromClaim(db, fresh, now);
+    if (!completed) settlementFailed = true;
+    const reread = await readClaimStrict(db, claimId);
+    if (reread.state === 'error') {
+      return unknownFailure('internal', '暂时无法核对交接结果，请稍后重试');
+    }
+    if (reread.state === 'missing') return fail('not_found', '申请不存在');
+    fresh = reread.claim;
+  }
 
   // 双方确认都在、却没能补完结案:如实报未知,让用户重试核对。
   // 这里**绝不能**返回 `ok`——那会把一个「事实成立但没落地」的中间态写成永久成功。
@@ -1078,10 +1184,14 @@ async function finishReplay(
     //
     // 1. 正常单方确认的重放（申请 accepted、帖子仍活跃、只有本侧确认过）:
     //    这次重放没有新事实可写,如实返回当前视图并标 `duplicate` 是对的;
-    // 2. 其它一切（申请已 cancelled/rejected、帖子已 resolved 但不由本条结案）:
+    // 2. 其它一切（申请已 cancelled/rejected、帖子已关闭/已删除/被别人结案）:
     //    这次重放**没有赢**,不能报成功。
+    //
+    // 活跃度的判据一律取自**对账之后**的 `latestPost`,不再用进门时那份快照。
     const singleSideConfirmed = fresh.status === 'accepted' && !settledInFact(fresh);
-    const postStillActive = post.status !== 'resolved';
+    const postStillActive = latestPost.deleted !== true
+      && latestPost.status !== 'closed'
+      && latestPost.status !== 'resolved';
     if (!singleSideConfirmed || !postStillActive) {
       return fail('conflict', '这次确认没有生效，请刷新后重试', { claim: claimView(fresh, isOwner) });
     }
@@ -1090,7 +1200,7 @@ async function finishReplay(
 
   // 终态一致校验:帖子必须承认本申请是唯一结案申请(必要时补齐)。
   const settled = await settleClaimConsistency(db, postId, claimId, now);
-  if (settled.readError === true) {
+  if (settled.transient === true) {
     return unknownFailure('internal', '暂时无法核对交接结果，请稍后重试');
   }
   if (!settled.consistent) {
@@ -1162,8 +1272,13 @@ async function attemptConfirm(
   now: number,
   writeToken = '',
 ): Promise<{ kind: 'done'; response: LostFoundResponse } | { kind: 'retry' }> {
-  const claim = await readClaim(db, claimId);
-  if (claim === null || claim.postId !== postId) {
+  // 入口读申请也必须是三态读:两态读把瞬时失败吞成 `null`,这次确认就会以
+  // `not_found` 收场——调用方随后 `abortWrite` 删掉占位,而这个编号其实还能成功。
+  const claimRead = await readClaimStrict(db, claimId);
+  if (claimRead.state === 'error') return { kind: 'retry' };
+  if (claimRead.state === 'missing') return { kind: 'done', response: fail('not_found', '申请不存在') };
+  const claim = claimRead.claim;
+  if (claim.postId !== postId) {
     return { kind: 'done', response: fail('not_found', '申请不存在') };
   }
   const postRead = await readPostStrict(db, postId);
@@ -1181,8 +1296,8 @@ async function attemptConfirm(
     // 只有「本申请就是帖子的唯一结案申请」才算终态一致。
     // 帖子结案时会把其它已通过申请关掉,这里若发现自己是其中一条,不得返回成功。
     const settled = await settleClaimConsistency(db, postId, claimId, now);
-    if (settled.readError === true) {
-      // 读失败不是「帖子由别人结案」:如实报未知,让调用方按原编号核对。
+    if (settled.transient === true) {
+      // 读/写失败不是「帖子由别人结案」:如实报未知,让调用方按原编号核对。
       return { kind: 'done', response: unknownFailure('internal', '暂时无法核对交接结果，请稍后重试') };
     }
     if (!settled.consistent) {
@@ -1245,9 +1360,13 @@ async function attemptConfirm(
       // 另一个请求先写了:重读后再判定,不拿旧快照下结论。
       return { kind: 'retry' };
     }
-    const fresh = await readClaim(db, claimId);
-    if (fresh === null) return { kind: 'done', response: fail('not_found', '申请不存在') };
-    current = fresh;
+    // **本侧时间戳已经写进去了**,这次读失败绝不能收敛成 `not_found`:外层会据此
+    // `abortWrite` 删掉占位,而库里那一笔确认其实已经生效——占位一删,同编号的核对
+    // 与重试就都失去依据。读不到就当「这次没判出来」,走重试。
+    const freshRead = await readClaimStrict(db, claimId);
+    if (freshRead.state === 'error') return { kind: 'retry' };
+    if (freshRead.state === 'missing') return { kind: 'done', response: fail('not_found', '申请不存在') };
+    current = freshRead.claim;
   }
 
   const bothConfirmed = current.ownerConfirmedAt !== null && current.claimantConfirmedAt !== null;
@@ -1362,17 +1481,28 @@ async function closeOtherClaims(db: Db, postId: string, winnerClaimId: string, n
  * 历史数据里可能出现「申请 completed、帖子没记 resolvedClaimId」——那是旧实现留下的,
  * 这里补齐(而不是报错),让重试能自愈。反过来「帖子记的是别的申请」则不一致,
  * 调用方必须返回冲突,不能返回成功。
+ *
+ * **返回值必须区分三种结论**,否则调用方会把一次抖动说成业务结论:
+ * - `consistent: true`——帖子确实承认本申请结案(必要时已补齐);
+ * - `consistent: false`——**确定**不一致(帖子已删/已关/记的是别的申请/状态不可迁移);
+ * - `transient: true`——这次没判出来(读失败、写异常、条件更新命中 0 行)。
+ *   调用方据此报 `unknownFailure('internal', …)`,而不是「帖子已由另一条申请结案」。
  */
+interface ConsistencyResult {
+  consistent: boolean;
+  transient?: boolean;
+}
+
 async function settleClaimConsistency(
   db: Db,
   postId: string,
   claimId: string,
   now: number,
-): Promise<{ consistent: boolean; readError?: boolean }> {
+): Promise<ConsistencyResult> {
   const read = await readPostStrict(db, postId);
   // 读失败与「帖子不承认本条」是两件事:前者是「这次没判出来」,调用方必须报未知,
   // 而不是断言「帖子已由另一条申请结案」——那会把一次数据库抖动说成一个业务结论。
-  if (read.state === 'error') return { consistent: false, readError: true };
+  if (read.state === 'error') return { consistent: false, transient: true };
   if (read.state === 'missing') return { consistent: false };
   const post = read.post;
   const resolvedBy = typeof post.resolvedClaimId === 'string' ? post.resolvedClaimId : '';
@@ -1383,17 +1513,24 @@ async function settleClaimConsistency(
   // 申请已 completed 但帖子还没记:补齐结案事实。
   if (post.status === 'resolved' && resolvedBy === '') {
     try {
-      await db.collection(POSTS).where({ postId, status: 'resolved', version: post.version }).update({
+      const updated = await db.collection(POSTS).where({ postId, status: 'resolved', version: post.version }).update({
         data: { resolvedClaimId: claimId, version: (post.version as number) + 1, updatedAt: now },
       });
+      // **命中 0 行同样是「没修好」。** 起点不看 `stats.updated`,于是别人先改了版本、
+      // 这次补写根本没发生时,调用方拿到 `consistent: true` 并返回成功——库里却仍是
+      // 「帖子 resolved 但没有结案申请」,一个谁都不认的空事实。
+      if (updated === undefined || updated.stats === undefined || updated.stats.updated !== 1) {
+        return { consistent: false, transient: true };
+      }
       return { consistent: true };
     } catch {
-      return { consistent: false };
+      return { consistent: false, transient: true };
     }
   }
   if (canTransitionPost(post.status as never, 'resolved')) {
     const written = await ensurePostResolved(db, postId, claimId, now);
-    return { consistent: written };
+    if (written === false) return { consistent: false, transient: true };
+    return { consistent: true };
   }
   return { consistent: false };
 }
@@ -1409,11 +1546,17 @@ async function settleClaimConsistency(
  * 调用方(取消入口)就无从判断该不该继续。
  */
 async function ensurePostResolved(db: Db, postId: string, claimId: string, now: number): Promise<boolean> {
-  const post = await readPost(db, postId);
-  if (post === null) return false;
+  // **读帖必须是三态。** 两态读把「读失败」和「帖子不存在」都变成 `null`,调用方
+  // 于是分不清「这次没判出来」与「确定推不动」,一次数据库抖动会被说成
+  // 「帖子已由另一条申请结案」。
+  const read = await readPostStrict(db, postId);
+  if (read.state === 'error') return false;
+  if (read.state === 'missing') return false;
+  const post = read.post;
   const resolvedBy = typeof post.resolvedClaimId === 'string' ? post.resolvedClaimId : '';
   if (post.status === 'resolved' && resolvedBy === claimId) return true;
   if (post.status === 'resolved' && resolvedBy !== '') return false;
+  if (post.deleted === true) return false;
   if (!canTransitionPost(post.status as never, 'resolved')) return false;
   try {
     const updated = await db.collection(POSTS).where({ postId, status: post.status, version: post.version }).update({

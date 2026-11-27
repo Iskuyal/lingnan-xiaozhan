@@ -38,9 +38,10 @@
  * 25. 阶段二收口（四轮）· 审核取消的写入记账闭环：tests/lost-found-phase2-review-cancel-ledger.test.cjs
  * 26. 阶段二收口（四轮）· 取消仲裁的三态读帖：tests/lost-found-phase2-post-read-strict.test.cjs
  * 27. 阶段二收口（四轮）· 核对的记账短路与末尾复读：tests/lost-found-phase2-check-ledger-shortcut.test.cjs
- * 28. 既有失物招领回归：entry / flow / validate-state-security
- * 29. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
- * 30. 文档链接：docs:check
+ * 28. 阶段二收口（五轮）· 重放回执时序、对账后三态重读与入口错误降级：tests/lost-found-phase2-closeout-round5.test.cjs
+ * 29. 既有失物招领回归：entry / flow / validate-state-security
+ * 30. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
+ * 31. 文档链接：docs:check
  */
 'use strict';
 
@@ -81,6 +82,7 @@ const steps = [
   { name: '阶段二收口（四轮）· 审核取消的写入记账闭环（6 项）', command: ['node', '--test', 'tests/lost-found-phase2-review-cancel-ledger.test.cjs'] },
   { name: '阶段二收口（四轮）· 取消仲裁的三态读帖（4 项）', command: ['node', '--test', 'tests/lost-found-phase2-post-read-strict.test.cjs'] },
   { name: '阶段二收口（四轮）· 核对的记账短路与末尾复读（4 项）', command: ['node', '--test', 'tests/lost-found-phase2-check-ledger-shortcut.test.cjs'] },
+  { name: '阶段二收口（五轮）· 重放回执时序与对账后三态重读（17 项）', command: ['node', '--test', 'tests/lost-found-phase2-closeout-round5.test.cjs'] },
   {
     name: '既有失物招领回归（33 项）',
     command: ['node', '--test',

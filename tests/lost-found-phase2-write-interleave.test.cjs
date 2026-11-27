@@ -484,13 +484,16 @@ test('四元组核对：回执内容被改成别的账号时不认', async () =>
   const token = 'tampered-receipt';
   const created = await posts.createPost(db, OWNER, postInput(), { now: NOW }, 'open', { clientToken: token });
   assert.equal(created.ok, true, created.message);
-  // 人为把回执的账号改成别人（模拟历史数据或写错键）。
+  // 人为把回执的账号改成别人（模拟历史数据或写错键），**结果摘要也一并篡改**：
+  // 只改归属证明不了「答案来自业务表」——回执里那份摘要仍可能是被读出来的。
   const receipt = receipts(stores)[0];
   receipt.ownerOpenId = STRANGER;
+  receipt.postIdResult = 'post-spoofed';
+  receipt.status = 'closed';
 
   const checked = await writes.checkWrite(db, OWNER, { kind: 'create', postId: '', clientToken: token });
   // 前提已更新（第 4 轮）：一份**不匹配**的记账文档不再直接短路成 `absent`，
-  // 它只是「对本调用方无效」，核对继续回查业务表。要害没变——不得凭这份脏回执
+  // 它只是「对本调用方无效」，核对继续回查业务表。要害是——不得凭这份脏回执
   // 认成自己的结果；答案必须来自业务表里**本账号真实那条**帖子。
   assert.equal(
     checked.data.state, 'committed',
@@ -500,7 +503,14 @@ test('四元组核对：回执内容被改成别的账号时不认', async () =>
     checked.data.postId, created.data.postId,
     '不得把脏回执里的结果摘要当成本次发布的结果',
   );
-  assert.equal(receipt.postIdResult, checked.data.postId, '真实回执摘要与业务表应当一致');
+  assert.notEqual(
+    checked.data.postId, 'post-spoofed',
+    '回执被篡改成另一条帖子编号时,答案不得跟着走',
+  );
+  assert.equal(
+    checked.data.status, 'open',
+    `状态同样必须取自业务表,实际取到了 ${checked.data.status}`,
+  );
 });
 
 test('四元组核对：回执里的操作编号对不上时不认', async () => {
@@ -508,7 +518,10 @@ test('四元组核对：回执里的操作编号对不上时不认', async () =>
   const token = 'tampered-token';
   const created = await posts.createPost(db, OWNER, postInput(), { now: NOW }, 'open', { clientToken: token });
   assert.equal(created.ok, true, created.message);
-  receipts(stores)[0].clientToken = 'someone-else-token';
+  const receipt = receipts(stores)[0];
+  receipt.clientToken = 'someone-else-token';
+  receipt.postIdResult = 'post-spoofed';
+  receipt.status = 'closed';
 
   const checked = await writes.checkWrite(db, OWNER, { kind: 'create', postId: '', clientToken: token });
   // 同上：编号对不上的回执对本调用方无效，但业务表里那一笔真实存在。
@@ -517,6 +530,11 @@ test('四元组核对：回执里的操作编号对不上时不认', async () =>
     `帖子确实已落库,不得因编号对不上就报 ${checked.data.state}`,
   );
   assert.equal(checked.data.postId, created.data.postId);
+  assert.notEqual(checked.data.postId, 'post-spoofed', '答案必须取自业务表,不是脏回执的摘要');
+  assert.equal(
+    checked.data.status, 'open',
+    `状态同样必须取自业务表,实际取到了 ${checked.data.status}`,
+  );
 });
 
 // ---------------------------------------------------------------------------
