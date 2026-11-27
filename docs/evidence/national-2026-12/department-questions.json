@@ -3,7 +3,7 @@
   "frozenAt": "2026-11-28T01:30:00+08:00",
   "source": "maintainer_design",
   "realStudentSamples": 0,
-  "sourceSnapshotFile": "../../fresh-quality-2026-10-30/department-source.json",
+  "sourceSnapshotFile": "../fresh-quality-2026-10-30/department-source.json",
   "note": "国赛阶段2新题集：14道新问法，冻结于2026-11-28，未参与此前任何调参；与10-30的S集共享同一快照语料但题面不同，只估计同一资料范围内新问法的效果，不代表真实学生泛化。运行后不得修改题面、预期或判据刷分。",
   "judgeRules": {
     "supportedAnswer": "逐题回答全部子问，所有事实有冻结来源支持；资料缺失应明确对应范围。分母14题，未调用保持null，不给全题集通过率。",

@@ -6,7 +6,7 @@
 
 - [department-questions.json](department-questions.json)：部门问答 14 道新题（f01–f14），分母 14，缺失/未公布/日期未知与不支持事实均设独立判据。
 - [advancement-questions.json](advancement-questions.json)：升学问答 10 事实 + 4 守门（f01–f10/g01–g04），fact≥80%、守门全对、引用支持 100%、端到端≤8 秒。
-- [timetable-assistant-questions.json](timetable-assistant-questions.json)：课表助手 12 道（查询/变更/限定周次/澄清/拒答），判据绑定执行时冻结的课表快照。
+- [timetable-assistant-questions.json](timetable-assistant-questions.json)：课表助手 12 道（查询/变更/限定周次/澄清/拒答），判据绑定 [timetable-fixture-20261128.json](timetable-fixture-20261128.json) 的 13 条冻结课表。
 - [vision-benchmark-plan.md](vision-benchmark-plan.md)：截图识别字段准确率 ≥90% 的样本、流程与判据。
 - 预算：department-budget.json / advancement-budget.json / timetable-budget.json，每批限额与停止条件见文件。
 
@@ -23,6 +23,15 @@
 3. 执行前登记当日/当月用量与预算（本目录预算文件），并在 docs/evidence/national-2026-12/ 新建 usage-before-<场景>.json；
 4. 部门与升学评测经产品路径（云调用由小程序端发起），课表助手在真实课表快照账号上执行；
 5. 真实课表截图由负责人提供并确认使用依据。
+
+### 预检命令
+
+```bash
+npm run check:national:static   # 只校验题集、预算、课表快照与引用；不需要凭证
+npm run check:national          # 另要求 CLI/云凭证与已登记 usageSnapshot，缺一即失败
+```
+
+预检不发起任何云调用；它只负责在真实首评前挡住题号重复、预算与题数不符、课表快照缺格、引用段落不存在、凭证缺失和用量未登记。
 
 ## 执行后
 
