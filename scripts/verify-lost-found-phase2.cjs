@@ -12,12 +12,16 @@
  *
  * 覆盖：
  *  1. typecheck / build（--fast 时跳过）
- *  2. 受控入口与发布：tests/lost-found-phase2-access.test.cjs
- *  3. 认领与交接：tests/lost-found-phase2-claim.test.cjs
- *  4. 页面行为：tests/lost-found-phase2-pages.test.cjs
- *  5. 既有失物招领回归：entry / flow / validate-state-security
- *  6. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
- *  7. 文档链接：docs:check
+ *  2. 生产准入与直达页面：tests/lost-found-phase2-gate.test.cjs
+ *  3. 受控入口与发布：tests/lost-found-phase2-access.test.cjs
+ *  4. 认领与交接：tests/lost-found-phase2-claim.test.cjs
+ *  5. 交接与终态一致性：tests/lost-found-phase2-consistency.test.cjs
+ *  6. 写入操作编号：tests/lost-found-phase2-write-token.test.cjs
+ *  7. 页面行为：tests/lost-found-phase2-pages.test.cjs
+ *  8. 页面事件与筛选：tests/lost-found-phase2-events.test.cjs
+ *  9. 既有失物招领回归：entry / flow / validate-state-security
+ * 10. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
+ * 11. 文档链接：docs:check
  */
 'use strict';
 
@@ -32,11 +36,15 @@ const steps = [
     { name: 'typecheck', command: ['npm', 'run', 'typecheck'] },
     { name: 'build', command: ['npm', 'run', 'build'] },
   ]),
+  { name: '生产准入与直达页面（11 项）', command: ['node', '--test', 'tests/lost-found-phase2-gate.test.cjs'] },
   { name: '受控入口与发布（20 项）', command: ['node', '--test', 'tests/lost-found-phase2-access.test.cjs'] },
   { name: '认领与交接（18 项）', command: ['node', '--test', 'tests/lost-found-phase2-claim.test.cjs'] },
+  { name: '交接与终态一致性（20 项）', command: ['node', '--test', 'tests/lost-found-phase2-consistency.test.cjs'] },
+  { name: '写入操作编号（14 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-token.test.cjs'] },
   { name: '页面行为（23 项）', command: ['node', '--test', 'tests/lost-found-phase2-pages.test.cjs'] },
+  { name: '页面事件与筛选（24 项）', command: ['node', '--test', 'tests/lost-found-phase2-events.test.cjs'] },
   {
-    name: '既有失物招领回归（31 项）',
+    name: '既有失物招领回归（33 项）',
     command: ['node', '--test',
       'tests/lost-found-entry.test.cjs',
       'tests/lost-found-flow.test.cjs',

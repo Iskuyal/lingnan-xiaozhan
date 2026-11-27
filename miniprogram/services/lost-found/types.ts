@@ -15,6 +15,36 @@ export type ClaimStatus =
 
 export const POST_CATEGORIES = ['校园卡', '证件', '电子设备', '钥匙', '其他'] as const;
 
+/**
+ * 模糊时段(只到半天)。
+ *
+ * `all` 是「全部时段」查询值,也是未指定时的落库值;其余四项对应设计 14 屏
+ * 「上午 / 中午 / 下午 / 晚上」四枚胶囊。与 `TIME_SLOT_OPTIONS` 分开是因为
+ * 前者是数据取值域、后者是界面糖:胶囊文案需要中文标签。
+ */
+export const POST_TIME_SLOTS = ['all', 'morning', 'noon', 'afternoon', 'evening'] as const;
+export type TimeSlot = typeof POST_TIME_SLOTS[number];
+
+/** 界面胶囊:顺序即渲染顺序。 */
+export const TIME_SLOT_OPTIONS: { value: TimeSlot; label: string }[] = [
+  { value: 'all', label: '全部时段' },
+  { value: 'morning', label: '上午' },
+  { value: 'noon', label: '中午' },
+  { value: 'afternoon', label: '下午' },
+  { value: 'evening', label: '晚上' },
+];
+
+/** 公开地点只到楼宇或片区(设计 14 屏的「区域」胶囊)。 */
+export const LOCATION_AREAS = ['一教', '图书馆', '食堂', '宿舍区'] as const;
+export type LocationArea = typeof LOCATION_AREAS[number];
+
+/** 日期窗口:近 7 天 / 今天 / 更早。 */
+export const DATE_RANGE_OPTIONS: { value: 'recent' | 'today' | 'earlier'; label: string }[] = [
+  { value: 'recent', label: '近 7 天' },
+  { value: 'today', label: '今天' },
+  { value: 'earlier', label: '更早' },
+];
+
 export interface TimeRange {
   start: string;
   end: string;
@@ -31,6 +61,7 @@ export interface PostView {
   description: string;
   images: string[];
   timeRange: TimeRange;
+  timeSlot: TimeSlot;
   locationArea: string;
   status: PostStatus;
   closeReason: string;

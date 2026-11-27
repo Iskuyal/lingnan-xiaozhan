@@ -4,6 +4,9 @@
  * 为什么有这一页:认领人退出后必须能回来查进度——只靠记住帖子编号走不通(阶段一 D1)。
  * 已通过之后的按钮不按 claim 状态一刀切,而是按 `ownerConfirmedAt` / `claimantConfirmedAt`
  * 投影:三态的 claim 状态都是 accepted,能做什么取决于谁已经确认过。
+ *
+ * 受控门禁(阶段二修订):两个页签的任何一次读取被 `forbidden` 拒绝,整页换成说明,
+ * 只留返回入口;此时「发布」「处理申请」等写入口一并不渲染。
  */
 import {
   confirmHandover,
@@ -25,7 +28,6 @@ interface DatasetEvent {
 
 type Tab = 'posts' | 'claims';
 
-/** 一屏只显示一个页签的数据;两个页签各自有 loading/error,互不覆盖。 */
 Page({
   data: {
     tab: 'posts' as Tab,
@@ -40,19 +42,45 @@ Page({
     /** 每条已通过申请在本角色下的可操作性:confirm = 还能点,readonly = 只读。 */
     handoverOf: {} as Record<string, string>,
     confirming: '',
+    /** 受控门禁:任一页签读取被拒即整页说明。 */
+    gateBlocked: false,
+    gateMessage: '',
   },
 
   onLoad(options: Record<string, string | undefined>) {
     const tab = options.tab === 'claims' ? 'claims' : 'posts';
     this.setData({ tab });
+    // 进页就按当前页签读一次:只靠 onShow 会让「首次进入」与「返回重读」
+    // 依赖小程序生命周期顺序,页面行为测不准,用户也可能看到一段空档。
+    return this.refresh();
   },
 
   onShow() {
-    this.refresh();
+    // 从交接页返回必须重读:交接会 push 双方确认时间戳,列表不能停在旧快照。
+    // 受控拒绝态不再重读——重读只会重复撞同一个拒绝。
+    if (this.data.gateBlocked) return undefined;
+    if (this.data.loading) return undefined;
+    return this.refresh();
   },
 
   refresh() {
     return this.data.tab === 'claims' ? this.loadClaims() : this.loadPosts();
+  },
+
+  /** 统一处理受控拒绝:一旦被拒就整页说明,不再保留半份数据。 */
+  handleGate(result: { failureClass: string; message: string }): boolean {
+    if (result.failureClass !== 'forbidden') return false;
+    this.setData({
+      loading: false,
+      gateBlocked: true,
+      gateMessage: result.message,
+      posts: [],
+      claims: [],
+      error: '',
+      actionError: '',
+      handoverOf: {},
+    });
+    return true;
   },
 
   loadPosts() {
@@ -60,11 +88,12 @@ Page({
     return getMyPosts()
       .then((result) => {
         if (!result.ok) {
+          if (this.handleGate(result)) return;
           // 读取失败保留上次成功的列表,只在顶部插错误条:刷成空白会让人以为帖子丢了。
           this.setData({ loading: false, error: userMessage(result) });
           return;
         }
-        this.setData({ loading: false, posts: postsOf(result) });
+        this.setData({ loading: false, gateBlocked: false, posts: postsOf(result) });
       })
       .catch((error) => this.setData({ loading: false, error: transportMessage(error) }));
   },
@@ -75,13 +104,15 @@ Page({
     return getMyClaims()
       .then((result) => {
         if (!result.ok) {
+          if (this.handleGate(result)) return;
           this.setData({ loading: false, error: userMessage(result) });
           return;
         }
         const claims = claimsOf(result);
         const handoverOf: Record<string, string> = {};
+        // 这一页永远是认领人视角:本人申请列表,角色固定 claimant。
         for (const claim of claims) handoverOf[claim.claimId] = handoverAction(claim, 'claimant');
-        this.setData({ loading: false, claims, handoverOf });
+        this.setData({ loading: false, gateBlocked: false, claims, handoverOf });
       })
       .catch((error) => this.setData({ loading: false, error: transportMessage(error) }));
   },
@@ -91,13 +122,26 @@ Page({
     if (tab !== 'posts' && tab !== 'claims') return;
     if (tab === this.data.tab) return;
     this.setData({ tab, error: '', actionError: '' });
-    this.refresh();
+    return this.refresh();
   },
 
   openDetail(event: DatasetEvent) {
     const id = event.currentTarget.dataset.id;
     if (typeof id !== 'string' || id === '') return;
     wx.navigateTo({ url: `/pages/lost-found/detail/index?id=${encodeURIComponent(id)}` });
+  },
+
+  /**
+   * 草稿的「继续编辑」必须进发布页的编辑态,不能跳详情。
+   *
+   * 跳详情的话用户看到的是只读内容,没有编辑入口——发布页支持 `?postId=` 预填,
+   * 草稿的唯一可写入口就在这里。`data-post-id` 会被模板编译器小写成
+   * `data-postid`,折出的 dataset 键是 `postid`,所以属性名必须写 `data-post-id`。
+   */
+  editDraft(event: DatasetEvent) {
+    const postId = event.currentTarget.dataset.postId;
+    if (typeof postId !== 'string' || postId === '') return;
+    wx.navigateTo({ url: `/pages/lost-found/publish/index?postId=${encodeURIComponent(postId)}` });
   },
 
   /** 从「我的发布」进交接页:A 回这一页,交接页按角色回跳。 */
@@ -110,6 +154,12 @@ Page({
     wx.navigateTo({ url: `/pages/lost-found/claim/index?${query}` });
   },
 
+  /**
+   * 卡片进交接页(设计 27 屏):只导航,绝不写库。
+   *
+   * 「双方均未确认」时也要先进交接页看到双方进度与交接说明,由用户在那页明确点
+   * 「我已接收」才写入——卡片直点就写会让一次误触变成一次不可撤回的确认。
+   */
   openClaimHandover(event: DatasetEvent) {
     const { postId, claimId } = event.currentTarget.dataset;
     if (typeof postId !== 'string' || postId === '' || typeof claimId !== 'string' || claimId === '') return;
@@ -119,8 +169,8 @@ Page({
   },
 
   /**
-   * 卡片直点确认(设计 27 屏 C②):与交接页写的是同一个字段,不产生第二条申请。
-   * 成功后重读列表,让三态自己落位——界面不猜。
+   * 卡片上「我已接收」(仅「对方已确认、本侧未确认」这一态出现):与交接页写的是
+   * 同一个字段,不产生第二条申请。成功后重读列表,让三态自己落位——界面不猜。
    */
   confirmFromCard(event: DatasetEvent) {
     const { postId, claimId } = event.currentTarget.dataset;
@@ -132,7 +182,6 @@ Page({
         this.setData({ confirming: '' });
         if (!result.ok) {
           // 服务端明确拒绝(状态已变化等):如实告知并重读,不假装成功。
-          // 重读时保留这条提示——用户要看到「为什么没成功」。
           this.setData({ actionError: userMessage(result) });
           this.loadClaims({ keepActionError: true });
           return;
@@ -147,10 +196,19 @@ Page({
   },
 
   goPublish() {
+    if (this.data.gateBlocked) return;
     wx.navigateTo({ url: '/pages/lost-found/publish/index' });
   },
 
   goInbox() {
+    if (this.data.gateBlocked) return;
     wx.navigateTo({ url: '/pages/lost-found/index' });
+  },
+
+  /** 受控拒绝页的出口:回校园页。 */
+  goCampus() {
+    wx.navigateBack({
+      fail: () => wx.switchTab({ url: '/pages/campus/index' }),
+    });
   },
 });

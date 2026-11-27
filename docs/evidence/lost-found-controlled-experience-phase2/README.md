@@ -285,3 +285,132 @@ PASS 13 … PASS 27    （15 屏，small=0 clipped=0，320px：15 屏，0 屏存
 3. **评测隔离是否真的必要**：请用 `npm run eval:lost-found -- recall` 与
    `tests/lost-found-eval.test.cjs` 独立确认 `negative-01` 在隔离后是 0 条候选，
    并判断「四类指标分开报」是否覆盖了计划要求的 Recall@1/3/5、相似干扰、无候选与负样本漏入。
+
+## 10. 修订补记（2026-11-26 晚，基线 `2c139f8`）
+
+按负责人点名的五条修完，补 **69 项新回归**。流程同前：先写红用例（31 项失败）→ 修实现 → 全绿。
+
+### 10.1 生产准入只读服务端配置
+
+**缺陷**：`index.ts` 从 `event.__gate` 取闸门。云函数的 `event` 由客户端 `callFunction({ data })`
+原样送达，任何客户端带一个 `__gate: { enabled: true, allowlist: [自己] }` 就能把受控体验对自己打开，
+默认关闭形同虚设。
+
+**修法**：闸门移到模块作用域（`__setAccessGateForTest`），客户端送不上来；未知 action 同样先过闸门，
+否则「这个 action 报 invalid_request、那个报 forbidden」本身就是接口面探针。
+
+**页面**：五个页面（列表 / 我的 / 发布 / 详情 / 认领）统一加受控拒绝态——整页说明 + 「返回校园」，
+不渲染任何写入口；拒绝态下点提交是空操作。
+
+### 10.2 交接、帖子终态与认领槽位一致
+
+1. **审核动作只能处理申请**：新增 `canReviewClaimTo`，把「审核能产生的目标状态」与全量迁移表分开。
+   旧实现允许 `accepted → completed`，发布者一次审核就结案，绕过双方确认。
+2. **终态释放槽位**：槽位原来只在 `cancelClaim` 释放，被驳回的人再也申请不了——撞重复键后按
+   「已有活跃申请」回答，可活跃申请其实是 0 条。现在 `isClaimTerminal` 统一释放。
+3. **申请终态后帖子收敛**：`settlePostAfterClaimClosed` 在「已无活跃申请」时把帖子拨回 `open`
+   （驳回或取消后别人才能继续认领），有人还在等核验时不拨。
+4. **第二方确认先标申请、再推进帖子**：顺序反过来会在申请写入失败后留下「帖子 resolved、申请
+   accepted」——那时帖子已不是活跃态，重试被拦，永远收敛不了。现在两步都可重入，
+   `ensurePostResolved` 在识别到「申请已 completed 但帖子没推进」时自愈。
+5. **源帖失效停止返回缓存**：`listMatches` 原来只在候选为空时才查源帖状态；源帖已结案/关闭时
+   落库候选照样返回。现在先判源帖（已删除 → `not_found`，已失效 → `conflict`）。
+
+### 10.3 写入使用可核对的操作编号
+
+**缺陷**：
+
+- `createPost` 的幂等靠「先查 `clientToken` 再写」，并发下两个请求都查不到，各写一条；
+- `updatePost` 完全不接编号，补充核验与草稿发布按 `version` 推，重放必然撞「已被修改」；
+- `checkAfterPending()` 只要列表读成功就解锁重试，把「列表读到了、里面没有这次发布」和
+  「其实已经写进去」当成同一件事；
+- 发布页存草稿后不回填 `editVersion`，紧接着发布必然撞乐观锁。
+
+**修法**：新增 `lost_found_write_tokens` 集合，用 `_id` 唯一性做原子占位（发布与编辑各一套编号域，
+同一个串先存草稿再发布是两次操作，互不顶掉）。补充核验的编号随补充一起落库；
+`replayOrSupplement` 用「编号相同 + 操作已落地」两条一起判重放，只凭任一条都会错
+（只凭编号会把复用旧编号的新补充当重放丢掉；只凭状态会把补充的重放撞上条件更新失败）。
+页面侧 `checkAfterPending` 改为**认出原操作**：列表里出现本次写入的痕迹就跳过去，确定没有才解锁重试，
+刷新本身失败继续锁住。
+
+### 10.4 原生 WXML 事件绑定与页面路径
+
+**缺陷**：
+
+- `mine/index.wxml` 写 `data-postId` / `data-claimId`。模板编译器把属性名整体小写为 `data-postid`，
+  运行时折成 `dataset.postid`，而 handler 读 `dataset.postId` → `undefined`，于是「处理申请」
+  「去确认交接」「补充核验信息」三个按钮点了没反应；
+- 「继续编辑」绑 `openDetail`（读 `dataset.id` 跳详情），草稿永远进不了编辑表单；
+- 认领入口不看帖子类型，丢失帖也给「这是我的，去认领」；
+- 列表只按类型与类别筛选，没有区域与日期／时段；
+- `detail` 页没有 `onShow` 重读，从交接页返回仍显示旧状态。
+
+**修法**：属性名一律 `data-post-id` 形式；新增 `editDraft` 进发布页编辑态；`claimStateOf` 按
+类型 + 活跃态 + 是否本人三项给出可用性与原因，服务端同时拒绝丢失帖的认领；
+`listPosts` 接 `locationArea / dateRange / timeSlot`，四组胶囊与「重置筛选」接通；
+列表与详情补 `onShow` 重读。
+
+页面事件用**真实 WXML 属性形状**驱动：测试从 `dist/**/*.wxml` 抽出 `data-*` 并按模板编译器规则
+换算 `dataset` 键，再据此构造事件调用 handler——属性名写错就取不到值，用例才真的能拦住这类回归。
+新增 `tests/lost-found-page-harness.cjs` 作为两个页面测试文件共用的装载器，避免「事件形状」
+在不同文件里出现两种口径。
+
+### 10.5 红绿对照
+
+| 用例文件 | 项数 | 修前红 | 修后 |
+| --- | --- | --- | --- |
+| `tests/lost-found-phase2-gate.test.cjs` | 11 | 5 | 11 绿 |
+| `tests/lost-found-phase2-consistency.test.cjs` | 20 | 11 | 20 绿 |
+| `tests/lost-found-phase2-write-token.test.cjs` | 14 | 7 | 14 绿 |
+| `tests/lost-found-phase2-events.test.cjs` | 24 | 15 | 24 绿 |
+
+修前红的具体断言（保留最短输出）：
+
+```
+✖ 直达页面：未受邀时五个页面都进入受控拒绝态  → lost-found/mine: 应进入受控拒绝态 (undefined !== true)
+✖ 审核范围：reviewClaim 不得把申请直接推到 completed → true !== false
+✖ 驳回后重新申请：槽位随终态释放 …           → 残留 1 条
+✖ 确认中途失败：帖子推进成功、申请写入失败后… → 中间态无法自愈
+✖ 源帖失效：源帖结案后,已落库的候选不再返回   → true !== false
+✖ 同编号并发：两个发布请求同时到达 …          → 公开表 2 条
+✖ 响应丢失：补充核验的重放回 ok …             → 状态已变化
+✖ 事件绑定：所有 data-* 属性名全小写 …        → data-postId 含大写字母
+✖ 列表筛选：区域胶囊存在且能触发重查          → areas undefined
+```
+
+既有用例按新契约同步更新了三处（不是放宽断言，是把过时前提改准）：
+
+- `tests/lost-found-entry.test.cjs`：不再用 `event.__gate` 开闸，改用进程内 `__setAccessGateForTest`；
+  另加两条——`event.openid` 不得冒充受邀账号、生产路径下事件里的闸门字段一律无效。
+- `tests/lost-found-flow.test.cjs`：认领段落一律改用**拾获帖**（丢失帖不接受认领是新增的服务端规则）；
+  并补一条「审核动作不得直接结案」。
+- `tests/lost-found-phase2-pages.test.cjs`：三处读取计数改为以 `onLoad` 自身那次读取为基线
+  （`onLoad` 现在会主动加载，否则首屏有空档）。
+
+### 10.6 本轮验证
+
+| 命令 | 结果 |
+| --- | --- |
+| `npm run typecheck` | 退出码 0 |
+| `npm run build` | 退出码 0 |
+| `npm test` | **1161 项全通过**，0 失败 |
+| `node scripts/verify-lost-found-phase2.cjs` | **13 项全通过** |
+| `node scripts/eval-lost-found.cjs recall` | 退出码 0；Recall@1/3/5 = 3/3、干扰排在正例之后、无候选 1/1、负样本漏入 0/2、限额触发 0 次 |
+| `node scripts/check-docs.mjs` | 244 个 Markdown，1653 个本地引用，0 错误 |
+
+### 10.7 本轮新增未覆盖项
+
+- `lost_found_write_tokens` 集合的云端权限规则未配置（属阶段 3，与 `lost_found_claim_slots` 同批）。
+- 认领人视角的「补充核验信息」按钮统一进交接页（与设计 20 屏一致）；页面级用例覆盖了提交与重放，
+  未覆盖真机输入法行为。
+- 时段落库字段 `timeSlot` 为本轮新增；旧数据缺该字段时按 `all` 处理，不影响既有帖子的列表可见性。
+
+### 10.8 请 Codex 本轮重点复验
+
+1. **准入**：`cloudfunctions/lost-found/index.ts` 的 `currentGate()` 是否真的无法从 `event` 影响；
+   五个页面的受控拒绝分支是否漏了写入口。
+2. **确认顺序**：`claims.ts` 的 `attemptConfirm` / `ensurePostResolved` 在「申请已 completed、
+   帖子未 resolved」这一中间态是否真的能自愈；`settlePostAfterClaimClosed` 在多申请场景下是否误拨 `open`。
+3. **编号域**：`posts.ts` 的 `tokenIdOf` 把 `kind` 计入哈希——同一串先存草稿再发布是两次操作。
+   请确认这是不是想要的语义（我按「两次操作」实现，见
+   `tests/lost-found-phase2-write-token.test.cjs` 最后一条）。

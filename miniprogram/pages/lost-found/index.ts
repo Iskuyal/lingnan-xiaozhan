@@ -1,78 +1,180 @@
 /**
- * 失物招领首页:丢失/拾获切换、类别筛选、公开列表(设计图 01/02)。
+ * 失物招领首页:丢失/拾获切换、类别/区域/日期/时段四组筛选、公开列表(设计 14 屏)。
+ *
+ * 筛选全在服务端做:页面只把生效条件送上去,空态与「重置筛选」都以服务端结果为准。
+ * 受控门禁(阶段二修订):任何一次读取被 `forbidden` 拒绝,整页换成说明,
+ * 只留返回入口——重试不会变,给重试只会让未受邀账号反复打接口。
  */
 import {
+  DATE_RANGE_OPTIONS,
+  LOCATION_AREAS,
   POST_CATEGORIES,
+  TIME_SLOT_OPTIONS,
   listPosts,
   postsOf,
   transportMessage,
   userMessage,
 } from '../../services/lost-found/index';
-import { PostType, PostView } from '../../services/lost-found/types';
+import { PostType, PostView, TimeSlot } from '../../services/lost-found/types';
 
 interface DatasetEvent {
-  currentTarget: { dataset: { type?: string; category?: string; id?: string } };
+  currentTarget: { dataset: { type?: string; category?: string; area?: string; range?: string; slot?: string; id?: string } };
 }
+
+type DateRange = 'recent' | 'today' | 'earlier';
+
+const ALL_CATEGORY = '全部类别';
+const ALL_AREA = '全部区域';
 
 Page({
   data: {
     activeType: 'found' as PostType,
-    activeCategory: '',
-    categories: ['全部类别' as string].concat([...POST_CATEGORIES]),
+    activeCategory: ALL_CATEGORY,
+    activeArea: ALL_AREA,
+    // 界面状态一律存**胶囊文案**:dataset 里传的就是文案,WXML 的高亮也用文案比较。
+    // 取值域与文案的映射只在 queryOf 里发生,避免「存了 value 又拿 label 比」这类错配。
+    activeDateRange: '近 7 天',
+    activeTimeSlot: '全部时段',
+
+    categories: [ALL_CATEGORY as string].concat([...POST_CATEGORIES]),
+    areas: [ALL_AREA as string].concat([...LOCATION_AREAS]),
+    dateRanges: DATE_RANGE_OPTIONS.map((option) => option.label),
+    timeSlots: TIME_SLOT_OPTIONS.map((option) => option.label),
+
     posts: [] as PostView[],
     loading: false,
     error: '',
-    /** 受控闸门关闭或账号未受邀:整页换成「暂未开放」,不展示任何帖子。 */
+    /** 受控门禁关闭或账号未受邀:整页换成「暂未开放」,不展示任何帖子。 */
     gateBlocked: false,
     gateMessage: '',
+    /** 空态文案要带上生效的筛选条件,避免用户以为整库为空。 */
+    emptyHint: '',
   },
 
   onLoad() {
-    this.loadList();
+    return this.loadList();
+  },
+
+  onShow() {
+    // 从详情/交接页返回时必须重读:交接会改帖子状态,列表不能停在旧快照。
+    if (this.data.gateBlocked) return undefined;
+    return this.loadList();
+  },
+
+  /** 把界面胶囊换算成服务端查询值(文案 → 取值域的唯一一处)。 */
+  queryOf(): {
+    type: PostType;
+    category?: string;
+    locationArea?: string;
+    dateRange: DateRange;
+    timeSlot: TimeSlot;
+    page: number;
+    pageSize: number;
+  } {
+    const data = this.data;
+    const range = DATE_RANGE_OPTIONS.find((option) => option.label === data.activeDateRange || option.value === data.activeDateRange);
+    const slot = TIME_SLOT_OPTIONS.find((option) => option.label === data.activeTimeSlot || option.value === data.activeTimeSlot);
+    return {
+      type: data.activeType,
+      category: data.activeCategory === ALL_CATEGORY ? undefined : data.activeCategory,
+      locationArea: data.activeArea === ALL_AREA ? undefined : data.activeArea,
+      dateRange: range === undefined ? 'recent' : range.value,
+      timeSlot: slot === undefined ? 'all' : slot.value,
+      page: 0,
+      pageSize: 20,
+    };
   },
 
   loadList() {
     this.setData({ loading: true, error: '' });
-    return listPosts({
-      type: this.data.activeType,
-      category: this.data.activeCategory === '全部类别' ? undefined : this.data.activeCategory,
-      page: 0,
-      pageSize: 20,
-    })
+    return listPosts(this.queryOf())
       .then((result) => {
         if (!result.ok) {
-          // forbidden 是受控拒绝,不是「读取失败」:换整页说明,不给重试按钮
-          // ——重试也不会变,只会让未授权账号反复打接口。
+          // forbidden 是受控拒绝,不是「读取失败」:换整页说明,不给重试按钮。
           if (result.failureClass === 'forbidden') {
-            this.setData({ loading: false, gateBlocked: true, gateMessage: userMessage(result), posts: [] });
+            this.setData({
+              loading: false, gateBlocked: true, gateMessage: userMessage(result), posts: [], error: '', emptyHint: '',
+            });
             return;
           }
           this.setData({ loading: false, error: userMessage(result), posts: [] });
           return;
         }
-        this.setData({ loading: false, gateBlocked: false, posts: postsOf(result) });
+        const posts = postsOf(result);
+        this.setData({
+          loading: false,
+          gateBlocked: false,
+          posts,
+          emptyHint: posts.length === 0 ? this.describeFilters() : '',
+        });
       })
       .catch((error) => {
         this.setData({ loading: false, error: transportMessage(error), posts: [] });
       });
   },
 
+  /** 空态文案:把生效的筛选条件说出来。 */
+  describeFilters(): string {
+    const data = this.data;
+    const parts: string[] = [];
+    if (data.activeArea !== ALL_AREA) parts.push(data.activeArea);
+    if (data.activeCategory !== ALL_CATEGORY) parts.push(data.activeCategory);
+    parts.push(data.activeDateRange);
+    if (data.activeTimeSlot !== '全部时段') parts.push(data.activeTimeSlot);
+    return `${parts.join(' · ')}没有${data.activeType === 'found' ? '拾获' : '丢失'}信息`;
+  },
+
   switchType(event: DatasetEvent) {
     const type = event.currentTarget.dataset.type;
     if (type !== 'lost' && type !== 'found') return;
-    this.setData({ activeType: type, activeCategory: '全部类别' });
-    this.loadList();
+    if (type === this.data.activeType) return;
+    this.setData({ activeType: type });
+    return this.loadList();
   },
 
   pickCategory(event: DatasetEvent) {
     const category = event.currentTarget.dataset.category;
-    if (typeof category !== 'string') return;
+    if (typeof category !== 'string' || category === '') return;
     this.setData({ activeCategory: category });
-    this.loadList();
+    return this.loadList();
+  },
+
+  pickArea(event: DatasetEvent) {
+    const area = event.currentTarget.dataset.area;
+    if (typeof area !== 'string' || area === '') return;
+    this.setData({ activeArea: area });
+    return this.loadList();
+  },
+
+  pickDateRange(event: DatasetEvent) {
+    const label = event.currentTarget.dataset.range;
+    const option = DATE_RANGE_OPTIONS.find((item) => item.label === label || item.value === label);
+    if (option === undefined) return undefined;
+    this.setData({ activeDateRange: option.label });
+    return this.loadList();
+  },
+
+  pickTimeSlot(event: DatasetEvent) {
+    const label = event.currentTarget.dataset.slot;
+    const option = TIME_SLOT_OPTIONS.find((item) => item.label === label || item.value === label);
+    if (option === undefined) return undefined;
+    this.setData({ activeTimeSlot: option.label });
+    return this.loadList();
+  },
+
+  /** 空态的「重置筛选」:回到设计 14 屏状态 A 的默认四组条件。 */
+  resetFilters() {
+    this.setData({
+      activeCategory: ALL_CATEGORY,
+      activeArea: ALL_AREA,
+      activeDateRange: '近 7 天',
+      activeTimeSlot: '全部时段',
+    });
+    return this.loadList();
   },
 
   retry() {
-    this.loadList();
+    return this.loadList();
   },
 
   openDetail(event: DatasetEvent) {
@@ -82,10 +184,12 @@ Page({
   },
 
   goPublish() {
+    if (this.data.gateBlocked) return;
     wx.navigateTo({ url: '/pages/lost-found/publish/index' });
   },
 
   goMine() {
+    if (this.data.gateBlocked) return;
     wx.navigateTo({ url: '/pages/lost-found/mine/index' });
   },
 

@@ -4,7 +4,7 @@
     <view class="nav-sub">{{gateBlocked ? '暂未开放' : '只做匹配与线索，不代判归属 · 请勿公开联系方式'}}</view>
   </view>
 
-  <!-- 受控闸门拒绝:整页换成说明,既不给列表也不给重试(重试也不会变) -->
+  <!-- 受控门禁拒绝:整页换成说明,既不给列表也不给重试(重试也不会变) -->
   <block wx:if="{{gateBlocked}}">
     <view class="gate-off">
       <view class="gate-title">失物招领还在受控体验中</view>
@@ -20,8 +20,9 @@
       <view class="seg-item {{activeType === 'lost' ? 'on' : ''}}" data-type="lost" bindtap="switchType">丢失</view>
     </view>
 
-    <!-- 换行容器而不是横向裁切:320px 下五个类别都要完整可见可选 -->
+    <!-- 四组筛选:类别 / 区域 / 日期 / 时段。换行容器而不是横向裁切,320px 下都完整可见可选 -->
     <view class="filters chip-row">
+      <text class="filter-label">类别</text>
       <button
         wx:for="{{categories}}"
         wx:key="*this"
@@ -29,6 +30,39 @@
         hover-class="pressed"
         data-category="{{item}}"
         bindtap="pickCategory"
+      >{{item}}</button>
+    </view>
+    <view class="filters chip-row">
+      <text class="filter-label">区域</text>
+      <button
+        wx:for="{{areas}}"
+        wx:key="*this"
+        class="chip {{activeArea === item ? 'on' : ''}}"
+        hover-class="pressed"
+        data-area="{{item}}"
+        bindtap="pickArea"
+      >{{item}}</button>
+    </view>
+    <view class="filters chip-row">
+      <text class="filter-label">日期</text>
+      <button
+        wx:for="{{dateRanges}}"
+        wx:key="*this"
+        class="chip {{activeDateRange === item ? 'on' : ''}}"
+        hover-class="pressed"
+        data-range="{{item}}"
+        bindtap="pickDateRange"
+      >{{item}}</button>
+    </view>
+    <view class="filters chip-row">
+      <text class="filter-label">时段</text>
+      <button
+        wx:for="{{timeSlots}}"
+        wx:key="*this"
+        class="chip {{activeTimeSlot === item ? 'on' : ''}}"
+        hover-class="pressed"
+        data-slot="{{item}}"
+        bindtap="pickTimeSlot"
       >{{item}}</button>
     </view>
 
@@ -45,7 +79,11 @@
     <block wx:else>
       <view wx:if="{{posts.length === 0}}" class="empty">
         <view class="empty-icon">🔍</view>
-        <view class="empty-text">没有符合条件的帖子，发布一条试试</view>
+        <view class="empty-text">{{emptyHint === '' ? '没有符合条件的帖子，发布一条试试' : emptyHint}}</view>
+        <view class="btn-row" style="margin-top:16rpx">
+          <button class="btn btn-ghost" bindtap="resetFilters">重置筛选</button>
+          <button class="btn btn-primary" bindtap="goPublish">+ 发布信息</button>
+        </view>
       </view>
       <view
         wx:for="{{posts}}"
@@ -70,7 +108,7 @@
     </block>
 
     <view class="btn-row">
-      <button class="btn btn-plain" bindtap="goMine">我的失物招领</button>
+      <button id="lost-found-mine" class="btn btn-plain" bindtap="goMine">我的失物招领</button>
       <button id="lost-found-publish" class="btn btn-primary" bindtap="goPublish">+ 发布信息</button>
     </view>
 

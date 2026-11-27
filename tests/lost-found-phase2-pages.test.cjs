@@ -235,11 +235,12 @@ test('我的认领：卡片直点确认成功后重读列表', async () => {
       return { ok: true, failureClass: '', message: '', data: { claim: { ...claimAcceptedNone, claimantConfirmedAt: 5 } } };
     },
   });
-  page.onLoad({ tab: 'claims' });
-  await page.loadClaims();
+  // onLoad 现在自己会读一次(进页即有数据),所以基线从那次之后开始数。
+  await page.onLoad({ tab: 'claims' });
+  const readsBefore = reads;
   await page.confirmFromCard({ currentTarget: { dataset: { postId: 'post-1', claimId: 'claim-1' } } });
   assert.equal(confirmed, 1);
-  assert.equal(reads, 2, '确认后要重读,让三态自己落位');
+  assert.equal(reads, readsBefore + 1, '确认后要重读,让三态自己落位');
   assert.ok(stub.calls.toast.includes('已记录确认'));
 });
 
@@ -253,11 +254,11 @@ test('我的认领：确认被服务端拒绝时如实提示并重读,不假装�
     },
     confirmHandover: async () => ({ ok: false, failureClass: 'conflict', message: '状态已变化，请刷新后重试', data: {} }),
   });
-  page.onLoad({ tab: 'claims' });
-  await page.loadClaims();
+  await page.onLoad({ tab: 'claims' });
+  const readsBefore = reads;
   await page.confirmFromCard({ currentTarget: { dataset: { postId: 'post-1', claimId: 'claim-1' } } });
   assert.equal(page.data.actionError, '状态已变化，请刷新后重试');
-  assert.equal(reads, 2);
+  assert.equal(reads, readsBefore + 1);
 });
 
 test('我的发布：页签切换后加载对应的数据', async () => {
@@ -268,8 +269,8 @@ test('我的发布：页签切换后加载对应的数据', async () => {
     getMyPosts: async () => { postReads += 1; return OK_EMPTY; },
     getMyClaims: async () => { claimReads += 1; return { ok: true, failureClass: '', message: '', data: { claims: [] } }; },
   });
-  page.onLoad({});
-  await page.loadPosts();
+  await page.onLoad({});
+  assert.equal(postReads, 1, '进页即读「我的发布」');
   page.switchTab({ currentTarget: { dataset: { tab: 'claims' } } });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(postReads, 1);

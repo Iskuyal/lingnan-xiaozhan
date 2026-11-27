@@ -32,6 +32,26 @@ function gateFromEnv(): AccessGate {
   });
 }
 
+/**
+ * 测试与本地演练用的闸门。
+ *
+ * 为什么是模块作用域而不是 event 字段:云函数收到的 `event` 由客户端
+ * `callFunction({ data })` 原样送达。闸门若从 event 读,任何客户端只要带一个
+ * `__gate: { enabled: true, allowlist: [自己] }` 就能把受控体验对自己打开——
+ * 默认关闭形同虚设。放在模块作用域里,客户端送不上来,只有同一个进程内的
+ * 测试装载器能设置。
+ */
+let testGate: AccessGate | null = null;
+
+/** 仅供测试与本地演练使用;传入 null 复原为「只读服务端配置」。 */
+export function __setAccessGateForTest(gate: AccessGate | null): void {
+  testGate = gate;
+}
+
+function currentGate(): AccessGate {
+  return testGate ?? gateFromEnv();
+}
+
 function failInternal(error: unknown): LostFoundResponse {
   const message = error instanceof Error ? error.message : String(error);
   return { ok: false, failureClass: 'internal', message: `服务开小差了(${message.slice(0, 120)})`, data: {} };
@@ -48,15 +68,10 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
     return { ok: false, failureClass: 'forbidden', message: '无法取得用户身份', data: {} };
   }
 
-  // 受控闸门在 switch 之前:未授权时任何 action(含深链直达)都走同一条拒绝路径,
-  // 不区分「这个 action 存在不存在」,因此也拿不到帖子数量或标题。
-  //
-  // `__gate` 只给测试与本地演练注入用:不用 `instanceof Object` 判断——测试在另一个
-  // realm 里构造对象,跨 realm 的 instanceof 恒为 false,闸门会被静默忽略。
-  const injected = (event as Record<string, unknown>).__gate;
-  const gate = typeof injected === 'object' && injected !== null && 'allowlist' in (injected as object)
-    ? (injected as AccessGate)
-    : gateFromEnv();
+  // 受控闸门在 switch 之前,且未知 action 也要过闸门:未授权时任何 action
+  // (含深链直达、含拼错的 action)都走同一条拒绝路径,因此既拿不到帖子数量,
+  // 也无法通过「这个 action 报 invalid_request、那个报 forbidden」探测接口面。
+  const gate = currentGate();
 
   try {
     switch (action) {
@@ -67,7 +82,10 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
           { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
         ));
       case 'updatePost':
-        return await guard(gate, openid, () => posts.updatePost(db, openid, String(event.postId ?? ''), (event.input ?? {}) as never, { now }));
+        return await guard(gate, openid, () => posts.updatePost(
+          db, openid, String(event.postId ?? ''), (event.input ?? {}) as never, { now },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+        ));
       case 'closePost':
         return await guard(gate, openid, () => posts.closePost(db, openid, String(event.postId ?? ''), String(event.reason ?? ''), { now }));
       case 'getPost':
@@ -105,7 +123,10 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
       case 'deletePost':
         return await guard(gate, openid, () => posts.deletePost(db, openid, String(event.postId ?? ''), { now }));
       default:
-        return { ok: false, failureClass: 'invalid_request', message: `未知动作:${action}`, data: {} };
+        // 未知动作同样先过闸门:否则「未受邀」与「动作不存在」的差异本身就是接口面探针。
+        return await guard(gate, openid, async () => ({
+          ok: false, failureClass: 'invalid_request', message: `未知动作:${action}`, data: {},
+        }));
     }
   } catch (error) {
     return failInternal(error);

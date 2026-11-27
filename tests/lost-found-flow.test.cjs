@@ -103,10 +103,13 @@ test('关闭：本人可关闭并写明原因;已关闭帖子不再可编辑', a
 
 // ---------------------------------------------------------------------------
 // 认领与交接
+//
+// 本段一律用**拾获帖**:阶段二修订后只有拾获帖接受认领(丢失帖用来登记并发现拾获候选),
+// 服务端会拒绝丢失帖上的认领。用丢失帖测权限会把类型校验和越权校验混在一起。
 // ---------------------------------------------------------------------------
 
 test('认领：不能认领自己的帖子;重复申请被拒(同帖同人仅一条活跃申请)', async () => {
-  const { db, post } = await createPost({}, OWNER);
+  const { db, post } = await createPost({ type: 'found' }, OWNER);
   const own = await claims.submitClaim(db, OWNER, post.postId, { relation: '本人遗失', evidence: '有贴纸' }, { now: NOW });
   assert.equal(own.ok, false, '不得认领自己的帖子');
   assert.equal(own.failureClass, 'forbidden');
@@ -119,7 +122,7 @@ test('认领：不能认领自己的帖子;重复申请被拒(同帖同人仅一
 });
 
 test('认领：受控比较只在服务端发生,不下定论也不回传特征原文', async () => {
-  const { db, stores, post } = await createPost();
+  const { db, stores, post } = await createPost({ type: 'found' });
   const hit = await claims.submitClaim(db, OTHER, post.postId, { relation: '本人遗失', evidence: '充电仓背面贴蓝色圆形贴纸' }, { now: NOW });
   assert.equal(hit.ok, true);
   // 受控比较结果不进响应(否则等于给认领人穷举探测隐藏特征的 oracle),只写审计。
@@ -130,7 +133,7 @@ test('认领：受控比较只在服务端发生,不下定论也不回传特征�
 });
 
 test('认领：发布者要求补充后,认领人可补充并回到待核验(补充闭环)', async () => {
-  const { db, post } = await createPost();
+  const { db, post } = await createPost({ type: 'found' });
   const submitted = await claims.submitClaim(db, OTHER, post.postId, { relation: '本人遗失', evidence: '耳机是白色的' }, { now: NOW });
   const claimId = submitted.data.claimId;
   await claims.reviewClaim(db, OWNER, claimId, 'needs_more_info', '请补充独有特征', { now: NOW });
@@ -142,7 +145,7 @@ test('认领：发布者要求补充后,认领人可补充并回到待核验(补
 });
 
 test('认领处理：非发布者越权拒绝;状态非法迁移拒绝;通过后双方确认交接才结案', async () => {
-  const { db, post } = await createPost();
+  const { db, post } = await createPost({ type: 'found' });
   const submitted = await claims.submitClaim(db, OTHER, post.postId, { relation: '本人遗失', evidence: '充电仓背面贴蓝色圆形贴纸' }, { now: NOW });
   const claimId = submitted.data.claimId;
 
@@ -155,6 +158,10 @@ test('认领处理：非发布者越权拒绝;状态非法迁移拒绝;通过后
 
   const badTransition = await claims.reviewClaim(db, OWNER, claimId, 'pending', '', { now: NOW });
   assert.equal(badTransition.ok, false, 'accepted → pending 非法');
+
+  // 审核动作不能直接结案:结案只由双方确认产生。
+  const directComplete = await claims.reviewClaim(db, OWNER, claimId, 'completed', '', { now: NOW });
+  assert.equal(directComplete.ok, false, '审核动作不得把申请直接推到 completed');
 
   // 单方确认不结案:发布者确认后帖子仍未结案,等认领人。
   const ownerConfirm = await claims.confirmHandover(db, OWNER, post.postId, claimId, { now: NOW });
@@ -170,7 +177,7 @@ test('认领处理：非发布者越权拒绝;状态非法迁移拒绝;通过后
 });
 
 test('认领处理：拒绝与需补充都要记录原因,补充后回到待核验', async () => {
-  const { db, post } = await createPost();
+  const { db, post } = await createPost({ type: 'found' });
   const submitted = await claims.submitClaim(db, OTHER, post.postId, { relation: '本人遗失', evidence: '耳机是白色的' }, { now: NOW });
   const claimId = submitted.data.claimId;
 
@@ -190,7 +197,7 @@ test('认领处理：拒绝与需补充都要记录原因,补充后回到待核�
 // ---------------------------------------------------------------------------
 
 test('已完成交接重试：无关账号仍被拒，认领人不获私密回答，发布者可幂等读取', async () => {
-  const { db, post } = await createPost();
+  const { db, post } = await createPost({ type: 'found' });
   const evidence = '合成私密核验回答';
   const submitted = await claims.submitClaim(db, OTHER, post.postId, { relation: '本人遗失', evidence }, { now: NOW });
   const claimId = submitted.data.claimId;

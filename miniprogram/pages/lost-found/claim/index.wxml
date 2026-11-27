@@ -1,10 +1,20 @@
 <view class="page">
   <view class="nav">
-    <view class="nav-title">认领核验</view>
-    <view class="nav-sub">{{isOwner ? '你是发布者 · 请人工核对' : '请提供能证明物品属于你的信息'}}</view>
+    <view class="nav-title">{{gateBlocked ? '失物招领 · 受控体验' : '认领核验'}}</view>
+    <view class="nav-sub">{{gateBlocked ? '暂未开放' : (isOwner ? '你是发布者 · 请人工核对' : '请提供能证明物品属于你的信息')}}</view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty"><view class="empty-text">正在读取…</view></view>
+  <!-- 受控门禁拒绝:整页说明 + 只留返回入口,审核与提交按钮都不渲染 -->
+  <block wx:if="{{gateBlocked}}">
+    <view class="gate-off">
+      <view class="gate-title">失物招领还在受控体验中</view>
+      <view class="gate-copy">{{gateMessage}}</view>
+      <view class="gate-copy">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</view>
+    </view>
+    <view class="btn-row"><button class="btn btn-plain" bindtap="goCampus">返回校园</button></view>
+  </block>
+
+  <view wx:elif="{{loading}}" class="empty"><view class="empty-text">正在读取…</view></view>
 
   <view wx:elif="{{error !== ''}}" class="empty">
     <view class="empty-icon">⚠️</view>
@@ -80,6 +90,10 @@
       </view>
       <view class="btn-row" style="margin-top:12rpx" wx:if="{{item.status === 'pending' || item.status === 'needs_more_info'}}">
         <button class="btn btn-plain" data-claim-id="{{item.claimId}}" data-to-status="rejected" bindtap="review">拒绝</button>
+      </view>
+      <!-- 已通过的申请若确定不再交接,发布者取消它;结案只能走双方确认 -->
+      <view class="btn-row" style="margin-top:12rpx" wx:if="{{item.status === 'accepted'}}">
+        <button class="btn btn-plain" data-claim-id="{{item.claimId}}" data-to-status="cancelled" bindtap="review">取消这条申请</button>
       </view>
     </view>
 

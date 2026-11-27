@@ -1,6 +1,19 @@
 <view class="page">
   <view wx:if="{{loading}}" class="empty"><view class="empty-text">正在读取…</view></view>
 
+  <view wx:elif="{{gateBlocked}}" class="page">
+    <view class="nav">
+      <view class="nav-title">失物招领 · 受控体验</view>
+      <view class="nav-sub">暂未开放</view>
+    </view>
+    <view class="gate-off">
+      <view class="gate-title">失物招领还在受控体验中</view>
+      <view class="gate-copy">{{gateMessage}}</view>
+      <view class="gate-copy">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</view>
+    </view>
+    <view class="btn-row"><button class="btn btn-plain" bindtap="goCampus">返回校园</button></view>
+  </view>
+
   <view wx:elif="{{error !== ''}}" class="empty">
     <view class="empty-icon">⚠️</view>
     <view class="empty-text">{{error}}</view>
@@ -65,10 +78,15 @@
 
     <block wx:else>
       <view class="note-info">发布者未公开联系方式；请通过认领申请核验身份，由发布者确认后再交接。</view>
-      <view class="btn-row" wx:if="{{post.status === 'open' || post.status === 'verifying' || post.status === 'matching'}}">
+      <!-- 认领入口只对拾获帖开放:丢失帖用于登记并等待拾获候选 -->
+      <view class="btn-row" wx:if="{{post.type === 'found' && canClaim}}">
         <button id="lost-found-claim-entry" class="btn btn-primary" bindtap="goClaim">这是我的，去认领</button>
         <button class="btn btn-plain" bindtap="goMine">去我的认领</button>
       </view>
+      <view class="btn-row" wx:elif="{{post.type === 'found'}}">
+        <button class="btn btn-plain" bindtap="goMine">去我的认领</button>
+      </view>
+      <view class="note-info" wx:if="{{claimBlockedReason !== ''}}">{{claimBlockedReason}}</view>
       <view class="btn-row" wx:if="{{post.status === 'draft'}}">
         <button class="btn btn-plain" bindtap="goMine">返回我的发布</button>
       </view>

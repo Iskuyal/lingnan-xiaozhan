@@ -12,9 +12,10 @@ import {
   PostType,
   PostView,
   TimeRange,
+  TimeSlot,
 } from './types';
 
-export { POST_CATEGORIES } from './types';
+export { POST_CATEGORIES, POST_TIME_SLOTS, TIME_SLOT_OPTIONS, LOCATION_AREAS, DATE_RANGE_OPTIONS } from './types';
 
 export const LOST_FOUND_FUNCTION = 'lost-found';
 
@@ -87,6 +88,7 @@ function asPost(item: Record<string, unknown>): PostView | null {
     timeRange: item.timeRange !== null && typeof item.timeRange === 'object'
       ? item.timeRange as TimeRange
       : { start: '', end: '' },
+    timeSlot: isTimeSlot(item.timeSlot) ? item.timeSlot : 'all',
     locationArea: typeof item.locationArea === 'string' ? item.locationArea : '',
     status: typeof item.status === 'string' ? item.status as PostView['status'] : 'open',
     closeReason: typeof item.closeReason === 'string' ? item.closeReason : '',
@@ -96,6 +98,10 @@ function asPost(item: Record<string, unknown>): PostView | null {
     verificationTraits: typeof item.verificationTraits === 'string' ? item.verificationTraits : undefined,
     isOwner: item.isOwner === true,
   };
+}
+
+function isTimeSlot(value: unknown): value is TimeSlot {
+  return value === 'all' || value === 'morning' || value === 'noon' || value === 'afternoon' || value === 'evening';
 }
 
 function asClaim(item: Record<string, unknown>): ClaimView | null {
@@ -153,6 +159,7 @@ export interface PostInput {
   title: string;
   description: string;
   timeRange: TimeRange;
+  timeSlot: TimeSlot;
   locationArea: string;
   images: string[];
   verificationTraits: string;
@@ -181,14 +188,23 @@ export interface PostUpdateInput {
   title: string;
   description: string;
   timeRange: TimeRange;
+  timeSlot?: TimeSlot;
   locationArea: string;
   version: number;
   /** 草稿转发布时传 open。 */
   status?: 'open';
 }
 
-export async function updatePost(postId: string, input: PostUpdateInput): Promise<LostFoundResult> {
-  return call('updatePost', { postId, input });
+/**
+ * 编辑帖子。
+ *
+ * `clientToken` 让「写完但响应丢了」的重放被认出来:重放时客户端手里的 `version`
+ * 已经旧了,只按版本判会得到「帖子已被修改」,用户会以为这次编辑没成功。
+ */
+export async function updatePost(postId: string, input: PostUpdateInput, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { postId, input };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('updatePost', payload);
 }
 
 export async function feedbackMatch(matchId: string, feedback: 'helpful' | 'irrelevant' | 'misleading'): Promise<LostFoundResult> {
@@ -207,7 +223,19 @@ export async function getMyPosts(): Promise<LostFoundResult> {
   return call('getMyPosts', {});
 }
 
-export async function listPosts(input: { type?: PostType; category?: string; page?: number; pageSize?: number }): Promise<LostFoundResult> {
+export type DateRangeFilter = 'recent' | 'today' | 'earlier';
+
+export interface ListFilter {
+  type?: PostType;
+  category?: string;
+  locationArea?: string;
+  dateRange?: DateRangeFilter;
+  timeSlot?: TimeSlot;
+  page?: number;
+  pageSize?: number;
+}
+
+export async function listPosts(input: ListFilter): Promise<LostFoundResult> {
   return call('listPosts', { input });
 }
 

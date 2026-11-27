@@ -35,6 +35,15 @@ export interface TimeRange {
   end: string;
 }
 
+/**
+ * 模糊时段(只到半天,不含时刻)。
+ *
+ * 单独成字段而不是塞进 timeRange:设计 14 屏把「日期」与「时段」做成两组独立胶囊,
+ * 合并进日期字符串会让筛选与服务端校验同时变得含糊。`all` 表示未指定。
+ */
+export const POST_TIME_SLOTS = ['all', 'morning', 'noon', 'afternoon', 'evening'] as const;
+export type PostTimeSlot = typeof POST_TIME_SLOTS[number];
+
 /** 创建/编辑帖子的输入(未收敛,校验后转成 PostRecord)。 */
 export interface PostInput {
   type?: unknown;
@@ -42,6 +51,7 @@ export interface PostInput {
   title?: unknown;
   description?: unknown;
   timeRange?: unknown;
+  timeSlot?: unknown;
   locationArea?: unknown;
   images?: unknown;
   verificationTraits?: unknown;
@@ -66,6 +76,8 @@ export interface PostRecord {
   description: string;
   images: string[];
   timeRange: TimeRange;
+  /** 模糊时段,与 timeRange 一起构成「日期 + 时段」。 */
+  timeSlot: PostTimeSlot;
   locationArea: string;
   status: PostStatus;
   closeReason: string;

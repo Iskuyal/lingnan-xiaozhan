@@ -7,6 +7,9 @@
  *
  * 确认按钮不按 claim 状态一刀切:三态的 claim 状态都是 accepted,能做什么取决于
  * `ownerConfirmedAt` / `claimantConfirmedAt` 谁已经有值(设计 22–24 屏)。
+ *
+ * 写入核对(阶段二修订):提交与补充都带**可核对的客户端编号**。补充的重放要能被认出,
+ * 否则「写完但响应丢了」后的重试会撞 `needs_more_info` 条件更新而失败。
  */
 import {
   claimsOf,
@@ -64,7 +67,9 @@ Page({
     confirming: false,
     /** 发布者填写「要求补充」的说明。 */
     reviewNote: '',
-    pendingReview: '',
+    /** 受控门禁:读不到业务访问时整页说明,表单与审核按钮都不渲染。 */
+    gateBlocked: false,
+    gateMessage: '',
   },
 
   onLoad(options: Record<string, string | undefined>) {
@@ -76,12 +81,14 @@ Page({
     const role = options.role === 'owner' || options.role === 'claimant' ? (options.role as Role) : '';
     const claimId = typeof options.claimId === 'string' ? options.claimId : '';
     this.setData({ postId, role, claimId });
-    this.refresh();
+    return this.refresh();
   },
 
   onShow() {
-    // 从「我的认领」补充完再回来时重读,避免显示旧状态。
-    if (this.data.postId !== '' && !this.data.loading) this.refresh();
+    // 从「我的认领」补充完再回来时重读,避免显示旧状态。受控拒绝态不再重读。
+    if (this.data.postId === '' || this.data.gateBlocked) return undefined;
+    if (this.data.loading) return undefined;
+    return this.refresh();
   },
 
   refresh() {
@@ -89,6 +96,12 @@ Page({
     return getPost(this.data.postId)
       .then((result) => {
         if (!result.ok) {
+          if (result.failureClass === 'forbidden') {
+            this.setData({
+              loading: false, gateBlocked: true, gateMessage: userMessage(result), post: null, claims: [], myClaim: null, error: '',
+            });
+            return;
+          }
           this.setData({ loading: false, error: userMessage(result) });
           return;
         }
@@ -96,6 +109,7 @@ Page({
         const isOwner = post !== null && post.isOwner === true;
         this.setData({
           loading: false,
+          gateBlocked: false,
           post,
           isOwner,
           role: this.data.role === '' ? (isOwner ? 'owner' : 'claimant') : this.data.role,
@@ -112,6 +126,10 @@ Page({
     return listClaimsForPost(this.data.postId)
       .then((result) => {
         if (!result.ok) {
+          if (result.failureClass === 'forbidden') {
+            this.setData({ gateBlocked: true, gateMessage: userMessage(result), claims: [], myClaim: null });
+            return;
+          }
           this.setData({ actionError: userMessage(result) });
           return;
         }
@@ -132,6 +150,10 @@ Page({
     return getMyClaims()
       .then((result) => {
         if (!result.ok) {
+          if (result.failureClass === 'forbidden') {
+            this.setData({ gateBlocked: true, gateMessage: userMessage(result), claims: [], myClaim: null });
+            return;
+          }
           this.setData({ actionError: userMessage(result) });
           return;
         }
@@ -163,10 +185,11 @@ Page({
   /** 认领人:首次提交或补充。两种情况都复用同一接口,服务端按状态分流。 */
   submit() {
     const data = this.data;
-    if (data.submitting || data.retryLocked) return;
+    if (data.gateBlocked) return undefined;
+    if (data.submitting || data.retryLocked) return undefined;
     if (data.relation.trim() === '' || data.evidence.trim() === '') {
       this.setData({ actionError: '请填写关系说明与核验信息' });
-      return;
+      return undefined;
     }
     this.setData({ submitting: true, actionError: '', failure: '' });
     const clientToken = data.clientToken || newClientToken('claim');
@@ -193,15 +216,28 @@ Page({
       });
   },
 
-  /** 结果待核实后的核对:重读本人申请,确认没有这次的提交才解锁重试。 */
+  /**
+   * 结果待核实后的核对。
+   *
+   * 不能「读成功就解锁」:要认出原操作——
+   * - 本人的申请列表里出现本条帖的申请(新建)或状态已推进(补充)→ 说明写进去了,
+   *   解锁并跳到「我的认领」;
+   * - 读到但没有这次写入的痕迹 → 才解锁重试并沿用同一编号。
+   */
   checkAfterPending() {
     return getMyClaims()
       .then((result) => {
         if (!result.ok) {
+          if (result.failureClass === 'forbidden') {
+            this.setData({ gateBlocked: true, gateMessage: userMessage(result), retryLocked: true });
+            return;
+          }
           this.setData({ actionError: userMessage(result), retryLocked: true });
           return;
         }
-        this.setData({ retryLocked: false, failure: '', actionError: '' });
+        const mine = claimsOf(result).filter((claim) => claim.postId === this.data.postId);
+        const landed = mine.length > 0;
+        this.setData({ retryLocked: !landed, failure: landed ? '' : this.data.failure, actionError: '' });
         this.refresh();
         wx.navigateTo({ url: '/pages/lost-found/mine/index?tab=claims' });
       })
@@ -252,8 +288,9 @@ Page({
    */
   confirm() {
     const claim = this.data.myClaim;
-    if (claim === null || this.data.confirming) return;
-    if (this.data.handoverAction !== 'confirm') return;
+    if (claim === null || this.data.confirming) return undefined;
+    if (this.data.handoverAction !== 'confirm') return undefined;
+    if (this.data.gateBlocked) return undefined;
     this.setData({ confirming: true, actionError: '' });
     return confirmHandover(this.data.postId, claim.claimId)
       .then((result) => {
@@ -278,6 +315,12 @@ Page({
   },
 
   goMine() {
-    wx.navigateTo({ url: `/pages/lost-found/mine/index?tab=claims` });
+    wx.navigateTo({ url: '/pages/lost-found/mine/index?tab=claims' });
+  },
+
+  goCampus() {
+    wx.navigateBack({
+      fail: () => wx.switchTab({ url: '/pages/campus/index' }),
+    });
   },
 });

@@ -3,12 +3,18 @@
  *
  * 依赖注入 db(测试传内存桩,生产由入口注入云数据库);
  * 权限校验在数据层内完成(越权由测试锁定),私密特征只在本人读取时返回。
+ *
+ * 写入幂等(阶段二修订):发布与编辑都用**可核对的客户端编号**。
+ * 编号先做原子占位(`lost_found_write_tokens` 集合的 _id 唯一性),
+ * 再写业务表——「先查一遍再写」在并发下两个请求都查不到,会各写一条。
  */
 import {
   LostFoundResponse,
+  POST_TIME_SLOTS,
   PostInput,
   PostRecord,
   PostPrivateRecord,
+  PostTimeSlot,
 } from './types';
 import { validTimeRange, validateList, validatePost } from './validate';
 import { canTransitionPost, isPostActive } from './state';
@@ -17,6 +23,7 @@ import { record } from './audit';
 
 const POSTS = 'lost_found_posts';
 const PRIVATE = 'lost_found_post_private';
+const WRITE_TOKENS = 'lost_found_write_tokens';
 
 interface Db {
   collection(name: string): any;
@@ -49,6 +56,7 @@ function publicView(post: PostRecord): Record<string, unknown> {
     description: post.description,
     images: post.images,
     timeRange: post.timeRange,
+    timeSlot: post.timeSlot,
     locationArea: post.locationArea,
     status: post.status,
     closeReason: post.closeReason,
@@ -79,6 +87,43 @@ async function postsCreatedToday(db: Db, openid: string, now: number): Promise<n
   return (result.data as PostRecord[]).filter((post) => post.createdAt >= dayStart && !post.deleted).length;
 }
 
+function tokenIdOf(kind: string, openid: string, clientToken: string): string {
+  // 编号是「账号内 + 操作类型内」唯一:同一个串先存草稿再发布是两次操作,不能互相顶掉。
+  return `token-${hashOf(`${kind}#${openid}#${clientToken}`)}`;
+}
+
+function hashOf(text: string): string {
+  let hash = 0;
+  for (let i = 0; i < text.length; i += 1) hash = (hash * 31 + text.charCodeAt(i)) | 0;
+  return (hash >>> 0).toString(16).padStart(8, '0') + text.length.toString(16);
+}
+
+interface WriteToken {
+  kind: string;
+  ownerOpenId: string;
+  clientToken: string;
+  postId: string;
+  createdAt: number;
+}
+
+async function readWriteToken(db: Db, tokenId: string): Promise<WriteToken | null> {
+  try {
+    const doc = await db.collection(WRITE_TOKENS).doc(tokenId).get();
+    return doc.data as WriteToken;
+  } catch {
+    return null;
+  }
+}
+
+/** 释放占位:业务表没写成功时清掉,否则重试会永远被当成重放。 */
+async function releaseWriteToken(db: Db, tokenId: string): Promise<void> {
+  try {
+    await db.collection(WRITE_TOKENS).doc(tokenId).remove();
+  } catch {
+    // 残留只让这一次操作变成「重放」,由后台清理;不改变本次返回。
+  }
+}
+
 export async function createPost(
   db: Db,
   openid: string,
@@ -89,16 +134,7 @@ export async function createPost(
 ): Promise<LostFoundResponse> {
   if (status !== 'open' && status !== 'draft') return fail('invalid_request', '状态非法');
 
-  // 幂等:同一账号 + 同一客户端编号只允许一条帖。
-  // 客户端在网络中断后重试时会带上同一个 clientToken,服务端据此认出「这是同一次发布」,
-  // 而不是写第二条。编号只在账号内唯一——不同账号用同一串不能串号。
   const clientToken = typeof options.clientToken === 'string' ? options.clientToken.trim().slice(0, 80) : '';
-  if (clientToken !== '') {
-    const existing = await findByClientToken(db, openid, clientToken);
-    if (existing !== null) {
-      return ok({ postId: existing.postId, post: publicView(existing), duplicate: true });
-    }
-  }
 
   if (await postsCreatedToday(db, openid, ctx.now) >= DAILY_POST_LIMIT) {
     return fail('conflict', '今天发布已达上限(' + String(DAILY_POST_LIMIT) + ' 条)');
@@ -107,6 +143,28 @@ export async function createPost(
   if (!check.ok) return fail('invalid_request', check.reason);
   const postId = newId('post', ctx.now);
   const now = ctx.now;
+
+  // 原子占位:同一个编号只有一个请求能写进去。第二个请求拿到重复键,
+  // 读占位记录 → 读那条已存在的帖 → 如实回 duplicate。
+  let tokenId = '';
+  if (clientToken !== '') {
+    tokenId = tokenIdOf('create', openid, clientToken);
+    try {
+      await db.collection(WRITE_TOKENS).add({
+        data: { _id: tokenId, kind: 'create', ownerOpenId: openid, clientToken, postId, createdAt: now },
+      });
+    } catch {
+      const slot = await readWriteToken(db, tokenId);
+      if (slot !== null) {
+        const existing = await readPost(db, slot.postId);
+        if (existing !== null && !existing.deleted) {
+          return ok({ postId: existing.postId, post: publicView(existing), duplicate: true });
+        }
+      }
+      return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
+    }
+  }
+
   const post: PostRecord = {
     postId,
     ownerOpenId: openid,
@@ -117,6 +175,7 @@ export async function createPost(
     description: (input.description as string).trim(),
     images: (input.images as string[] | undefined) ?? [],
     timeRange: input.timeRange as PostRecord['timeRange'],
+    timeSlot: normalizeTimeSlot(input.timeSlot),
     locationArea: (input.locationArea as string).trim(),
     status,
     closeReason: '',
@@ -138,6 +197,7 @@ export async function createPost(
   try {
     await db.collection(PRIVATE).add({ data: { ...privateRecord, _id: postId } });
   } catch {
+    if (tokenId !== '') await releaseWriteToken(db, tokenId);
     return fail('internal', '发布没有完成，内容没有保存，请重试');
   }
   try {
@@ -145,25 +205,16 @@ export async function createPost(
   } catch {
     // 公开表写失败:把刚写的私密行清掉,不留半成品。
     await removeQuietly(db, PRIVATE, postId);
+    if (tokenId !== '') await releaseWriteToken(db, tokenId);
     return fail('internal', '发布没有完成，内容没有保存，请重试');
   }
   await record(db, { actorOpenId: openid, action: 'createPost', postId, summary: `${post.type}·${post.category}` });
   return ok({ postId, post: publicView(post), duplicate: false });
 }
 
-/** 按客户端编号找本人已有的帖(幂等重试用)。查不到返回 null。 */
-async function findByClientToken(
-  db: Db,
-  openid: string,
-  clientToken: string,
-): Promise<(PostRecord & { _id: string }) | null> {
-  try {
-    const result = await db.collection(POSTS).where({ ownerOpenId: openid, clientToken }).get();
-    const rows = (result.data as (PostRecord & { _id: string })[]).filter((post) => !post.deleted);
-    return rows.length > 0 ? rows[0] : null;
-  } catch {
-    return null;
-  }
+function normalizeTimeSlot(value: unknown): PostTimeSlot {
+  if (typeof value === 'string' && (POST_TIME_SLOTS as readonly string[]).includes(value)) return value as PostTimeSlot;
+  return 'all';
 }
 
 async function removeQuietly(db: Db, collection: string, id: string): Promise<void> {
@@ -182,63 +233,124 @@ export async function updatePost(
     title?: string;
     description?: string;
     timeRange?: unknown;
+    timeSlot?: unknown;
     locationArea?: string;
     version?: unknown;
     status?: 'open';
   },
   ctx: { now: number },
+  options: { clientToken?: string } = {},
 ): Promise<LostFoundResponse> {
+  const clientToken = typeof options.clientToken === 'string' ? options.clientToken.trim().slice(0, 80) : '';
+  let tokenId = '';
+
+  // 编辑/补充的编号占位:写完但响应丢失时,重放靠它认出「这是同一次编辑」,
+  // 而不是拿版本号猜——重放时客户端手里的版本已经旧了,按版本判必然报「已被修改」。
+  if (clientToken !== '') {
+    tokenId = tokenIdOf('update', openid, clientToken);
+    try {
+      await db.collection(WRITE_TOKENS).add({
+        data: { _id: tokenId, kind: 'update', ownerOpenId: openid, clientToken, postId, createdAt: ctx.now },
+      });
+    } catch {
+      const slot = await readWriteToken(db, tokenId);
+      const existing = slot === null ? null : await readPost(db, slot.postId);
+      if (slot !== null && existing !== null && slot.postId === postId) {
+        return ok({ post: publicView(existing), duplicate: true });
+      }
+      return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
+    }
+  }
+
+  const release = async (): Promise<void> => {
+    if (tokenId !== '') await releaseWriteToken(db, tokenId);
+  };
+
   const post = await readPost(db, postId);
-  if (post === null || post.deleted) return fail('not_found', '帖子不存在或已删除');
-  if (post.ownerOpenId !== openid) return fail('forbidden', '只能编辑自己的帖子');
-  if (!isPostActive(post.status) && post.status !== 'draft') return fail('conflict', '当前状态的帖子不可编辑');
+  if (post === null || post.deleted) {
+    await release();
+    return fail('not_found', '帖子不存在或已删除');
+  }
+  if (post.ownerOpenId !== openid) {
+    await release();
+    return fail('forbidden', '只能编辑自己的帖子');
+  }
+  if (!isPostActive(post.status) && post.status !== 'draft') {
+    await release();
+    return fail('conflict', '当前状态的帖子不可编辑');
+  }
   if (typeof input.version !== 'number' || input.version !== post.version) {
+    await release();
     return fail('conflict', '帖子已被修改,请刷新后重试');
   }
   if (input.title !== undefined) {
     if (typeof input.title !== 'string' || input.title.trim() === '' || input.title.trim().length > 30) {
+      await release();
       return fail('invalid_request', '标题非法');
     }
     post.title = input.title.trim();
   }
   if (input.description !== undefined) {
     if (typeof input.description !== 'string' || input.description.trim() === '' || input.description.trim().length > 500) {
+      await release();
       return fail('invalid_request', '描述非法');
     }
     // 编辑同样过联系方式校验:先发干净文案再改成手机号是绕过路径之一(框架 T2)。
-    if (hasContactToken(input.description)) return fail('invalid_request', '描述中包含联系方式,请勿公开');
+    if (hasContactToken(input.description)) {
+      await release();
+      return fail('invalid_request', '描述中包含联系方式,请勿公开');
+    }
     post.description = input.description.trim();
   }
   if (input.timeRange !== undefined) {
-    if (!validTimeRange(input.timeRange)) return fail('invalid_request', '时间范围非法');
+    if (!validTimeRange(input.timeRange)) {
+      await release();
+      return fail('invalid_request', '时间范围非法');
+    }
     post.timeRange = input.timeRange as PostRecord['timeRange'];
+  }
+  if (input.timeSlot !== undefined) {
+    if (typeof input.timeSlot !== 'string' || !(POST_TIME_SLOTS as readonly string[]).includes(input.timeSlot)) {
+      await release();
+      return fail('invalid_request', '时段非法');
+    }
+    post.timeSlot = input.timeSlot as PostTimeSlot;
   }
   if (input.locationArea !== undefined) {
     if (typeof input.locationArea !== 'string' || input.locationArea.trim() === '' || input.locationArea.trim().length > 60) {
+      await release();
       return fail('invalid_request', '地点区域非法');
     }
     post.locationArea = input.locationArea.trim();
   }
   // 草稿发布:仅 draft → open 合法(状态机迁移表)。
   if (input.status === 'open' && post.status === 'draft') {
-    if (!canTransitionPost('draft', 'open')) return fail('conflict', '状态不允许发布');
+    if (!canTransitionPost('draft', 'open')) {
+      await release();
+      return fail('conflict', '状态不允许发布');
+    }
     post.status = 'open';
   }
   post.version += 1;
   post.updatedAt = ctx.now;
-  await db.collection(POSTS).doc(postId).update({
+  const written = await db.collection(POSTS).where({ postId, version: input.version }).update({
     data: {
       title: post.title,
       description: post.description,
       timeRange: post.timeRange,
+      timeSlot: post.timeSlot,
       locationArea: post.locationArea,
       status: post.status,
       version: post.version,
       updatedAt: post.updatedAt,
     },
   });
+  if (written === undefined || written.stats === undefined || written.stats.updated !== 1) {
+    await release();
+    return fail('conflict', '帖子已被修改,请刷新后重试');
+  }
   await record(db, { actorOpenId: openid, action: 'updatePost', postId, summary: post.status === 'draft' ? '编辑草稿' : '编辑帖子' });
-  return ok({ post: publicView(post) });
+  return ok({ post: publicView(post), duplicate: false });
 }
 
 export async function closePost(
@@ -320,20 +432,57 @@ export async function deletePost(db: Db, openid: string, postId: string, ctx: { 
   return ok({ postId });
 }
 
-export async function listPosts(
-  db: Db,
-  input: { type?: unknown; category?: unknown; page?: number; pageSize?: number },
-): Promise<LostFoundResponse> {
+/** 列表筛选:类型、类别、区域、日期窗口、时段(设计 14 屏的四组胶囊)。 */
+export interface ListInput {
+  type?: unknown;
+  category?: unknown;
+  locationArea?: unknown;
+  dateRange?: unknown;
+  timeSlot?: unknown;
+  page?: number;
+  pageSize?: number;
+}
+
+function dayString(offsetDays: number, now: number): string {
+  const date = new Date(now);
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export async function listPosts(db: Db, input: ListInput): Promise<LostFoundResponse> {
   const type = input.type === 'lost' || input.type === 'found' ? input.type : undefined;
   const category = typeof input.category === 'string' && input.category !== '' ? input.category : undefined;
+  const locationArea = typeof input.locationArea === 'string' && input.locationArea !== '' ? input.locationArea : undefined;
   const listCheck = validateList(input);
   if (!listCheck.ok) return fail('invalid_request', listCheck.reason);
+  const dateRange = input.dateRange === 'today' || input.dateRange === 'earlier' ? input.dateRange : 'recent';
+  const timeSlot = typeof input.timeSlot === 'string' && (POST_TIME_SLOTS as readonly string[]).includes(input.timeSlot)
+    ? input.timeSlot as PostTimeSlot
+    : 'all';
   const page = typeof input.page === 'number' ? input.page : 0;
   const pageSize = typeof input.pageSize === 'number' ? input.pageSize : 20;
+
+  const now = Date.now();
+  const today = dayString(0, now);
+  const weekAgo = dayString(-6, now);
+
   const result = await db.collection(POSTS).where({ deleted: false }).get();
   let rows = (result.data as (PostRecord & { _id: string })[]).filter((post) => isPostActive(post.status));
   if (type !== undefined) rows = rows.filter((post) => post.type === type);
   if (category !== undefined) rows = rows.filter((post) => post.category === category);
+  if (locationArea !== undefined) rows = rows.filter((post) => post.locationArea === locationArea);
+  if (timeSlot !== 'all') rows = rows.filter((post) => post.timeSlot === timeSlot);
+  // 日期窗口按帖子声明的时间范围判定:与窗口有交集就算命中。
+  if (dateRange === 'today') {
+    rows = rows.filter((post) => post.timeRange.start <= today && today <= post.timeRange.end);
+  } else if (dateRange === 'recent') {
+    rows = rows.filter((post) => post.timeRange.start <= today && post.timeRange.end >= weekAgo);
+  } else {
+    rows = rows.filter((post) => post.timeRange.end < weekAgo);
+  }
   rows.sort((a, b) => b.createdAt - a.createdAt);
   const start = page * pageSize;
   return ok({ posts: rows.slice(start, start + pageSize).map(publicView), total: rows.length });
