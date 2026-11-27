@@ -1,5 +1,55 @@
 # 项目当前状态
 
+## 2026年11月27日 失物招领受控体验阶段2 收口（第六轮：半结案态的两处口径修复）
+
+在 `codex-lost-found-controlled-experience`（起点 `a8739cf9903e2419beabd76fdefacdaae63c3482`）
+完成阶段二收口的第六轮修复，仍交付到阶段二复审。本轮不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面、不动设计稿**。两份新用例、**15 项**回归。
+
+起点是独立提交，因此红绿不是推测：把实现改动 `git stash` 掉、只留新用例，在起点构建产物上
+实测 `tests 15 / pass 8 / fail 7`；恢复实现后同一批文件 `tests 15 / pass 15 / fail 0`。
+起点就绿的 8 项是**故意保留的对照**（22/23 屏三态判据、真结案不回退、写入前被拒口径不变）。
+
+1. **半结案态下「确认已落库」与「结案已收尾」必须可区分**（`tests/lost-found-phase2-half-close-check.test.cjs`）。
+   确认要写五段独立的条件更新，中断会留下「两个时间戳都在、申请仍 `accepted`、帖子仍
+   `verifying`」的半结案态。此刻核对从业务行读到本侧确认编号就报 `committed`——它只回答
+   前一件事，页面却一律按「已收尾」清掉 `clientToken` 与 `pendingWrite`、放开锁、刷新，
+   于是结案永不落地，编号还被删了，再没有入口把它补完。现在确认类 `committed` 带出只读快照
+   `data.settlement`（`known` / `claimStatus` / `postStatus` / `resolvedClaimId` /
+   `bothConfirmed` / `closedOut`）；页面按 `bothConfirmed && !closedOut` 判半结案，
+   保留原编号与锁、按设计 25 屏失败态 A 显示「结案还没完成」并保留核对入口，新增
+   「补完结案」按钮用**原编号**重放 `confirmHandover`。
+   **收敛不靠核对**：`checkWrite` 一次写库都没加（有整库指纹比对的用例守着），
+   补完只走带原编号的重放，服务端按四元组判成重放，不重复记账。原有的 4 次内层重试未动。
+2. **「取消被拒但已写库」不得渲染成「未提交 · 需修改」**（同文件，2 项）。
+   `cancelClaim` / `cancelAcceptedClaim` 在「双方确认都在」分支里先补完结案（**已写库**）
+   再返回 `conflict`，响应不带任何标记，页面只能套用「内容确定没写库、改完重交」那张脸。
+   现在两处响应加 `data.settledByServer: true`，页面新增第三副面孔 `failure: 'settled'`
+   （「已按最新状态处理」）；写入前被拒的路径不带该标记，口径不变。
+3. **半结案态两侧不再同时显示「待对方确认」**（`tests/lost-found-phase2-handover-pill-states.test.cjs`）。
+   药丸按三支判据、而 `handoverAction` 只看本侧，于是双方确认时间都已落库时两侧都说
+   「等对方确认」，同一张卡片的 timeline 却写着「发布者已确认交付」+「认领人已确认接收」。
+   现在补第四支「双方都已确认 · 结案未完成」，并给只读说明；22 屏与 23 屏两个单方分支的
+   判据有对照用例守着，未放宽。
+
+**文档同步（不改实现）**：`docs/domain/lost-found.md` §2.3 原写「`abandonedCertain: false`
+→ 核对报 `unknown`」，与实现不符——实现把那个标记当**历史事实**（放弃那一刻读失败），
+读恢复后会回查业务表，查到报 `committed`、查不到继续走到末尾复读再报 `absent`。
+按现状改文档，并补上确认类 `committed` 的结案快照与「收敛靠重放」两段。
+
+验证：`npm run verify:lost-found-phase2` **35 项全通过**（步数 33 → 35）；
+`npm test` **1397 项全通过**（起点 1382，本轮 +15）；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1668 个本地引用）；
+`git diff --check a8739cf..HEAD` 退出码 0；`git status --short` 为空。
+
+**仍是内存桩 + 页面桩，真实云与双账号真机待验**：云函数未部署、未回读线上版本；
+`data.settlement` 是新增响应字段，部署顺序必须先后端后前端（旧后端下页面会走
+「快照缺失 → 按未收尾处理」的保守分支）；`checkWrite` 每多带快照多两次读，真实读延迟与
+网络抖动未测；双账号并发确认未测，本轮用「让帖子那一步条件更新持续落空」确定性造出半结案态，
+证明的是判据正确、不覆盖真实时钟下的每一种交错；真机渲染与「补完结案」按钮的手感未验。
+红绿证据、缺陷与修法逐条对照、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#13-第六轮起点-a8739cf半结案态的两处口径修复)。
+
 ## 2026年11月27日 失物招领受控体验阶段2 收口（第五轮·最终：重放回执时序、对账后三态重读与入口错误降级）
 
 在 `codex-lost-found-controlled-experience`（起点 `cfbcd0715a5e075155573619918a275986c11821`）

@@ -52,23 +52,51 @@
     而核对正是解除这个锁的唯一手段。把它一起禁用,用户既不能重试也不能核对,
     只能退出去——那是设计 25 屏明确不许出现的死路。
   -->
-  <view class="note" wx:if="{{failure === 'pending'}}">
+  <!--
+    两类「结果待核实」共用同一段位置,但知道的事情不同:
+    - settlementPending:确认已经落库,只是结案没落地(服务端带出的结案快照说的);
+      这时不该再让人担心「是不是重复提交了」,而是保留原编号、继续给核对入口。
+    - 否则:真的不知道写没写进去,先核对。
+  -->
+  <view class="note" wx:if="{{failure === 'pending' && settlementPending}}">
+    <view>这次确认已经记入，但结案还没完成：双方确认都在，帖子还没收尾。</view>
+    <view class="field-hint">原操作编号已保留。请先核对；仍显示未完成时，再点一次确认会带同一编号补完结案，不会重复记账。</view>
+    <view class="btn-row">
+      <button class="btn btn-plain" bindtap="checkAfterPending">刷新核对结果</button>
+    </view>
+  </view>
+  <view class="note" wx:elif="{{failure === 'pending'}}">
     <view>这次操作的结果还没确认：网络在操作过程中中断。</view>
     <view class="field-hint">请先核对；确认这次操作没有写入之后，才能用同一份输入重试。</view>
     <view class="btn-row">
       <button class="btn btn-plain" bindtap="checkAfterPending">刷新核对结果</button>
     </view>
   </view>
+  <!--
+    第三种拒绝:服务端拒绝了这个动作,**但同时推进了别的状态**(取消一条已通过申请
+    撞上「双方确认都在」时,它会先把结案补完再回来拒绝)。它既不是「结果待核实」,
+    也不是「未提交 · 需修改」——后者意味着内容确定没写库、改完直接重交,而这里已经写了库。
+  -->
+  <view class="note" wx:elif="{{failure === 'settled'}}">
+    <view>已按最新状态处理：{{actionError}}</view>
+    <view class="field-hint">这条申请的结果已经变了，页面已按服务端的最新状态重读。不需要再提交一次。</view>
+  </view>
   <view class="note" wx:elif="{{failure === 'rejected'}}">
     <view>未提交 · 需修改：{{actionError}}</view>
     <view class="field-hint">这些内容确定没有写入。按提示修改后可以直接重新提交，不需要先刷新。</view>
   </view>
 
-  <!-- ============ 已通过之后的交接态(设计 22–24 屏) ============ -->
+  <!--
+    交接态按设计 22/23/24 屏的判据分流。**判据是两个确认时间戳,不是 claim 状态**:
+    三态的 claim 都是 accepted,能做什么、处于哪一步只取决于谁已经确认过。
+    第四态「双方均已确认、结案未完成」必须单独成一支:半结案态下两个时间戳都在,
+    若落进「待对方确认」,同一张卡片的 timeline 又写着双方都已确认——药丸与进度互相打脸。
+  -->
   <block wx:if="{{myClaim !== null && myClaim.status === 'accepted'}}">
     <view class="card">
       <view class="card-head">
         <text class="pill pill-brand" wx:if="{{myClaim.ownerConfirmedAt === null && myClaim.claimantConfirmedAt === null}}">待双方确认</text>
+        <text class="pill pill-brand" wx:elif="{{myClaim.ownerConfirmedAt !== null && myClaim.claimantConfirmedAt !== null}}">双方都已确认 · 结案未完成</text>
         <text class="pill pill-brand" wx:elif="{{handoverAction === 'readonly'}}">待对方确认</text>
         <text class="pill pill-brand" wx:else>等你确认</text>
       </view>
@@ -84,7 +112,15 @@
     <view class="btn-row" wx:if="{{handoverAction === 'confirm' && failure !== 'pending'}}">
       <button class="btn btn-primary {{confirming ? 'btn-disabled' : ''}}" bindtap="confirm">{{isOwner ? '我已交付' : '我已接收'}}</button>
     </view>
+    <!--
+      半结案态:双方都已确认,本侧按钮按设计 23 屏不出现。这里的入口不是「再确认一次」,
+      而是**带原编号重放**——服务端按编号判成重放,只补完结案,不会多记一次确认。
+    -->
+    <view class="btn-row" wx:elif="{{myClaim.ownerConfirmedAt !== null && myClaim.claimantConfirmedAt !== null}}">
+      <button class="btn btn-primary {{confirming ? 'btn-disabled' : ''}}" bindtap="replayConfirm">补完结案</button>
+    </view>
     <view class="readonly-line" wx:elif="{{failure !== 'pending'}}">你已确认过，等待对方；重复点不会把流程再推一次。</view>
+    <view class="readonly-line" wx:if="{{myClaim.ownerConfirmedAt !== null && myClaim.claimantConfirmedAt !== null}}">双方都已确认，但结案还没完成：帖子仍停在待核验。点「补完结案」会用原编号重放一次，不会重复记账。</view>
   </block>
 
   <block wx:elif="{{myClaim !== null && myClaim.status === 'completed'}}">

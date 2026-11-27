@@ -48,6 +48,19 @@ function claim(overrides = {}) {
 const OK_POST = (post) => ({ ok: true, failureClass: '', message: '', data: { post } });
 const OK_CLAIMS = (claims) => ({ ok: true, failureClass: '', message: '', data: { claims } });
 
+/**
+ * 单方确认已落库时的真实核对结果。
+ *
+ * 第六轮起 `checkWrite` 对确认类 `committed` 会带出结案快照:这一笔确认确实记下了,
+ * 但结案还早(只确认了一方,本来就该停在 accepted 等对方)。页面靠 `bothConfirmed`
+ * 区分「正常单方确认」与「双方都已确认、结案没落地」——前者必须照旧释放锁。
+ * 桩里带这份快照,是为了让旧用例比对的仍是它原本要验的那条行为。
+ */
+const SETTLED_SINGLE_SIDE = {
+  known: true, claimStatus: 'accepted', postStatus: 'verifying', resolvedClaimId: '',
+  bothConfirmed: false, closedOut: false,
+};
+
 function claimPage(stub, service, options = {}) {
   const page = loadPage('lost-found/claim', stub, {
     getPost: async () => OK_POST(options.owner === true ? postOwn : postOther),
@@ -214,7 +227,10 @@ test('核对成功：已提交后释放锁,新出现的合法操作可以继续'
   let reads = 0;
   const page = claimPage(stub, {
     confirmHandover: async () => { throw new Error('网络中断'); },
-    checkWrite: async () => ({ ok: true, failureClass: '', message: '', data: { state: 'committed', claimId: 'claim-1' } }),
+    checkWrite: async () => ({
+      ok: true, failureClass: '', message: '',
+      data: { state: 'committed', claimId: 'claim-1', settlement: SETTLED_SINGLE_SIDE },
+    }),
     newClientToken: () => 'confirm-ok',
     // 核对之后重读:这条申请换成另一条新的已通过申请（一个合法的新操作）。
     getMyClaims: async () => {
@@ -244,7 +260,10 @@ test('核对成功：解锁之后同一个确认按钮能再次写入', async ()
       if (attempt === 1) throw new Error('网络中断');
       return { ok: true, failureClass: '', message: '', data: { claim: claim({ claimantConfirmedAt: 9 }) } };
     },
-    checkWrite: async () => ({ ok: true, failureClass: '', message: '', data: { state: 'committed' } }),
+    checkWrite: async () => ({
+      ok: true, failureClass: '', message: '',
+      data: { state: 'committed', settlement: SETTLED_SINGLE_SIDE },
+    }),
     newClientToken: () => `confirm-seq-${attempt + 1}`,
   });
   await page.refresh();
@@ -261,7 +280,10 @@ test('我的认领卡片核对：已提交后释放锁并允许后续确认', as
   const stub = wxStub();
   const page = minePage(stub, {
     confirmHandover: async () => { throw new Error('网络中断'); },
-    checkWrite: async () => ({ ok: true, failureClass: '', message: '', data: { state: 'committed' } }),
+    checkWrite: async () => ({
+      ok: true, failureClass: '', message: '',
+      data: { state: 'committed', settlement: SETTLED_SINGLE_SIDE },
+    }),
     newClientToken: () => 'card-ok',
   });
   await page.onLoad({ tab: 'claims' });

@@ -100,7 +100,8 @@
           发布者说明：{{item.reviewerNote === '' ? '核验信息不符' : item.reviewerNote}}
         </view>
         <view wx:elif="{{item.status === 'accepted'}}" class="card-desc">
-          <block wx:if="{{item.ownerConfirmedAt !== null && handoverOf[item.claimId] === 'confirm'}}">发布者已确认交付，等你确认接收后结案。</block>
+          <block wx:if="{{item.ownerConfirmedAt !== null && item.claimantConfirmedAt !== null}}">双方都已确认，结案还没完成（帖子仍停在待核验）。</block>
+          <block wx:elif="{{item.ownerConfirmedAt !== null && handoverOf[item.claimId] === 'confirm'}}">发布者已确认交付，等你确认接收后结案。</block>
           <block wx:elif="{{handoverOf[item.claimId] === 'confirm'}}">发布者已通过你的核验。双方都还没确认交接，进交接页可以确认接收。</block>
           <block wx:elif="{{item.claimantConfirmedAt !== null}}">你已确认接收，等待发布者确认交付。</block>
           <block wx:else>核验已通过。</block>

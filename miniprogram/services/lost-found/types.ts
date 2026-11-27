@@ -131,3 +131,38 @@ export interface LostFoundResult {
   message: string;
   data: Record<string, unknown>;
 }
+
+/**
+ * 确认类核对结果里的结案快照(服务端 `checkWrite` 的 `data.settlement`)。
+ *
+ * 为什么单独成型:**「这一笔确认落过库」与「结案已经收尾」是两件事**。确认路径要写
+ * 五个地方(自己那半时间戳 / 帖子 resolved / 申请 completed / 同帖其它申请 / 槽位),
+ * 中断会留下「两个时间戳都在、申请仍 accepted、帖子仍 verifying」的半结案态。
+ * 此刻核对报 `committed` 只回答了前一件事——页面若一律当成「已收尾」去清编号、放锁,
+ * 结案就永远不会落地,而且再也没有入口把它补完。
+ */
+export interface SettlementSnapshot {
+  /** 申请与帖子都读到了。`false` 表示这次判不出来,页面必须按「仍不明」处理。 */
+  known: boolean;
+  claimStatus: string;
+  postStatus: string;
+  resolvedClaimId: string;
+  bothConfirmed: boolean;
+  /** 申请 completed 且帖子 resolved 且结案申请就是本条——三者缺一都不算。 */
+  closedOut: boolean;
+}
+
+/** 从核对结果里取结案快照;没有、或形状不对时给 `null`(按「判不出来」处理)。 */
+export function settlementOfResult(result: LostFoundResult): SettlementSnapshot | null {
+  const raw = result.data.settlement;
+  if (raw === null || raw === undefined || typeof raw !== 'object') return null;
+  const source = raw as Record<string, unknown>;
+  return {
+    known: source.known === true,
+    claimStatus: typeof source.claimStatus === 'string' ? source.claimStatus : '',
+    postStatus: typeof source.postStatus === 'string' ? source.postStatus : '',
+    resolvedClaimId: typeof source.resolvedClaimId === 'string' ? source.resolvedClaimId : '',
+    bothConfirmed: source.bothConfirmed === true,
+    closedOut: source.closedOut === true,
+  };
+}

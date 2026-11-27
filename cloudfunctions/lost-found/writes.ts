@@ -765,19 +765,100 @@ function recordMatches(
   return true;
 }
 
-function committedResponse(kind: WriteKind, receipt: Record<string, unknown>): LostFoundResponse {
-  return {
-    ok: true,
-    failureClass: '',
-    message: '',
-    data: {
-      state: 'committed',
-      kind,
-      postId: typeof receipt.postIdResult === 'string' ? receipt.postIdResult : '',
-      claimId: typeof receipt.claimIdResult === 'string' ? receipt.claimIdResult : '',
-      status: typeof receipt.status === 'string' ? receipt.status : '',
-    },
+function committedResponse(
+  kind: WriteKind,
+  receipt: Record<string, unknown>,
+  settlement: SettlementSnapshot | null = null,
+): LostFoundResponse {
+  const data: Record<string, unknown> = {
+    state: 'committed',
+    kind,
+    postId: typeof receipt.postIdResult === 'string' ? receipt.postIdResult : '',
+    claimId: typeof receipt.claimIdResult === 'string' ? receipt.claimIdResult : '',
+    status: typeof receipt.status === 'string' ? receipt.status : '',
   };
+  if (settlement !== null) data.settlement = settlement;
+  return { ok: true, failureClass: '', message: '', data };
+}
+
+/**
+ * 结案快照:确认类 `committed` 时一并带出。
+ *
+ * 为什么必须有它:**「这一笔确认落过库」与「结案已经收尾」是两件事**。
+ *
+ * 确认路径是「写自己那半时间戳 → 写帖子 resolved → 写申请 completed → 关同帖其它申请
+ * → 释放槽位」五段独立的条件更新。任何一段之后中断,都会留下「两个时间戳都在、申请仍
+ * `accepted`、帖子仍 `verifying`」的半结案态。此刻按原编号核对,业务行上本侧的确认编号
+ * 是查得到的,于是核对报 `committed`——它回答的只是前一件事。
+ *
+ * 起点把这个 `committed` 无条件当成「已收尾」:页面据此清掉编号、放开锁、刷新,
+ * 而库里申请永远停在 `accepted`、帖子永远停在 `verifying`。结案不会自己落地,
+ * 用户也再没有入口把它补完——因为编号被删了。
+ *
+ * 所以核对必须把结案状态一并读出来交给页面判断。这里只读,不写库。
+ */
+export interface SettlementSnapshot {
+  /** 申请与帖子都读到了,快照可判读;读失败时为 `false`,页面必须按「仍不明」处理。 */
+  known: boolean;
+  claimStatus: string;
+  postStatus: string;
+  resolvedClaimId: string;
+  /** 双方确认时间是否都已落库（决定这是「半结案」还是「还没到最后一步」）。 */
+  bothConfirmed: boolean;
+  /**
+   * 结案是否真的收尾了。
+   *
+   * 判据与领域文档的结算不变量同一条:申请 `completed` 且帖子 `resolved` 且
+   * `resolvedClaimId` 就是本条。三者缺一都不算——单看帖子会把「帖子先写成
+   * resolved、申请还没跟上」当成已收尾,单看申请会把「申请 completed、帖子被退回
+   * verifying」当成已收尾。
+   */
+  closedOut: boolean;
+}
+
+function confirmedAtSet(value: unknown): boolean {
+  return typeof value === 'number';
+}
+
+/**
+ * 读结案快照。**只读**:`checkWrite` 是核对路径,不得因为核对就写库。
+ *
+ * 读失败时返回 `known: false`,而不是「没结案」:一次读抖动被当成「结案没落地」,
+ * 页面会以为需要重放;反过来被当成「已收尾」则会删掉编号,把半结案态永久锁死。
+ * 两种情况都错,如实报「判不出来」才是唯一安全答案。
+ */
+async function settlementSnapshotOf(
+  db: Db,
+  claimId: string,
+  postId: string,
+): Promise<SettlementSnapshot> {
+  const unknown: SettlementSnapshot = {
+    known: false,
+    claimStatus: '',
+    postStatus: '',
+    resolvedClaimId: '',
+    bothConfirmed: false,
+    closedOut: false,
+  };
+  if (claimId === '') return unknown;
+  const claimRead = await readRecord(db, CLAIMS, claimId);
+  if (claimRead.state !== 'found') return unknown;
+  const claim = claimRead.value;
+  const effectivePostId = postId !== ''
+    ? postId
+    : (typeof claim.postId === 'string' ? claim.postId : '');
+  if (effectivePostId === '') return unknown;
+
+  const postRead = await readRecord(db, POSTS, effectivePostId);
+  if (postRead.state !== 'found') return unknown;
+  const post = postRead.value;
+
+  const claimStatus = typeof claim.status === 'string' ? claim.status : '';
+  const postStatus = typeof post.status === 'string' ? post.status : '';
+  const resolvedClaimId = typeof post.resolvedClaimId === 'string' ? post.resolvedClaimId : '';
+  const bothConfirmed = confirmedAtSet(claim.ownerConfirmedAt) && confirmedAtSet(claim.claimantConfirmedAt);
+  const closedOut = claimStatus === 'completed' && postStatus === 'resolved' && resolvedClaimId === claimId;
+  return { known: true, claimStatus, postStatus, resolvedClaimId, bothConfirmed, closedOut };
 }
 
 function unknownResponse(kind: WriteKind): LostFoundResponse {
@@ -844,6 +925,26 @@ export async function checkWrite(
   const key = keyOf(kind, openid, clientToken, target);
   const now = typeof ctx.now === 'number' ? ctx.now : Date.now();
 
+  /**
+   * 确认类核对回答 `committed` 时,顺带读出结案快照。
+   *
+   * 「这一笔确认落过库」与「结案已经收尾」是两件事,共用同一个 `committed` 会让页面
+   * 把半结案态当成已完成:清编号、放锁、刷新,结案永不落地（见 `SettlementSnapshot`）。
+   * 快照只读,它不改库——收敛仍靠带原编号的 `confirmHandover` 重放。
+   */
+  const committed = async (record: Record<string, unknown>): Promise<LostFoundResponse> => {
+    if (kind !== 'confirm') return committedResponse(kind, record);
+    const recordClaimId = typeof record.claimIdResult === 'string' ? record.claimIdResult : '';
+    const recordPostId = typeof record.postIdResult === 'string' ? record.postIdResult : '';
+    const targetIds = normalize(target);
+    const settlement = await settlementSnapshotOf(
+      db,
+      recordClaimId !== '' ? recordClaimId : targetIds.claimId,
+      recordPostId !== '' ? recordPostId : targetIds.postId,
+    );
+    return committedResponse(kind, record, settlement);
+  };
+
   const receipt = await readRecord(db, RECEIPTS, key);
   if (receipt.state === 'error') return unknownResponse(kind);
   if (receipt.state === 'found') {
@@ -855,7 +956,7 @@ export async function checkWrite(
     // 这里只把这份文档当成「对本调用方无效」——不认它、也不据此下 `absent` 结论,
     // 继续往下走业务表与后续核对。
     if (recordMatches(receipt.value, kind, openid, clientToken, target)) {
-      return committedResponse(kind, receipt.value);
+      return await committed(receipt.value);
     }
   }
 
@@ -866,7 +967,7 @@ export async function checkWrite(
   if (intent.state === 'found') {
     if (recordMatches(intent.value, kind, openid, clientToken, target)) {
       // 占位已被就地标记为已提交:业务表确实写进去了,只是回执还没落。
-      if (settledResultOf(intent.value) !== null) return committedResponse(kind, intent.value);
+      if (settledResultOf(intent.value) !== null) return await committed(intent.value);
       intentRecord = intent.value;
     }
     // 不匹配时同样只是「这份文档不算证据」,不短路——继续查业务表。
@@ -876,7 +977,7 @@ export async function checkWrite(
   const business = await findBusinessRow(db, kind, openid, clientToken, target);
   if (business.state === 'error') return unknownResponse(kind);
   if (business.state === 'found' && business.hit !== null) {
-    return committedResponse(kind, {
+    return await committed({
       ...(intentRecord ?? {}),
       postIdResult: business.hit.postId,
       claimIdResult: business.hit.claimId,
@@ -890,7 +991,7 @@ export async function checkWrite(
   if (reconfirm.state === 'error') return unknownResponse(kind);
   // 不匹配同样不短路:脏回执不是「确定没写」的证据,继续往下走。
   if (reconfirm.state === 'found' && recordMatches(reconfirm.value, kind, openid, clientToken, target)) {
-    return committedResponse(kind, reconfirm.value);
+    return await committed(reconfirm.value);
   }
   const intentAgain = await readRecord(db, INTENTS, key);
   if (intentAgain.state === 'error') return unknownResponse(kind);
@@ -898,7 +999,7 @@ export async function checkWrite(
     const againMatches = recordMatches(intentAgain.value, kind, openid, clientToken, target);
     if (againMatches) {
       const settledAgain = settledResultOf(intentAgain.value);
-      if (settledAgain !== null) return committedResponse(kind, intentAgain.value);
+      if (settledAgain !== null) return await committed(intentAgain.value);
       // 已放弃且放弃时确认过业务表没写 → 这才是「确认未提交」。
       if (intentAgain.value.abandoned === true) {
         // 放弃时「无法确认」的那一笔,此刻读已经恢复:再回查一次业务表。
@@ -911,7 +1012,7 @@ export async function checkWrite(
         const lateBusiness = await findBusinessRow(db, kind, openid, clientToken, target);
         if (lateBusiness.state === 'error') return unknownResponse(kind);
         if (lateBusiness.state === 'found' && lateBusiness.hit !== null) {
-          return committedResponse(kind, {
+          return await committed({
             ...intentAgain.value,
             postIdResult: lateBusiness.hit.postId,
             claimIdResult: lateBusiness.hit.claimId,
@@ -939,7 +1040,7 @@ export async function checkWrite(
   const businessAgain = await findBusinessRow(db, kind, openid, clientToken, target);
   if (businessAgain.state === 'error') return unknownResponse(kind);
   if (businessAgain.state === 'found' && businessAgain.hit !== null) {
-    return committedResponse(kind, {
+    return await committed({
       postIdResult: businessAgain.hit.postId,
       claimIdResult: businessAgain.hit.claimId,
       status: businessAgain.hit.status,
@@ -955,7 +1056,7 @@ export async function checkWrite(
   const lastReceipt = await readRecord(db, RECEIPTS, key);
   if (lastReceipt.state === 'error') return unknownResponse(kind);
   if (lastReceipt.state === 'found' && recordMatches(lastReceipt.value, kind, openid, clientToken, target)) {
-    return committedResponse(kind, lastReceipt.value);
+    return await committed(lastReceipt.value);
   }
 
   return absentResponse(kind);

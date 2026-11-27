@@ -17,6 +17,7 @@ import {
   isUnknownFailure,
   newClientToken,
   postsOf,
+  settlementOfResult,
   transportMessage,
   userMessage,
   writeStateOf,
@@ -258,7 +259,26 @@ Page({
         }
         const state = writeStateOf(result);
         if (state === 'committed') {
-          // 已落库:收尾这一次并**解除锁**。锁只针对「结果不明的那一次」,
+          // **「已落库」不等于「结案已收尾」。** 确认要写五个地方(自己那半时间戳 /
+          // 帖子 resolved / 申请 completed / 同帖其它申请 / 槽位),中断会留下
+          // 「双方确认都在、申请仍 accepted、帖子仍 verifying」的半结案态。此刻核对报
+          // committed 只说明这一笔确认记下了。若无条件收尾并清编号,结案永远不落地,
+          // 且再没有入口把它补完——编号被删了。
+          const snapshot = settlementOfResult(result);
+          if (snapshot === null || snapshot.known !== true) {
+            // 判不出来:保住锁与编号。把它当已收尾会删掉编号,而结案可能真的没落地。
+            this.setData({ actionError: '这次确认已经记下，但结案状态暂时核对不到。原编号已保留，请稍后再核对一次。' });
+            this.loadClaims({ keepActionError: true });
+            return;
+          }
+          // **只有「双方确认都已落库」才谈得上收尾。** 单方确认本来就该停在 accepted
+          // 等对方,`closedOut` 为假是正常的——把它当半结案会让每次正常确认都多要点一次核对。
+          if (snapshot.bothConfirmed === true && snapshot.closedOut !== true) {
+            this.setData({ actionError: '这次确认已经记下，但结案还没完成：帖子仍停在待核验。原编号已保留，可回交接页再核对一次补完。' });
+            this.loadClaims({ keepActionError: true });
+            return;
+          }
+          // 已落库且已收尾:收尾这一次并**解除锁**。锁只针对「结果不明的那一次」,
           // 结果清楚了就该放开,否则这一页后续的合法确认全被挡住。
           this.setData({ cardPending: { ...EMPTY_CARD_PENDING }, actionError: '' });
           this.loadClaims();

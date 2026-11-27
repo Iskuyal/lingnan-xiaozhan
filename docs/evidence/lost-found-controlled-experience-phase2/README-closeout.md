@@ -594,3 +594,133 @@ node --test tests/lost-found-phase2-closeout-round5.test.cjs
 4. **`transient` 的传播**：`settleClaimConsistency` 的两个调用点（`finishReplay`、
    `attemptConfirm` 的 completed 分支）是否都按 `transient` 报未知，而不是「已由另一条
    申请结案」。
+
+## 13. 第六轮（起点 `a8739cf`）：半结案态的两处口径修复
+
+本轮仍是阶段二收口，**不进入阶段三、不部署、不改阶段三配置、不动设计稿**。
+起点是独立提交 `a8739cf9903e2419beabd76fdefacdaae63c3482`，红绿因此不靠回退推测：
+把实现改动 `git stash` 掉、只留新用例，在起点构建产物上实测红；恢复实现后实测绿。
+
+### 13.1 已修的两处（本轮实际完成的改动）
+
+| # | 阻断项 | 起点行为 | 修法 |
+| --- | --- | --- | --- |
+| B-1 | 半结案态下 `checkWrite` 报 `committed`,页面「收尾并释放锁」把 `clientToken` 与 `pendingWrite` 清掉,结案永不落地 | `writes.ts` 的 `committedResponse` 无条件回 `committed`,不带任何结案信息；三处页面（交接页 / 我的认领卡片 / 发布页）一律按「已收尾」处理 | 确认类 `committed` 带出只读快照 `data.settlement`（`known` / `claimStatus` / `postStatus` / `resolvedClaimId` / `bothConfirmed` / `closedOut`）；页面按 `bothConfirmed && !closedOut` 判半结案,保留编号与锁并将 `failure` 留在 `pending`、`settlementPending` 置真,按设计 25 屏失败态 A 显示「结案还没完成」并保留核对入口；新增「补完结案」按钮,用**原编号**重放 `confirmHandover` |
+| B-1 附带 | 「取消一条已通过申请」被拒时页面渲染成「未提交 · 需修改」 | `cancelClaim` / `cancelAcceptedClaim` 在「双方确认都在」分支里先 `completeSettlementFromClaim`（**已写库**）再 `fail('conflict', …)`,响应不带任何标记；页面无法与「写入前被拒」区分 | 两处响应加 `data.settledByServer: true`；页面新增第三副面孔 `failure: 'settled'`（「已按最新状态处理」）,不套用「未提交 · 需修改」；「写入前被拒」路径不带该标记,口径不变 |
+| B-2 | 半结案态两侧都显示「待对方确认」,而 timeline 已显示双方均已确认 | `claim/index.wxml` 的药丸按三支判据,`handoverAction` 只看本侧 | 药丸补第四支 `ownerConfirmedAt !== null && claimantConfirmedAt !== null` → 「双方都已确认 · 结案未完成」；补充只读说明；`mine/index.wxml` 卡片文案同口径补第四支 |
+
+**收敛不靠核对。** `checkWrite` 是只读路径,本轮一次写库都没加进去——有专门的用例
+（`核对本身不写库,库内状态逐条不变`）对整库做指纹比对。半结案只能靠带原编号重放
+`confirmHandover` 收敛:服务端按四元组判成重放,只补帖子 `resolved` / 申请 `completed` /
+槽位释放,不重复记账。`cancelAcceptedClaim` 原有的 4 次内层重试
+（`CONFIRM_ATTEMPTS`）未改动。
+
+### 13.2 先红后绿：实测输出
+
+两份新用例,**共 15 项**。起点上 **7 红 / 8 绿**,本提交上 **15 绿**。
+8 项在起点就绿的是**故意保留的对照**,防止为修一处而改坏 22/23 屏或把「写入前被拒」
+也一并吞掉。
+
+```
+=== 红：起点 a8739cf（实现已 stash,只留新用例）
+$ node --test tests/lost-found-phase2-half-close-check.test.cjs tests/lost-found-phase2-handover-pill-states.test.cjs
+✖ 半结案态核对：committed 的同时带出申请/帖子状态与是否已收尾
+✖ 半结案态收敛：带原编号重放一次即到 completed/resolved/槽位释放
+✖ 页面：半结案态核对后必须保留原编号与锁,并给出结案未完成的核对入口
+✖ 取消被拒并已写库：响应带 settledByServer,页面不套用「未提交 · 需修改」
+✖ 取消页面口径：已按结案处理的拒绝不得渲染成「未提交 · 需修改」
+✖ 半结案态：两侧都不许再显示「待对方确认」,且与时间轴不矛盾
+✖ 半结案态：第四态不得复用「待双方确认」或 23 屏的两个单方文案
+ℹ tests 15
+ℹ pass 8
+ℹ fail 7
+
+=== 绿：恢复实现后同一批文件
+ℹ tests 15
+ℹ pass 15
+ℹ fail 0
+```
+
+起点就绿的 8 项（对照,不是新能力）：
+
+- `核对本身不写库,库内状态逐条不变`：起点本来就不写库,这条是**防回归**的护栏;
+- `页面对照：真收尾时正常释放锁、清编号并显示已结案`（验收第 4 条：真结案路径不回退）;
+- `取消被拒未写库：不经对账的确定拒绝不带 settledByServer`（写入前被拒口径不变）;
+- `取消页面口径对照：写入前被拒仍是「未提交 · 需修改」并解锁`;
+- `22 屏对照：双方均未确认时显示「待双方确认」`;
+- `23 屏对照 · 仅自己已确认`、`仅对方已确认`、`帖主侧仅对方已确认`（三态判据不许放宽）。
+
+红的三条核心失败原文（起点）：
+
+```
+✖ 半结案态核对：committed 的同时带出申请/帖子状态与是否已收尾
+    AssertionError: 确认类 committed 必须同时带出结案快照,否则页面分不清「已落库」与「已收尾」
+✖ 页面：半结案态核对后必须保留原编号与锁,并给出结案未完成的核对入口
+    AssertionError: 结案未收尾时编号必须保留,否则再也无法补完
+✖ 半结案态：两侧都不许再显示「待对方确认」,且与时间轴不矛盾
+    渲染结果里同时出现「待对方确认」与「发布者已确认交付 / 认领人已确认接收」
+```
+
+### 13.3 旧用例的前提更新（不是放宽断言）
+
+`tests/lost-found-phase2-page-recovery.test.cjs` 的三条「核对已提交后释放锁」用例
+原来 stub 成 `data: { state: 'committed' }`（无快照）。第六轮起真实服务端一定会带
+`settlement`,于是给这三处 stub 补上 `SETTLED_SINGLE_SIDE`（`bothConfirmed: false,
+closedOut: false`——单方确认的正常态）。
+
+**这比原来更严**:它们现在同时证明「单方确认的正常态必须照旧释放锁」——即
+「不能把每一次正常确认都当成半结案」。判据也据此收窄成
+`bothConfirmed && !closedOut` 才算半结案,而不是「`closedOut` 为假就算」。
+
+### 13.4 本轮验证结果
+
+| 命令 | 结果 |
+| --- | --- |
+| 新用例在 `a8739cf`（实现 stash） | **7 红 / 8 绿**,共 15 项 |
+| 新用例在本提交 | **15 全绿** |
+| `npm run typecheck` | 退出码 0（含 `cloudfunctions/tsconfig.json`） |
+| `npm run verify:lost-found-phase2` | **35 项全通过**（步数 33 → 35,新增 9 项 + 6 项两步） |
+| `npm test` | **1397 项全通过**,0 失败（起点 1382,本轮 +15） |
+| `npm run docs:check` | 245 个 Markdown、1668 个本地引用、**0 个错误** |
+| `git diff --check a8739cf…HEAD` | 退出码 0 |
+| `git status --short` | 提交后为空 |
+
+半结案态的三条验收判据逐条复跑（均为本地内存桩实测,非云端）：
+
+1. `checkWrite` 可区分收尾与否：`data.settlement.closedOut` 半结案时 `false`、
+   带原编号重放后 `true`,同一条用例前后两断言;
+2. 页面核对后仍持有原编号：`clientToken` 与 `pendingWrite.clientToken` 都等于原编号,
+   `retryLocked` 仍为 `true`;
+3. 带原编号重放一次即 `claim=completed` / `post=resolved` / `resolvedClaimId=本条` /
+   槽位行数为 0。
+
+### 13.5 仍是内存桩 + 页面桩：真实云与双账号真机待验
+
+**本轮所有结论都来自 `tests/lost-found-db-stub.cjs`（内存 db 桩）与
+`tests/lost-found-page-harness.cjs`（vm 页面桩）,没有一条是云上验证过的。**
+具体未覆盖项：
+
+- 云函数**未部署**,未回读线上版本；`data.settlement` 是新增响应字段,线上旧版本不会返回,
+  页面在旧后端上会走「快照缺失 → 按未收尾处理」分支（保守但会让每次确认都要多点一次核对），
+  部署顺序必须是**先后端后前端**；
+- `checkWrite` 每多带一份快照就多两次读（申请 + 帖子）。真实云数据库的读延迟、并发争用
+  与冷启动都未测；两次读任一失败时快照为 `known: false`,页面按未收尾处理——这条路径
+  只有内存桩覆盖,没有真实网络抖动下的验证;
+- 双账号并发确认（两个真实微信身份同时点）未测。本轮用「让帖子那一步条件更新持续落空」
+  确定性造出半结案态,它证明的是**判据正确**,不覆盖真实时钟下的每一种交错;
+- 真机渲染未验：`pill` 新增文案的换行、`btn-disabled` 外观、`replayConfirm` 按钮在
+  半结案态的点击热区都只在 WXML 渲染断言层面验证过;
+- 「补完结案」按钮的真实对手感（重放成功后的 toast 与重读落位）未在真机上走过一遍。
+
+### 13.6 请复审本轮重点复验
+
+1. **`settlementUnfinished` 的判据是否够严**：`bothConfirmed === true && closedOut !== true`
+   才算半结案。请确认「双方确认都在、帖子被退回 verifying」这种半途失败一定落在这里,
+   而「单方确认 + 帖子活跃」一定不落在这里（否则每次正常确认都要多点一次核对）。
+2. **`known: false` 的一律按未收尾**：读失败时不删编号、不放锁。请确认这个保守方向对
+   ——反方向（当已收尾）会删掉编号,而结案可能真的没落地,那个错误不可恢复。
+3. **`checkWrite` 仍然只读**：`settlementSnapshotOf` 只做 `doc().get()`,没有任何写调用。
+4. **`settledByServer` 的两个出口**：`cancelClaim` 与 `cancelAcceptedClaim` 的
+   「双方确认都在」分支都带了这个标记；其余拒绝路径（`forbidden`、`internal`、
+   `conflict` 的其它分支）都不带。请确认没有第三条路径在「写了库」之后不带标记。
+

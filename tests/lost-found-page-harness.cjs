@@ -317,6 +317,65 @@ function renderNode(node, scope, rendered) {
   renderChildren(node.children, scope, rendered);
 }
 
+/**
+ * 渲染出「页面上真的能看到的文字」。
+ *
+ * 为什么需要它:断言文案时比 `class` 或整段 markup 字符串都不可靠——前者证明不了
+ * 文字属于哪一支条件,后者连没渲染的分支一起匹配,于是「文案写错了」照样通过。
+ * 这里按与 `renderWxml` 完全相同的条件求值走一遍,只收集真正渲染出来的文本节点。
+ */
+function renderTexts(route, data) {
+  const tree = parseWxml(readWxml(route));
+  const collected = [];
+  collectTexts(tree.children, data, collected);
+  return collected.map((text) => text.replace(/\s+/g, ' ').trim()).filter((text) => text !== '');
+}
+
+function collectTexts(children, scope, collected) {
+  let chainMatched = false;
+  let inChain = false;
+  for (const child of children) {
+    if (child.kind === 'text') {
+      // 文本节点连同其中嵌的 `{{}}` 一起求值:`只认字面量`会把条件文案当成常量。
+      const rendered = attributeValue(child.text, scope);
+      if (typeof rendered === 'string') collected.push(rendered);
+      continue;
+    }
+    const attributes = child.attributes ?? {};
+    const hasIf = Object.prototype.hasOwnProperty.call(attributes, 'wx:if');
+    const hasElif = Object.prototype.hasOwnProperty.call(attributes, 'wx:elif');
+    const hasElse = Object.prototype.hasOwnProperty.call(attributes, 'wx:else');
+
+    if (hasIf) {
+      inChain = true;
+      chainMatched = Boolean(evaluateExpression(attributes['wx:if'], scope));
+      if (!chainMatched) continue;
+    } else if (hasElif) {
+      if (!inChain) continue;
+      if (chainMatched) continue;
+      chainMatched = Boolean(evaluateExpression(attributes['wx:elif'], scope));
+      if (!chainMatched) continue;
+    } else if (hasElse) {
+      if (!inChain || chainMatched) continue;
+      chainMatched = true;
+    } else {
+      inChain = false;
+      chainMatched = false;
+    }
+
+    const hasFor = Object.prototype.hasOwnProperty.call(attributes, 'wx:for');
+    if (hasFor) {
+      const list = attributeValue(attributes['wx:for'], scope);
+      if (!Array.isArray(list)) continue;
+      for (let index = 0; index < list.length; index += 1) {
+        collectTexts(child.children, { ...scope, item: list[index], index }, collected);
+      }
+      continue;
+    }
+    collectTexts(child.children, scope, collected);
+  }
+}
+
 function stripDirectives(attributes) {
   const result = {};
   for (const [name, raw] of Object.entries(attributes)) {
@@ -334,5 +393,6 @@ module.exports = {
   readWxml,
   dataBindings,
   renderWxml,
+  renderTexts,
   parseWxml,
 };

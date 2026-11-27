@@ -1,0 +1,43 @@
+﻿
+> wx-match@0.1.0 verify:lost-found-phase2
+> node scripts/verify-lost-found-phase2.cjs
+
+失物招领阶段二关键复验（full）
+
+PASS  typecheck
+PASS  build
+PASS  生产准入与直达页面（11 项）  tests=11 pass=11 fail=0
+PASS  受控拒绝态渲染与旧响应（14 项）  tests=14 pass=14 fail=0
+PASS  受控入口与发布（20 项）  tests=20 pass=20 fail=0
+PASS  认领与交接（18 项）  tests=18 pass=18 fail=0
+PASS  交接与终态一致性（20 项）  tests=20 pass=20 fail=0
+PASS  一帖一条结案申请（16 项）  tests=16 pass=16 fail=0
+PASS  最后一方确认与取消竞争（11 项）  tests=11 pass=11 fail=0
+PASS  写入占位与回执（19 项）  tests=19 pass=19 fail=0
+PASS  同编号交错与回执恢复（20 项）  tests=20 pass=20 fail=0
+PASS  写入操作编号（15 项）  tests=15 pass=15 fail=0
+PASS  页面行为（23 项）  tests=23 pass=23 fail=0
+PASS  页面事件与筛选（24 项）  tests=24 pass=24 fail=0
+PASS  三处确认接入同一核对流程（17 项）  tests=17 pass=17 fail=0
+PASS  写入与核对的持久化缺口（11 项）  tests=11 pass=11 fail=0
+PASS  交接仲裁：先校验后对账（13 项）  tests=13 pass=13 fail=0
+PASS  页面恢复：核对入口与锁（16 项）  tests=16 pass=16 fail=0
+PASS  阶段二收口 · 操作记录按操作者绑定（6 项）  tests=6 pass=6 fail=0
+PASS  阶段二收口 · 取消与最终确认仲裁（6 项）  tests=6 pass=6 fail=0
+PASS  阶段二收口 · 页面保留原操作并可核对（8 项）  tests=8 pass=8 fail=0
+PASS  阶段二收口（三轮）· 写入回查的四元组绑定与取消边界（16 项）  tests=16 pass=16 fail=0
+PASS  阶段二收口（三轮）· 赢家响应丢失后带编号重试的收尾（5 项）  tests=5 pass=5 fail=0
+PASS  阶段二收口（三轮）· 真实未知态响应驱动页面恢复（7 项）  tests=7 pass=7 fail=0
+PASS  阶段二收口（四轮）· 重放不得对未结案一律返回成功（4 项）  tests=4 pass=4 fail=0
+PASS  阶段二收口（四轮）· 审核取消的写入记账闭环（6 项）  tests=6 pass=6 fail=0
+PASS  阶段二收口（四轮）· 取消仲裁的三态读帖（4 项）  tests=4 pass=4 fail=0
+PASS  阶段二收口（四轮）· 核对的记账短路与末尾复读（4 项）  tests=4 pass=4 fail=0
+PASS  阶段二收口（五轮）· 重放回执时序与对账后三态重读（17 项）  tests=17 pass=17 fail=0
+PASS  阶段二收口（六轮）· 半结案态区分「已落库」与「已收尾」（9 项）  tests=9 pass=9 fail=0
+PASS  阶段二收口（六轮）· 交接药丸四态与时间轴一致（6 项）  tests=6 pass=6 fail=0
+PASS  既有失物招领回归（33 项）  tests=33 pass=33 fail=0
+PASS  规则评测 recall
+PASS  评测口径回归（4 项）  tests=4 pass=4 fail=0
+PASS  文档检查
+
+全部通过：35 项。

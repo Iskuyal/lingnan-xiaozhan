@@ -22,6 +22,8 @@ import {
   newClientToken,
   postOf,
   reviewClaim,
+  settlementOfResult,
+  isSettledByServer,
   submitClaim,
   transportMessage,
   userMessage,
@@ -29,7 +31,7 @@ import {
   CLAIM_STATUS_LABEL,
   POST_STATUS_LABEL,
 } from '../../../services/lost-found/index';
-import { ClaimView, PostView, handoverAction } from '../../../services/lost-found/types';
+import { ClaimView, LostFoundResult, PostView, handoverAction } from '../../../services/lost-found/types';
 
 interface DatasetEvent {
   currentTarget: { dataset: { claimId?: string; toStatus?: string } };
@@ -41,7 +43,7 @@ interface InputEvent {
 
 type Role = 'owner' | 'claimant';
 
-type WriteFailure = '' | 'pending' | 'rejected';
+type WriteFailure = '' | 'pending' | 'rejected' | 'settled';
 
 /**
  * 待核实的是哪一次写操作。
@@ -101,6 +103,14 @@ Page({
      * 页面状态,会被同页的另一次操作改写;核对只认这一份快照,保证问的是同一次操作。
      */
     pendingWrite: { ...NO_PENDING } as PendingWrite,
+    /**
+     * 核对后「这一笔确认已落库、但结案还没收尾」的标记。
+     *
+     * 它与 `failure === 'pending'` 的区别是**知道多少**:`pending` 是「不知道写没写」,
+     * 这个是「确认已经写了,只是结案没落地」——所以文案与下一步动作不同:不再让人担心
+     * 重复提交,而是给出「带原编号重放补完结案」这一条路,并把原编号继续留在页面上。
+     */
+    settlementPending: false,
     confirming: false,
     /** 发布者填写「要求补充」的说明。 */
     reviewNote: '',
@@ -140,7 +150,10 @@ Page({
   refresh() {
     // 只清「与数据相关」的错误:待核实状态(锁、编号、待核对快照)属于页面自己的
     // 进行中操作,不能被一次重读冲掉——冲掉了用户就没法再核对那一次写入。
-    this.setData({ loading: true, error: '', actionError: this.data.failure === 'pending' ? this.data.actionError : '' });
+    // 「已按最新状态处理」同理:它是服务端刚给出的解释,而它出现后会立刻触发重读,
+    // 冲掉就等于那句解释从未出现过。
+    const keepActionError = this.data.failure === 'pending' || this.data.failure === 'settled';
+    this.setData({ loading: true, error: '', actionError: keepActionError ? this.data.actionError : '' });
     return getPost(this.data.postId)
       .then((result) => {
         if (!result.ok) {
@@ -261,8 +274,7 @@ Page({
             failure: 'rejected', actionError: userMessage(result), pendingKind: '', pendingWrite: { ...NO_PENDING },
           });
           return;
-        }
-        this.setData({
+        }        this.setData({
           relation: '', evidence: '', clientToken: '', failure: '', pendingKind: '', pendingWrite: { ...NO_PENDING },
         });
         wx.showToast({ title: '核验信息已提交，等待发布者复核', icon: 'none' });
@@ -286,6 +298,14 @@ Page({
    * 同一条帖上早就有旧申请时,那个判断会把「其实没写进去」看成「已经写进去了」。
    * 三种回答对应三种处理:已提交 → 收尾并放行后续操作;确定没写 → 解锁并沿用同一编号;
    * 仍不明(核对失败或占位还在)→ 保持锁定。
+   *
+   * **确认类的「已提交」还要再分一层。** 确认写的是五个独立的条件更新(自己那半时间戳 /
+   * 帖子 resolved / 申请 completed / 同帖其它申请 / 槽位),`committed` 只回答第一件事。
+   * 起点把「已落库」直接当成「已收尾」:清掉 clientToken 与 pendingWrite、放开锁、刷新,
+   * 而库里申请永远停在 accepted、帖子永远停在 verifying——结案不会自己落地,编号又被删了,
+   * 用户再没有入口把它补完。所以这里按服务端带出的结案快照分流:
+   * - 已收尾(或没有快照的非确认类)→ 照旧收尾并释放锁;
+   * - 未收尾 → **保留编号与锁**,只把待核实换成「结案还没完成」,并继续给核对入口。
    *
    * 输入只取 `pendingWrite` 这一份发送时快照:现读 `this.data` 会在同页另一次操作
    * 之后问到另一次写入上(见 `PendingWrite` 的说明)。
@@ -311,12 +331,24 @@ Page({
         }
         const state = writeStateOf(result);
         if (state === 'committed') {
-          // 已落库:收尾这一次待核实。**必须解锁**——锁的语义是「这次写入的结果不明,
-          // 别再交一遍」,结果清楚了锁就该放开,否则这条页面上后续的合法操作全被挡住。
-          // 编号同时丢掉,免得下一次正常操作被当成重放。
+          if (this.settlementUnfinished(result)) {
+            // 确认已落库、结案未收尾:编号与锁都必须留着,否则再也补不完。
+            this.setData({
+              failure: 'pending',
+              settlementPending: true,
+              retryLocked: true,
+              actionError: '这次确认已经记下，但结案还没完成。请再核对一次，或稍后重试。',
+            });
+            this.refresh();
+            return;
+          }
+          // 已落库且已收尾:收尾这一次待核实。**必须解锁**——锁的语义是「这次写入的
+          // 结果不明,别再交一遍」,结果清楚了锁就该放开,否则这条页面上后续的合法操作
+          // 全被挡住。编号同时丢掉,免得下一次正常操作被当成重放。
           this.setData({
             retryLocked: false,
             failure: '',
+            settlementPending: false,
             actionError: '',
             clientToken: '',
             pendingKind: '',
@@ -328,7 +360,7 @@ Page({
         }
         if (state === 'absent') {
           // 确定没写进去:解锁,允许用同一编号重试。
-          this.setData({ retryLocked: false, failure: '', actionError: '' });
+          this.setData({ retryLocked: false, failure: '', settlementPending: false, actionError: '' });
           return;
         }
         // unknown:写入可能还在飞,不许解锁。
@@ -338,6 +370,25 @@ Page({
         // 核对请求本身失败:保留输入并继续锁住。
         this.setData({ actionError: transportMessage(error), retryLocked: true });
       });
+  },
+
+  /**
+   * 这次 `committed` 是否「确认已落库、但结案没落地」。
+   *
+   * 判据全部来自服务端带出的快照,页面不自己推断:
+   * - 非确认类写操作没有结案这回事,一律按已收尾处理;
+   * - 快照缺失或 `known: false`(服务端读失败)→ 按未收尾处理,保住锁与编号。
+   *   反过来把它当已收尾就会删掉编号,而结案可能真的没落地——那个错误不可恢复;
+   * - **只有「双方确认都已落库」才谈得上收尾。** 单方确认本来就该停在 `accepted`
+   *   等对方,`closedOut` 为假是正常的,不能因此把锁留下——那会把正常的单方确认
+   *   当成半结案,用户每次确认完都要多点一次核对。
+   * - 双方都已确认时,只有 `closedOut` 才是收尾完成。
+   */
+  settlementUnfinished(result: LostFoundResult): boolean {
+    if (this.data.pendingWrite.kind !== 'confirm') return false;
+    const snapshot = settlementOfResult(result);
+    if (snapshot === null || snapshot.known !== true) return true;
+    return snapshot.bothConfirmed === true && snapshot.closedOut !== true;
   },
 
   review(event: DatasetEvent) {
@@ -396,6 +447,21 @@ Page({
           // 服务端处理中/状态变化 = 结果未知:保留编号与目标,进待核实并锁住。
           if (isUnknownFailure(result)) {
             this.setData({ actionError: userMessage(result), failure: 'pending', retryLocked: true });
+            return;
+          }
+          // **拒绝同时写了库。** 「取消一条已通过申请」撞上「双方确认都在」时,服务端
+          // 会先把结案补完再回来拒绝取消。它不是「未提交 · 需修改」:那条路意味着
+          // 内容确定没写库、改完可以直接重交——而这里既写了库,也没有内容可改。
+          if (isSettledByServer(result)) {
+            this.setData({
+              actionError: userMessage(result),
+              clientToken: '',
+              pendingKind: '',
+              pendingClaimId: '',
+              pendingWrite: { ...NO_PENDING },
+              failure: 'settled',
+            });
+            this.refresh();
             return;
           }
           // 服务端明确拒绝:确定没写库,清掉待核实标记,改完可直接重试。
@@ -473,6 +539,65 @@ Page({
       .catch((error) => {
         // 传输失败:不知道写没写进去,锁住重试等核对。
         this.setData({ confirming: false, actionError: transportMessage(error), failure: 'pending', retryLocked: true });
+      });
+  },
+
+  /**
+   * 半结案态的补完:用**原编号**重放一次确认。
+   *
+   * 为什么必须带原编号:服务端按四元组判成重放,只补完「帖子 resolved / 申请 completed /
+   * 槽位释放」这些没落地的收尾,不会把这一次确认再记一遍。换一个新编号就是一次全新的
+   * 确认请求——在半结案态下它会撞上「本侧已确认」的幂等分支,看起来像成功,其实什么都没推进,
+   * 而且原编号从此再也查不到。
+   *
+   * 编号从 `pendingWrite` 取(发送时快照);没有待核对快照时退回页面上的 `clientToken`。
+   */
+  replayConfirm() {
+    if (this.data.confirming) return undefined;
+    if (this.data.gateBlocked) return undefined;
+    const claim = this.data.myClaim;
+    if (claim === null) return undefined;
+    const pending = this.data.pendingWrite;
+    const clientToken = pending.kind === 'confirm' && pending.clientToken !== ''
+      ? pending.clientToken
+      : this.data.clientToken;
+    if (clientToken === '') return undefined;
+    this.setData({ confirming: true, actionError: '' });
+    return confirmHandover(this.data.postId, claim.claimId, clientToken)
+      .then((result) => {
+        this.setData({ confirming: false });
+        if (!result.ok) {
+          // 重放没成:结果仍不明,编号与锁一律保留,让用户还能再核对、再补一次。
+          this.setData({
+            failure: 'pending',
+            settlementPending: true,
+            retryLocked: true,
+            actionError: userMessage(result),
+          });
+          return;
+        }
+        // 补完了:这一次待核实到此结束,编号可以丢掉(下一次是新的一次确认)。
+        this.setData({
+          clientToken: '',
+          pendingKind: '',
+          pendingClaimId: '',
+          pendingWrite: { ...NO_PENDING },
+          failure: '',
+          settlementPending: false,
+          retryLocked: false,
+          actionError: '',
+        });
+        wx.showToast({ title: '结案已补完', icon: 'none' });
+        this.refresh();
+      })
+      .catch((error) => {
+        this.setData({
+          confirming: false,
+          failure: 'pending',
+          settlementPending: true,
+          retryLocked: true,
+          actionError: transportMessage(error),
+        });
       });
   },
 

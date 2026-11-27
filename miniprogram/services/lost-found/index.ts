@@ -16,6 +16,8 @@ import {
 } from './types';
 
 export { POST_CATEGORIES, POST_TIME_SLOTS, TIME_SLOT_OPTIONS, LOCATION_AREAS, DATE_RANGE_OPTIONS } from './types';
+export { settlementOfResult } from './types';
+export type { SettlementSnapshot } from './types';
 
 export const LOST_FOUND_FUNCTION = 'lost-found';
 
@@ -290,6 +292,22 @@ export function writeStateOf(result: LostFoundResult): WriteState {
  */
 export function isUnknownFailure(result: LostFoundResult): boolean {
   return result.ok === false && result.data.state === 'unknown';
+}
+
+/**
+ * 这次拒绝是不是「**同时写了库**」。
+ *
+ * 设计 25 屏的两副失败面孔只覆盖两种情形:结果未知(先刷新)与写入前被拒(改完重交)。
+ * 还有第三种:服务端在拒绝这个动作的同时**推进了别的状态**——「取消一条已通过申请」
+ * 撞上「双方确认都在」时会先把结案补完(帖子 resolved、申请 completed),再回来告诉你
+ * 不能取消。它既不是结果未知,也不是「内容没写库」。
+ *
+ * 把它渲染成「未提交 · 需修改」会直接说谎:用户会以为改动没生效、还该去改内容重交,
+ * 而库里其实已经结案了。服务端用 `data.settledByServer` 明确表态,页面据此走「已按结案
+ * 处理,刷新看最新状态」这一支。
+ */
+export function isSettledByServer(result: LostFoundResult): boolean {
+  return result.ok === false && result.data.settledByServer === true;
 }
 
 export async function reviewClaim(claimId: string, toStatus: string, note: string, clientToken = ''): Promise<LostFoundResult> {

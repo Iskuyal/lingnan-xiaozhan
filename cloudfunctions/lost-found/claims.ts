@@ -733,6 +733,10 @@ export async function cancelClaim(db: Db, openid: string, claimId: string, ctx: 
     const postAfter = postAfterRead.state === 'found' ? postAfterRead.post : null;
     const ownerView = postAfter !== null && postAfter.ownerOpenId === openid;
     return fail('conflict', '双方已确认交接,这条申请不能再取消', {
+      // **这次拒绝同时写了库。** 上面那一步已经把结案补完（帖子 resolved、申请 completed），
+      // 拒绝只是「取消没生效」。页面据此不能套用「未提交 · 需修改」那张脸——那张脸的含义是
+      // 「内容确定没写库，改完直接重交」，而这里既写进库了、也没有内容可改。
+      settledByServer: true,
       claim: after === null ? undefined : claimView(after, ownerView),
     });
   }
@@ -772,7 +776,12 @@ export async function cancelClaim(db: Db, openid: string, claimId: string, ctx: 
     const postAfter = postAfterRead.state === 'found' ? postAfterRead.post : null;
     const ownerView = postAfter !== null && postAfter.ownerOpenId === openid;
     if (after !== null && after.status === 'completed') {
-      return fail('conflict', '双方已确认交接,这条申请不能再取消', { claim: claimView(after, ownerView) });
+      // 对账已经把结案补完(写库了),这里拒绝的只是「取消」。带上标记,页面不得
+      // 渲染成「未提交 · 需修改」——那张脸意味着「内容确定没写库,改完直接重交」。
+      return fail('conflict', '双方已确认交接,这条申请不能再取消', {
+        settledByServer: true,
+        claim: claimView(after, ownerView),
+      });
     }
     if (after === null || after.status !== 'accepted') {
       return fail('conflict', '申请状态已变化，请刷新后重试', { claim: after === null ? undefined : claimView(after, ownerView) });
@@ -837,7 +846,9 @@ async function cancelAcceptedClaim(
     }
     const after = await readClaim(db, claim.claimId);
     if (write !== null) await abortWrite(db, write.key);
+    // 这一步已经写了库(`completeSettlementFromClaim`):拒绝的只是「取消」。
     return fail('conflict', '双方已确认交接,这条申请不能再取消', {
+      settledByServer: true,
       claim: after === null ? undefined : claimView(after, ownerView),
     });
   }
@@ -873,7 +884,11 @@ async function cancelAcceptedClaim(
   const view = postAfter !== null && postAfter.ownerOpenId === openid;
   if (after !== null && after.status === 'completed') {
     if (write !== null) await abortWrite(db, write.key);
-    return fail('conflict', '双方已确认交接,这条申请不能再取消', { claim: claimView(after, view) });
+    // 拒绝 + 已写库(对账把结案补完了):页面不得把它渲染成「未提交 · 需修改」。
+    return fail('conflict', '双方已确认交接,这条申请不能再取消', {
+      settledByServer: true,
+      claim: claimView(after, view),
+    });
   }
   if (after === null || after.status !== 'accepted') {
     if (write !== null) await abortWrite(db, write.key);

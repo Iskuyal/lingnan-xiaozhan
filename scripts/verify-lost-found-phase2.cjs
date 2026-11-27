@@ -39,9 +39,11 @@
  * 26. 阶段二收口（四轮）· 取消仲裁的三态读帖：tests/lost-found-phase2-post-read-strict.test.cjs
  * 27. 阶段二收口（四轮）· 核对的记账短路与末尾复读：tests/lost-found-phase2-check-ledger-shortcut.test.cjs
  * 28. 阶段二收口（五轮）· 重放回执时序、对账后三态重读与入口错误降级：tests/lost-found-phase2-closeout-round5.test.cjs
- * 29. 既有失物招领回归：entry / flow / validate-state-security
- * 30. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
- * 31. 文档链接：docs:check
+ * 29. 阶段二收口（六轮）· 半结案态下「已落库」与「已收尾」可区分：tests/lost-found-phase2-half-close-check.test.cjs
+ * 30. 阶段二收口（六轮）· 交接药丸四态与时间轴一致：tests/lost-found-phase2-handover-pill-states.test.cjs
+ * 31. 既有失物招领回归：entry / flow / validate-state-security
+ * 32. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
+ * 33. 文档链接：docs:check
  */
 'use strict';
 
@@ -83,6 +85,8 @@ const steps = [
   { name: '阶段二收口（四轮）· 取消仲裁的三态读帖（4 项）', command: ['node', '--test', 'tests/lost-found-phase2-post-read-strict.test.cjs'] },
   { name: '阶段二收口（四轮）· 核对的记账短路与末尾复读（4 项）', command: ['node', '--test', 'tests/lost-found-phase2-check-ledger-shortcut.test.cjs'] },
   { name: '阶段二收口（五轮）· 重放回执时序与对账后三态重读（17 项）', command: ['node', '--test', 'tests/lost-found-phase2-closeout-round5.test.cjs'] },
+  { name: '阶段二收口（六轮）· 半结案态区分「已落库」与「已收尾」（9 项）', command: ['node', '--test', 'tests/lost-found-phase2-half-close-check.test.cjs'] },
+  { name: '阶段二收口（六轮）· 交接药丸四态与时间轴一致（6 项）', command: ['node', '--test', 'tests/lost-found-phase2-handover-pill-states.test.cjs'] },
   {
     name: '既有失物招领回归（33 项）',
     command: ['node', '--test',
