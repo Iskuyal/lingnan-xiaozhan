@@ -599,7 +599,9 @@ node --test tests/lost-found-phase2-closeout-round5.test.cjs
 
 本轮仍是阶段二收口，**不进入阶段三、不部署、不改阶段三配置、不动设计稿**。
 起点是独立提交 `a8739cf9903e2419beabd76fdefacdaae63c3482`，红绿因此不靠回退推测：
-把实现改动 `git stash` 掉、只留新用例，在起点构建产物上实测红；恢复实现后实测绿。
+在**真正的起点检出**（`git worktree add --detach … a8739cf`，只把两份新用例与
+`lost-found-page-harness.cjs` 的 `renderTexts` 辅助拷进去）上构建后实测红；主工作树
+（本提交）实测绿。两次测量用的是同一份用例文件与同一个 `node --test` 命令。
 
 ### 13.1 已修的两处（本轮实际完成的改动）
 
@@ -622,7 +624,7 @@ node --test tests/lost-found-phase2-closeout-round5.test.cjs
 也一并吞掉。
 
 ```
-=== 红：起点 a8739cf（实现已 stash,只留新用例）
+=== 红：起点 a8739cf（独立 worktree 检出 + 新用例，起点实现原样）
 $ node --test tests/lost-found-phase2-half-close-check.test.cjs tests/lost-found-phase2-handover-pill-states.test.cjs
 ✖ 半结案态核对：committed 的同时带出申请/帖子状态与是否已收尾
 ✖ 半结案态收敛：带原编号重放一次即到 completed/resolved/槽位释放
@@ -635,7 +637,7 @@ $ node --test tests/lost-found-phase2-half-close-check.test.cjs tests/lost-found
 ℹ pass 8
 ℹ fail 7
 
-=== 绿：恢复实现后同一批文件
+=== 绿：本提交主工作树，同一批次文件
 ℹ tests 15
 ℹ pass 15
 ℹ fail 0
@@ -676,7 +678,7 @@ closedOut: false`——单方确认的正常态）。
 
 | 命令 | 结果 |
 | --- | --- |
-| 新用例在 `a8739cf`（实现 stash） | **7 红 / 8 绿**,共 15 项 |
+| 新用例在起点 `a8739cf` 检出（独立 worktree） | **7 红 / 8 绿**,共 15 项 |
 | 新用例在本提交 | **15 全绿** |
 | `npm run typecheck` | 退出码 0（含 `cloudfunctions/tsconfig.json`） |
 | `npm run verify:lost-found-phase2` | **35 项全通过**（步数 33 → 35,新增 9 项 + 6 项两步） |
