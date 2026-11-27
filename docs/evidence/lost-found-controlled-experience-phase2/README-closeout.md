@@ -1,4 +1,4 @@
-# 失物招领受控体验 · 阶段 2 收口记录
+﻿# 失物招领受控体验 · 阶段 2 收口记录
 
 日期：2026-11-27。分支 `codex-lost-found-controlled-experience`，起点 `5f8056f`
 （第二次复审修复提交）。沿用[阶段二记录](README.md)与[受控体验计划](../../planning/lost-found-controlled-experience-2026-11-26.md)，
@@ -723,4 +723,3 @@ closedOut: false`——单方确认的正常态）。
 4. **`settledByServer` 的两个出口**：`cancelClaim` 与 `cancelAcceptedClaim` 的
    「双方确认都在」分支都带了这个标记；其余拒绝路径（`forbidden`、`internal`、
    `conflict` 的其它分支）都不带。请确认没有第三条路径在「写了库」之后不带标记。
-
