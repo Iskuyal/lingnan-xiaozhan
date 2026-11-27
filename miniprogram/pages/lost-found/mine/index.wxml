@@ -28,6 +28,18 @@
 
     <view wx:if="{{actionError !== ''}}" class="note">{{actionError}}</view>
 
+    <!--
+      卡片确认的「结果待核实」:与发布页、交接页同一个口径。
+      核对按钮在锁定期禁用——结果不明时再点「我已接收」只会重复问同一次。
+    -->
+    <view wx:if="{{cardPending.clientToken !== '' && cardPending.retryLocked}}" class="note">
+      <view>刚才的确认结果还没核实：网络在确认过程中中断。</view>
+      <view class="field-hint">请先核对；确认这次没有写入之后，才能再点一次。</view>
+      <view class="btn-row">
+        <button class="btn btn-plain" disabled="{{cardPending.retryLocked}}" bindtap="checkAfterPending">刷新核对结果</button>
+      </view>
+    </view>
+
     <view wx:if="{{loading && posts.length === 0 && claims.length === 0}}" class="empty">
       <view class="empty-text">正在读取…</view>
     </view>

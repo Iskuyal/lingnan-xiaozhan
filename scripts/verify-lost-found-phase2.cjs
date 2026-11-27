@@ -18,13 +18,16 @@
  *  5. 认领与交接：tests/lost-found-phase2-claim.test.cjs
  *  6. 交接与终态一致性：tests/lost-found-phase2-consistency.test.cjs
  *  7. 一帖一条结案申请：tests/lost-found-phase2-unique-close.test.cjs
- *  8. 写入占位与回执：tests/lost-found-phase2-write-receipt.test.cjs
- *  9. 写入操作编号：tests/lost-found-phase2-write-token.test.cjs
- * 10. 页面行为：tests/lost-found-phase2-pages.test.cjs
- * 11. 页面事件与筛选：tests/lost-found-phase2-events.test.cjs
- * 12. 既有失物招领回归：entry / flow / validate-state-security
- * 13. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
- * 14. 文档链接：docs:check
+ *  8. 最后一方确认 vs 取消竞争同一终态：tests/lost-found-phase2-final-settlement.test.cjs
+ *  9. 写入占位与回执：tests/lost-found-phase2-write-receipt.test.cjs
+ * 10. 同编号交错与回执恢复：tests/lost-found-phase2-write-interleave.test.cjs
+ * 11. 写入操作编号：tests/lost-found-phase2-write-token.test.cjs
+ * 12. 页面行为：tests/lost-found-phase2-pages.test.cjs
+ * 13. 页面事件与筛选：tests/lost-found-phase2-events.test.cjs
+ * 14. 审核/交接/卡片确认接入同一核对流程：tests/lost-found-phase2-settlement-pages.test.cjs
+ * 15. 既有失物招领回归：entry / flow / validate-state-security
+ * 16. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
+ * 17. 文档链接：docs:check
  */
 'use strict';
 
@@ -45,10 +48,13 @@ const steps = [
   { name: '认领与交接（18 项）', command: ['node', '--test', 'tests/lost-found-phase2-claim.test.cjs'] },
   { name: '交接与终态一致性（20 项）', command: ['node', '--test', 'tests/lost-found-phase2-consistency.test.cjs'] },
   { name: '一帖一条结案申请（16 项）', command: ['node', '--test', 'tests/lost-found-phase2-unique-close.test.cjs'] },
+  { name: '最后一方确认与取消竞争（11 项）', command: ['node', '--test', 'tests/lost-found-phase2-final-settlement.test.cjs'] },
   { name: '写入占位与回执（19 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-receipt.test.cjs'] },
+  { name: '同编号交错与回执恢复（20 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-interleave.test.cjs'] },
   { name: '写入操作编号（15 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-token.test.cjs'] },
   { name: '页面行为（23 项）', command: ['node', '--test', 'tests/lost-found-phase2-pages.test.cjs'] },
   { name: '页面事件与筛选（24 项）', command: ['node', '--test', 'tests/lost-found-phase2-events.test.cjs'] },
+  { name: '三处确认接入同一核对流程（17 项）', command: ['node', '--test', 'tests/lost-found-phase2-settlement-pages.test.cjs'] },
   {
     name: '既有失物招领回归（33 项）',
     command: ['node', '--test',

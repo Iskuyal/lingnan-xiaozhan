@@ -42,6 +42,15 @@ type Role = 'owner' | 'claimant';
 
 type WriteFailure = '' | 'pending' | 'rejected';
 
+/**
+ * 待核实的是哪一次写操作。
+ *
+ * 这一页有三条写路径（提交核验 / 审核 / 确认交接）,它们共用同一套
+ * 「编号 → 传输失败 → 核对 → 放行或锁定」的流程,所以必须记住「待核实的是哪一条」,
+ * 否则核对会拿着确认的编号去问申请的写入结果,永远问不出东西。
+ */
+type PendingKind = '' | 'claim' | 'confirm' | 'review';
+
 Page({
   data: {
     postId: '',
@@ -65,6 +74,10 @@ Page({
     postStatusLabel: '',
     failure: '' as WriteFailure,
     retryLocked: false,
+    /** 待核对的操作:提交 / 审核 / 确认。 */
+    pendingKind: '' as PendingKind,
+    /** 审核待核对的申请编号（审核的目标是申请,不是帖子）。 */
+    pendingClaimId: '',
     clientToken: '',
     confirming: false,
     /** 发布者填写「要求补充」的说明。 */
@@ -196,14 +209,15 @@ Page({
     this.setData({ submitting: true, actionError: '', failure: '' });
     const clientToken = data.clientToken || newClientToken('claim');
     if (data.clientToken === '') this.setData({ clientToken });
+    this.setData({ pendingKind: 'claim' });
     return submitClaim(data.postId, { relation: data.relation.trim(), evidence: data.evidence.trim() }, clientToken)
       .then((result) => {
         this.setData({ submitting: false });
         if (!result.ok) {
-          this.setData({ failure: 'rejected', actionError: userMessage(result) });
+          this.setData({ failure: 'rejected', actionError: userMessage(result), pendingKind: '' });
           return;
         }
-        this.setData({ relation: '', evidence: '', clientToken: '', failure: '' });
+        this.setData({ relation: '', evidence: '', clientToken: '', failure: '', pendingKind: '' });
         wx.showToast({ title: '核验信息已提交，等待发布者复核', icon: 'none' });
         this.refresh();
       })
@@ -225,13 +239,19 @@ Page({
    * 同一条帖上早就有旧申请时,那个判断会把「其实没写进去」看成「已经写进去了」。
    * 三种回答对应三种处理:已提交 → 跳过去,不许重试;确定没写 → 解锁并沿用同一编号;
    * 仍不明(核对失败或占位还在)→ 保持锁定。
+   *
+   * 三条写路径共用这里:提交核验、审核、确认交接。`pendingKind` 决定问的是哪一种,
+   * 问错了就会拿到「没写过」的答案,然后解锁一次本该被拦住的重复写入。
    */
   checkAfterPending() {
+    const kind = this.data.pendingKind;
+    if (kind === '') return undefined;
+    const claimId = kind === 'review' ? this.data.pendingClaimId : this.data.claimId;
     return checkWrite({
-      kind: 'claim',
+      kind,
       clientToken: this.data.clientToken,
       postId: this.data.postId,
-      claimId: this.data.claimId,
+      claimId,
     })
       .then((result) => {
         if (!result.ok) {
@@ -245,14 +265,14 @@ Page({
         }
         const state = writeStateOf(result);
         if (state === 'committed') {
-          this.setData({ retryLocked: true, failure: '', actionError: '', clientToken: '' });
+          // 已落库:丢掉编号与待核实标记,重读让界面自己落位。
+          this.setData({ retryLocked: true, failure: '', actionError: '', clientToken: '', pendingKind: '', pendingClaimId: '' });
           this.refresh();
-          wx.navigateTo({ url: '/pages/lost-found/mine/index?tab=claims' });
           return;
         }
         if (state === 'absent') {
+          // 确定没写进去:解锁,允许用同一编号重试。
           this.setData({ retryLocked: false, failure: '', actionError: '' });
-          wx.navigateTo({ url: '/pages/lost-found/mine/index?tab=claims' });
           return;
         }
         // unknown:写入可能还在飞,不许解锁。
@@ -288,45 +308,68 @@ Page({
     this.doReview(claimId, toStatus, this.data.reviewNote.trim() === '' ? '核验信息不符' : this.data.reviewNote.trim());
   },
 
+  /**
+   * 审核（发布者处理申请）。
+   *
+   * 与发布页、交接确认走同一条核对流程:编号先落进页面状态,传输失败进「结果待核实」
+   * 并锁住重试。旧实现把编号用完就丢,传输失败后连「刚才那次是哪一次」都无从问起,
+   * 用户只能祈祷它没写进去。
+   */
   doReview(claimId: string, toStatus: string, note: string) {
-    // 审核同样带编号:写完但响应丢了,重放能认出来,而不是再处理一次。
-    const clientToken = newClientToken('review');
+    if (this.data.retryLocked) return undefined;
+    // 重试时沿用原编号;新的一次处理才生成新编号。
+    const reusing = this.data.pendingKind === 'review' && this.data.pendingClaimId === claimId;
+    const clientToken = reusing && this.data.clientToken !== '' ? this.data.clientToken : newClientToken('review');
+    this.setData({ clientToken, pendingKind: 'review', pendingClaimId: claimId, actionError: '', failure: '' });
     return reviewClaim(claimId, toStatus, note, clientToken)
       .then((result) => {
         if (!result.ok) {
-          this.setData({ actionError: userMessage(result) });
+          // 服务端明确拒绝:确定没写库,清掉待核实标记,改完可直接重试。
+          this.setData({ actionError: userMessage(result), clientToken: '', pendingKind: '', pendingClaimId: '', failure: 'rejected' });
           return;
         }
-        this.setData({ reviewNote: '' });
+        this.setData({ reviewNote: '', clientToken: '', pendingKind: '', pendingClaimId: '', failure: '' });
         wx.showToast({ title: '已处理', icon: 'none' });
         this.refresh();
       })
-      .catch((error) => this.setData({ actionError: transportMessage(error) }));
+      .catch((error) => {
+        this.setData({ actionError: transportMessage(error), failure: 'pending', retryLocked: true });
+      });
   },
 
   /**
    * 双方确认交接。按钮文案按角色:发布者「我已交付」、认领人「我已接收」。
    * 成功后重读——第一方看到「待对方确认」,第二方直接看到「已结案」。
+   *
+   * 与发布页同一套核对流程:带编号、失败进「结果待核实」并锁住,核对走 `checkWrite`。
+   * 这是本轮复审点名的那处:旧实现失败后只留一句错误文案,用户再点一次就是
+   * 一次全新的确认请求,谁也说不清上一条到底有没有落库。
    */
   confirm() {
     const claim = this.data.myClaim;
     if (claim === null || this.data.confirming) return undefined;
     if (this.data.handoverAction !== 'confirm') return undefined;
     if (this.data.gateBlocked) return undefined;
-    this.setData({ confirming: true, actionError: '' });
-    return confirmHandover(this.data.postId, claim.claimId)
+    if (this.data.retryLocked) return undefined;
+    this.setData({ confirming: true, actionError: '', failure: '' });
+    const clientToken = this.data.clientToken || newClientToken('confirm');
+    this.setData({ clientToken, pendingKind: 'confirm', pendingClaimId: claim.claimId });
+    return confirmHandover(this.data.postId, claim.claimId, clientToken)
       .then((result) => {
         this.setData({ confirming: false });
         if (!result.ok) {
-          this.setData({ actionError: userMessage(result) });
+          // 服务端明确拒绝:确定没写库。清掉待核实标记,重读让界面落位。
+          this.setData({ actionError: userMessage(result), clientToken: '', pendingKind: '', pendingClaimId: '', failure: 'rejected' });
           this.refresh();
           return;
         }
+        this.setData({ clientToken: '', pendingKind: '', pendingClaimId: '', failure: '' });
         wx.showToast({ title: '已记录确认', icon: 'none' });
         this.refresh();
       })
       .catch((error) => {
-        this.setData({ confirming: false, actionError: transportMessage(error) });
+        // 传输失败:不知道写没写进去,锁住重试等核对。
+        this.setData({ confirming: false, actionError: transportMessage(error), failure: 'pending', retryLocked: true });
       });
   },
 

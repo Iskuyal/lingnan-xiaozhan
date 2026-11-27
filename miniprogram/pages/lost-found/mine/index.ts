@@ -9,13 +9,16 @@
  * 只留返回入口;此时「发布」「处理申请」等写入口一并不渲染。
  */
 import {
+  checkWrite,
   confirmHandover,
   getMyClaims,
   getMyPosts,
   claimsOf,
+  newClientToken,
   postsOf,
   transportMessage,
   userMessage,
+  writeStateOf,
   POST_STATUS_LABEL,
   POST_TYPE_LABEL,
   CLAIM_STATUS_LABEL,
@@ -27,6 +30,16 @@ interface DatasetEvent {
 }
 
 type Tab = 'posts' | 'claims';
+
+/** 卡片上待核实的确认:记下是哪一条、用的是哪个编号、锁没锁。 */
+interface CardPending {
+  claimId: string;
+  postId: string;
+  clientToken: string;
+  retryLocked: boolean;
+}
+
+const EMPTY_CARD_PENDING: CardPending = { claimId: '', postId: '', clientToken: '', retryLocked: false };
 
 Page({
   data: {
@@ -42,6 +55,8 @@ Page({
     /** 每条已通过申请在本角色下的可操作性:confirm = 还能点,readonly = 只读。 */
     handoverOf: {} as Record<string, string>,
     confirming: '',
+    /** 卡片上待核实的确认（传输失败后要能按原编号问服务端）。 */
+    cardPending: { ...EMPTY_CARD_PENDING } as CardPending,
     /** 受控门禁:任一页签读取被拒即整页说明。 */
     gateBlocked: false,
     gateMessage: '',
@@ -171,27 +186,83 @@ Page({
   /**
    * 卡片上「我已接收」(仅「对方已确认、本侧未确认」这一态出现):与交接页写的是
    * 同一个字段,不产生第二条申请。成功后重读列表,让三态自己落位——界面不猜。
+   *
+   * 与发布页、交接页共用同一套核对流程:带编号、失败进「结果待核实」并锁住。
+   * 旧实现失败后只留一句错误文案就重读列表——重读只能回答「现在的状态是什么」,
+   * 回答不了「我刚才那一次有没有写进去」,而后者才是用户要不要再点一次的依据。
    */
   confirmFromCard(event: DatasetEvent) {
     const { postId, claimId } = event.currentTarget.dataset;
     if (typeof postId !== 'string' || postId === '' || typeof claimId !== 'string' || claimId === '') return;
     if (this.data.confirming !== '') return;
-    this.setData({ confirming: claimId, actionError: '' });
-    return confirmHandover(postId, claimId)
+    const pending = this.data.cardPending;
+    if (pending.retryLocked) return;
+
+    // 同一条卡片的重试沿用原编号;换一条就是新的一次确认。
+    const reuse = pending.claimId === claimId && pending.clientToken !== '';
+    const clientToken = reuse ? pending.clientToken : newClientToken('confirm');
+    this.setData({ confirming: claimId, actionError: '', cardPending: { claimId, postId, clientToken, retryLocked: false } });
+    return confirmHandover(postId, claimId, clientToken)
       .then((result) => {
         this.setData({ confirming: '' });
         if (!result.ok) {
           // 服务端明确拒绝(状态已变化等):如实告知并重读,不假装成功。
-          this.setData({ actionError: userMessage(result) });
+          // 确定没写库,所以清掉待核实状态,不锁重试。
+          this.setData({ actionError: userMessage(result), cardPending: { ...EMPTY_CARD_PENDING } });
           this.loadClaims({ keepActionError: true });
           return;
         }
+        this.setData({ cardPending: { ...EMPTY_CARD_PENDING } });
         wx.showToast({ title: '已记录确认', icon: 'none' });
         this.loadClaims();
       })
       .catch((error) => {
-        // 网络中断:保留页面内容,提示先刷新,不自动重试。
-        this.setData({ confirming: '', actionError: transportMessage(error) });
+        // 网络中断:不知道写没写进去。保留编号并锁住重试,等用户核对。
+        this.setData({
+          confirming: '',
+          actionError: transportMessage(error),
+          cardPending: { claimId, postId, clientToken, retryLocked: true },
+        });
+      });
+  },
+
+  /**
+   * 卡片确认的结果待核实核对:按原编号问服务端,三种回答三种处理。
+   *
+   * 与另外两处（发布页、交接页）同一口径:只有**明确未提交**才解锁重试,
+   * 暂时无法核实一律保持锁定——此时重试可能产生第二条确认。
+   */
+  checkAfterPending() {
+    const pending = this.data.cardPending;
+    if (pending.clientToken === '' || pending.claimId === '') return undefined;
+    return checkWrite({
+      kind: 'confirm',
+      clientToken: pending.clientToken,
+      postId: pending.postId,
+      claimId: pending.claimId,
+    })
+      .then((result) => {
+        if (!result.ok) {
+          if (this.handleGate(result)) return;
+          this.setData({ actionError: userMessage(result), cardPending: { ...pending, retryLocked: true } });
+          return;
+        }
+        const state = writeStateOf(result);
+        if (state === 'committed') {
+          this.setData({ cardPending: { ...EMPTY_CARD_PENDING }, actionError: '' });
+          this.loadClaims();
+          return;
+        }
+        if (state === 'absent') {
+          // 确定没写进去:解锁,允许用同一编号重试。
+          this.setData({ cardPending: { ...pending, retryLocked: false }, actionError: '' });
+          return;
+        }
+        // unknown:写入可能还在飞,不许解锁。
+        this.setData({ cardPending: { ...pending, retryLocked: true } });
+      })
+      .catch((error) => {
+        this.setData({ actionError: transportMessage(error), cardPending: { ...pending, retryLocked: true } });
       });
   },
 

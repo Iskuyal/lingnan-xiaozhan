@@ -43,6 +43,24 @@
     </view>
   </view>
 
+  <!--
+    三类写操作（提交核验 / 审核 / 确认交接）共用的「结果待核实」提示。
+    为什么三处共用一段:它们走的是同一条「编号 → 传输失败 → 核对 → 放行或锁定」流程,
+    各写一段必然漂移,而这条流程正是本轮复审点名要统一的地方。
+    核对按钮在锁定期禁用:结果不明时点它只会重复问同一次。
+  -->
+  <view class="note" wx:if="{{failure === 'pending'}}">
+    <view>这次操作的结果还没确认：网络在操作过程中中断。</view>
+    <view class="field-hint">请先核对；确认这次操作没有写入之后，才能用同一份输入重试。</view>
+    <view class="btn-row">
+      <button class="btn btn-plain {{retryLocked ? 'btn-disabled' : ''}}" disabled="{{retryLocked}}" bindtap="checkAfterPending">刷新核对结果</button>
+    </view>
+  </view>
+  <view class="note" wx:elif="{{failure === 'rejected'}}">
+    <view>未提交 · 需修改：{{actionError}}</view>
+    <view class="field-hint">这些内容确定没有写入。按提示修改后可以直接重新提交，不需要先刷新。</view>
+  </view>
+
   <!-- ============ 已通过之后的交接态(设计 22–24 屏) ============ -->
   <block wx:if="{{myClaim !== null && myClaim.status === 'accepted'}}">
     <view class="card">
@@ -60,10 +78,10 @@
       </view>
       <view class="note-info" style="margin:16rpx 0 0">交接地点：团队约定的公共见面点（受控期内由两名当事人线下商定，平台不展示联系方式与具体位置）。</view>
     </view>
-    <view class="btn-row" wx:if="{{handoverAction === 'confirm'}}">
+    <view class="btn-row" wx:if="{{handoverAction === 'confirm' && failure !== 'pending'}}">
       <button class="btn btn-primary {{confirming ? 'btn-disabled' : ''}}" bindtap="confirm">{{isOwner ? '我已交付' : '我已接收'}}</button>
     </view>
-    <view class="readonly-line" wx:else>你已确认过，等待对方；重复点不会把流程再推一次。</view>
+    <view class="readonly-line" wx:elif="{{failure !== 'pending'}}">你已确认过，等待对方；重复点不会把流程再推一次。</view>
   </block>
 
   <block wx:elif="{{myClaim !== null && myClaim.status === 'completed'}}">
@@ -135,19 +153,8 @@
       </view>
       <view class="note-info">你的核验信息只展示给发布者本人用于核验；平台不做自动归属判定。</view>
 
-      <view class="note" wx:if="{{failure === 'pending'}}">
-        <view>这次提交的结果还没确认：网络在提交过程中中断。</view>
-        <view class="field-hint">请先核对「我的认领」；核对完成、确认没有这次申请之后，才能用同一份输入重试。</view>
-        <view class="btn-row">
-          <button class="btn btn-plain" bindtap="checkAfterPending">刷新查看我的认领</button>
-          <button class="btn btn-plain {{retryLocked ? 'btn-disabled' : ''}}" disabled="{{retryLocked}}" bindtap="submit">重新提交</button>
-        </view>
-      </view>
-      <view class="note" wx:elif="{{failure === 'rejected'}}">
-        <view>未提交 · 需修改：{{actionError}}</view>
-        <view class="field-hint">这些内容确定没有写入。按提示修改后可以直接重新提交，不需要先刷新。</view>
-      </view>
-      <view class="note" wx:elif="{{actionError !== ''}}">{{actionError}}</view>
+      <!-- 结果待核实 / 未提交需修改的提示由页首的通用块统一渲染,这里不再重复。 -->
+      <view class="note" wx:if="{{actionError !== '' && failure === ''}}">{{actionError}}</view>
 
       <view class="btn-row">
         <button class="btn btn-primary {{submitting ? 'btn-disabled' : ''}}" id="lost-found-claim-submit" bindtap="submit">{{myClaim !== null && myClaim.status === 'needs_more_info' ? '提交补充' : '提交申请'}}</button>

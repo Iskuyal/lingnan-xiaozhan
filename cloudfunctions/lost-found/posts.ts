@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 失物招领 · 帖子数据层。
  *
  * 依赖注入 db(测试传内存桩,生产由入口注入云数据库);
@@ -9,6 +9,7 @@
  * 再写业务表——「先查一遍再写」在并发下两个请求都查不到,会各写一条。
  */
 import {
+  ClaimStatus,
   LostFoundResponse,
   POST_TIME_SLOTS,
   PostInput,
@@ -17,13 +18,14 @@ import {
   PostTimeSlot,
 } from './types';
 import { validTimeRange, validateList, validatePost } from './validate';
-import { canTransitionPost, isPostActive } from './state';
+import { canTransitionPost, isPostActive, settlementView } from './state';
 import { hasContactToken, ownerHashOf } from './security';
 import { record } from './audit';
-import { WriteHandoff, abortWrite, beginWrite, commitWrite } from './writes';
+import { WriteHandoff, WriteIntent, abortWrite, backfillReceipt, beginWrite, completeWrite } from './writes';
 
 const POSTS = 'lost_found_posts';
 const PRIVATE = 'lost_found_post_private';
+const CLAIMS = 'lost_found_claims';
 
 interface Db {
   collection(name: string): any;
@@ -118,9 +120,12 @@ export async function createPost(
   // 写入记账:先查回执(重放直接回摘要),再抢占位(挡住并发重复写)。
   // 占位与回执分属两个集合——业务写失败时只清占位,「已提交」的证据不会被一起删掉。
   let write: WriteHandoff | null = null;
+  const intent: WriteIntent = { kind: 'create', ownerOpenId: openid, clientToken, postId: '', claimId: '', createdAt: now };
   if (clientToken !== '') {
     const begun = await beginWrite(db, 'create', openid, clientToken, {}, { now });
     if (begun.state === 'replay' && begun.receipt !== null) {
+      // 重放但回执缺失（上次回执那一步失败过）:补上,让回执重新成为可读副本。
+      if (begun.record !== null) await backfillReceipt(db, begun.key, begun.record);
       const replayId = begun.receipt.postIdResult ?? '';
       const existing = replayId === '' ? null : await readPost(db, replayId);
       if (existing !== null) {
@@ -132,10 +137,7 @@ export async function createPost(
     if (begun.state === 'inflight') {
       return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
     }
-    write = {
-      key: begun.key,
-      intent: { kind: 'create', ownerOpenId: openid, clientToken, postId: '', claimId: '', createdAt: now },
-    };
+    write = { key: begun.key, intent };
   }
 
   const post: PostRecord = {
@@ -176,13 +178,20 @@ export async function createPost(
   try {
     await db.collection(POSTS).add({ data: { ...post, _id: postId } });
   } catch {
-    // 公开表写失败:把刚写的私密行清掉,不留半成品。
-    await removeQuietly(db, PRIVATE, postId);
-    if (write !== null) await abortWrite(db, write.key);
-    return fail('internal', '发布没有完成，内容没有保存，请重试');
+    // 公开表报错不等于没写进去:响应丢失时数据已经到了库里,只是调用方没收到回执。
+    // 直接当失败会留下「一条已经存在的帖 + 一个被清掉的占位」,同编号重试再写第二条。
+    // 所以先按自己的编号回查一次,真在库里就按成功继续。
+    const written = await readPost(db, postId);
+    if (written === null) {
+      // 公开表确实没写:把刚写的私密行清掉,不留半成品。
+      await removeQuietly(db, PRIVATE, postId);
+      if (write !== null) await abortWrite(db, write.key);
+      return fail('internal', '发布没有完成，内容没有保存，请重试');
+    }
   }
-  // 业务表写成功 → 落回执。这一步之后「已提交」就是可核对的事实。
-  if (write !== null) await commitWrite(db, write.key, write.intent, { postId, status });
+  // 业务表写成功 → 先标记占位、再落回执。标记把「已提交 + 结果摘要」写进占位,
+  // 因此即便回执那一步失败或进程立刻退出,同编号的后续请求仍能认出这是重放。
+  if (write !== null) await completeWrite(db, write.key, write.intent, { postId, status });
   await record(db, { actorOpenId: openid, action: 'createPost', postId, summary: `${post.type}·${post.category}` });
   return ok({ postId, post: publicView(post), duplicate: false });
 }
@@ -222,9 +231,11 @@ export async function updatePost(
   // 编辑/发布/补充的写入记账:写完但响应丢失时,重放靠回执认出「这是同一次编辑」,
   // 而不是拿版本号猜——重放时客户端手里的版本已经旧了,按版本判必然报「已被修改」。
   // 目标(postId)进键:同一串编号用在两篇不同的帖上不会互相顶掉。
+  const intent: WriteIntent = { kind: 'update', ownerOpenId: openid, clientToken, postId, claimId: '', createdAt: ctx.now };
   if (clientToken !== '') {
     const begun = await beginWrite(db, 'update', openid, clientToken, { postId }, { now: ctx.now });
     if (begun.state === 'replay' && begun.receipt !== null) {
+      if (begun.record !== null) await backfillReceipt(db, begun.key, begun.record);
       const replayId = begun.receipt.postIdResult ?? postId;
       const existing = await readPost(db, replayId);
       if (existing !== null) return ok({ post: publicView(existing), duplicate: true });
@@ -233,10 +244,7 @@ export async function updatePost(
     if (begun.state === 'inflight') {
       return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
     }
-    write = {
-      key: begun.key,
-      intent: { kind: 'update', ownerOpenId: openid, clientToken, postId, claimId: '', createdAt: ctx.now },
-    };
+    write = { key: begun.key, intent };
   }
 
   const release = async (): Promise<void> => {
@@ -326,7 +334,7 @@ export async function updatePost(
     await release();
     return fail('conflict', '帖子已被修改,请刷新后重试');
   }
-  if (write !== null) await commitWrite(db, write.key, write.intent, { postId, status: post.status });
+  if (write !== null) await completeWrite(db, write.key, write.intent, { postId, status: post.status });
   await record(db, { actorOpenId: openid, action: 'updatePost', postId, summary: post.status === 'draft' ? '编辑草稿' : '编辑帖子' });
   return ok({ post: publicView(post), duplicate: false });
 }
@@ -377,7 +385,7 @@ export async function getPost(db: Db, openid: string, postId: string): Promise<L
   if (post.status === 'draft' && post.ownerOpenId !== openid) {
     return fail('forbidden', '这条内容还没有公开');
   }
-  const view = publicView(post);
+  const view = publicView(await withSettlementView(db, post));
   if (post.ownerOpenId === openid) {
     try {
       const privateDoc = await db.collection(PRIVATE).doc(postId).get();
@@ -391,6 +399,33 @@ export async function getPost(db: Db, openid: string, postId: string): Promise<L
     view.isOwner = false;
   }
   return ok({ post: view });
+}
+
+/**
+ * 读路径上的结算校正:帖子声称的结案申请必须确实已结案。
+ *
+ * 写路径由 `reconcileSettlement` 把不一致修掉,但读的那一瞬间可能还没修
+ * （另一个请求正在中间、或这条数据是旧实现留下的）。读不能为了「显示得对」
+ * 去写库,所以这里只把**显示**降级:`resolved` 变成 `verifying` 并清掉结案编号。
+ *
+ * 为什么值得做:发布者看到「已结案」会停止交接,认领人看到「已取消/已拒绝」
+ * 会以为自己没拿到——两边对同一件物品得到相反结论,是真会引发纠纷的那种错。
+ */
+async function withSettlementView(db: Db, post: PostRecord & { _id: string }): Promise<PostRecord & { _id: string }> {
+  const resolvedClaimId = typeof post.resolvedClaimId === 'string' ? post.resolvedClaimId : '';
+  if (post.status !== 'resolved' || resolvedClaimId === '') return post;
+  let claimStatus: ClaimStatus | null = null;
+  try {
+    const doc = await db.collection(CLAIMS).doc(resolvedClaimId).get();
+    const status = (doc.data as { status?: unknown } | undefined)?.status;
+    claimStatus = typeof status === 'string' ? status as ClaimStatus : null;
+  } catch {
+    // 读不到结案申请:不轻易把「已结案」推翻——读失败不是「不存在」。
+    return post;
+  }
+  const settled = settlementView(post.status, resolvedClaimId, claimStatus);
+  if (!settled.downgraded) return post;
+  return { ...post, status: settled.status, resolvedClaimId: settled.resolvedClaimId };
 }
 
 export async function getMyPosts(db: Db, openid: string): Promise<LostFoundResponse> {

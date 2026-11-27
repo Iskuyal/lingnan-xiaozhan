@@ -78,3 +78,28 @@ export function isClaimActive(status: ClaimStatus): boolean {
 export function isClaimTerminal(status: ClaimStatus): boolean {
   return status === 'rejected' || status === 'cancelled' || status === 'completed';
 }
+
+/**
+ * 结算视图:帖子声明的结案申请必须确实已结案,否则不能对外显示「已结案」。
+ *
+ * 为什么是纯函数:`posts.getPost` 与 `claims` 的写路径都要用同一个口径,
+ * 而读路径不该为了「显示得对」去写库。写路径另有 `reconcileSettlement` 把不一致修掉;
+ * 这里只负责「修掉之前也别显示错」。
+ *
+ * 判定:
+ * - 帖子不是 resolved,或没记结案申请 → 原样返回;
+ * - 结案申请不存在、或不是 completed → 降级为 `verifying` 并清掉结案申请编号。
+ *   降级到 `verifying` 而不是 `open`:这条帖上通常还有申请在流转,声称「可认领」
+ *   会让别人在有人等着核验时插队。
+ */
+export function settlementView(
+  status: string,
+  resolvedClaimId: string,
+  claimStatus: ClaimStatus | null,
+): { status: PostStatus; resolvedClaimId: string; downgraded: boolean } {
+  const postStatus = isPostStatus(status) ? status : 'open';
+  if (postStatus !== 'resolved') return { status: postStatus, resolvedClaimId, downgraded: false };
+  if (resolvedClaimId === '') return { status: postStatus, resolvedClaimId, downgraded: false };
+  if (claimStatus === 'completed') return { status: postStatus, resolvedClaimId, downgraded: false };
+  return { status: 'verifying', resolvedClaimId: '', downgraded: true };
+}
