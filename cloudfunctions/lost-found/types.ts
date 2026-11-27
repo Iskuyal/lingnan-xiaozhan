@@ -86,6 +86,15 @@ export interface PostRecord {
   createdAt: number;
   updatedAt: number;
   closedAt: number | null;
+  /**
+   * 唯一结案申请。
+   *
+   * 一帖只对应一条结案申请——多条 `accepted` 申请都可能走到「最后一方确认」,
+   * 帖子只有一个 `resolved`,谁先写进去谁就是唯一结案申请。这个字段是那条事实的
+   * 权威记录:其它已通过申请必须被关闭,并且只有 `resolvedClaimId === 本条申请`
+   * 才算终态一致、才允许返回成功。
+   */
+  resolvedClaimId?: string;
 }
 
 /** 帖子私密记录(集合 lost_found_post_private,仅发布者与授权云函数访问)。 */
@@ -165,7 +174,9 @@ export type LostFoundAction =
   | 'listMatches'
   | 'feedbackMatch'
   | 'reportPost'
-  | 'deletePost';
+  | 'deletePost'
+  /** 按原操作编号核对写入结果(占位/回执分离后的唯一可信路径)。 */
+  | 'checkWrite';
 
 /** 统一返回值:不抛裸异常,失败带分类与文案(与 ai/timetable 云函数约定一致)。 */
 export interface LostFoundResponse {

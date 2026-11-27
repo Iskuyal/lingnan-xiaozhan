@@ -13,15 +13,18 @@
  * 覆盖：
  *  1. typecheck / build（--fast 时跳过）
  *  2. 生产准入与直达页面：tests/lost-found-phase2-gate.test.cjs
- *  3. 受控入口与发布：tests/lost-found-phase2-access.test.cjs
- *  4. 认领与交接：tests/lost-found-phase2-claim.test.cjs
- *  5. 交接与终态一致性：tests/lost-found-phase2-consistency.test.cjs
- *  6. 写入操作编号：tests/lost-found-phase2-write-token.test.cjs
- *  7. 页面行为：tests/lost-found-phase2-pages.test.cjs
- *  8. 页面事件与筛选：tests/lost-found-phase2-events.test.cjs
- *  9. 既有失物招领回归：entry / flow / validate-state-security
- * 10. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
- * 11. 文档链接：docs:check
+ *  3. 受控拒绝态渲染与旧响应：tests/lost-found-phase2-gate-render.test.cjs
+ *  4. 受控入口与发布：tests/lost-found-phase2-access.test.cjs
+ *  5. 认领与交接：tests/lost-found-phase2-claim.test.cjs
+ *  6. 交接与终态一致性：tests/lost-found-phase2-consistency.test.cjs
+ *  7. 一帖一条结案申请：tests/lost-found-phase2-unique-close.test.cjs
+ *  8. 写入占位与回执：tests/lost-found-phase2-write-receipt.test.cjs
+ *  9. 写入操作编号：tests/lost-found-phase2-write-token.test.cjs
+ * 10. 页面行为：tests/lost-found-phase2-pages.test.cjs
+ * 11. 页面事件与筛选：tests/lost-found-phase2-events.test.cjs
+ * 12. 既有失物招领回归：entry / flow / validate-state-security
+ * 13. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
+ * 14. 文档链接：docs:check
  */
 'use strict';
 
@@ -37,10 +40,13 @@ const steps = [
     { name: 'build', command: ['npm', 'run', 'build'] },
   ]),
   { name: '生产准入与直达页面（11 项）', command: ['node', '--test', 'tests/lost-found-phase2-gate.test.cjs'] },
+  { name: '受控拒绝态渲染与旧响应（14 项）', command: ['node', '--test', 'tests/lost-found-phase2-gate-render.test.cjs'] },
   { name: '受控入口与发布（20 项）', command: ['node', '--test', 'tests/lost-found-phase2-access.test.cjs'] },
   { name: '认领与交接（18 项）', command: ['node', '--test', 'tests/lost-found-phase2-claim.test.cjs'] },
   { name: '交接与终态一致性（20 项）', command: ['node', '--test', 'tests/lost-found-phase2-consistency.test.cjs'] },
-  { name: '写入操作编号（14 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-token.test.cjs'] },
+  { name: '一帖一条结案申请（16 项）', command: ['node', '--test', 'tests/lost-found-phase2-unique-close.test.cjs'] },
+  { name: '写入占位与回执（19 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-receipt.test.cjs'] },
+  { name: '写入操作编号（15 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-token.test.cjs'] },
   { name: '页面行为（23 项）', command: ['node', '--test', 'tests/lost-found-phase2-pages.test.cjs'] },
   { name: '页面事件与筛选（24 项）', command: ['node', '--test', 'tests/lost-found-phase2-events.test.cjs'] },
   {

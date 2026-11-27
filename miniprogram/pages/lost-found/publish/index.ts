@@ -13,15 +13,16 @@
 import {
   POST_CATEGORIES,
   TIME_SLOT_OPTIONS,
+  checkWrite,
   createPost,
   getMyPosts,
   getPost,
   newClientToken,
   postOf,
-  postsOf,
   transportMessage,
   updatePost,
   userMessage,
+  writeStateOf,
 } from '../../../services/lost-found/index';
 import { PostType, PostView, TimeSlot } from '../../../services/lost-found/types';
 
@@ -275,13 +276,20 @@ Page({
   /**
    * 结果待核实后的核对。
    *
-   * **必须认出原操作**,不能「列表读成功就解锁」:
-   * - 列表里出现本次编号对应的帖 → 服务端其实已经写进去了,直接跳过去,不给重试;
-   * - 列表读到了但没有这次编号(新建)或版本没变(编辑)→ 确定没写进去,才解锁重试;
-   * - 刷新本身失败 → 继续锁住,因为「不知道写没写」时重试就可能产生两条。
+   * **按原操作编号问服务端**,而不是「列表读成功就解锁」:列表里可能有同标题的旧草稿、
+   * 同描述的历史帖,拿它们猜「这次写进去了」会把重试挡死,或者反过来把「其实已写入」
+   * 当成没写入而重发出第二条。三种回答:
+   * - `committed` → 直接跳到那条帖,不给重试;
+   * - `absent` → 确定没写,解锁并沿用同一编号;
+   * - `unknown`(或核对本身失败)→ 保持锁定、保留输入。
    */
   checkAfterPending() {
-    return getMyPosts()
+    if (this.data.clientToken === '') return undefined;
+    return checkWrite({
+      kind: this.data.editPostId === '' ? 'create' : 'update',
+      clientToken: this.data.clientToken,
+      postId: this.data.editPostId,
+    })
       .then((result) => {
         if (!result.ok) {
           if (result.failureClass === 'forbidden') {
@@ -291,52 +299,30 @@ Page({
           this.setData({ error: userMessage(result), retryLocked: true, checkedAfterPending: false });
           return;
         }
-        const posts = postsOf(result);
-        if (this.data.editPostId !== '') {
-          // 编辑态:认出「这条帖是否已是本次写入之后的样子」。
-          const mine = posts.find((post) => post.postId === this.data.editPostId);
-          if (mine !== undefined && mine.version !== this.data.editVersion) {
-            this.setData({ checkedAfterPending: true, retryLocked: true, failure: '', error: '' });
-            wx.redirectTo({ url: `/pages/lost-found/detail/index?id=${encodeURIComponent(mine.postId)}` });
-            return;
+        const state = writeStateOf(result);
+        if (state === 'committed') {
+          const postId = typeof result.data.postId === 'string' && result.data.postId !== ''
+            ? result.data.postId
+            : this.data.editPostId;
+          this.setData({ checkedAfterPending: true, retryLocked: true, failure: '', error: '' });
+          if (postId !== '') {
+            wx.redirectTo({ url: `/pages/lost-found/detail/index?id=${encodeURIComponent(postId)}` });
           }
-        } else {
-          // 新建态:同编号的帖已经在列表里 = 写进去了。
-          const already = this.findByRevealedToken(posts, result);
-          if (already !== null) {
-            this.setData({ checkedAfterPending: true, retryLocked: true, failure: '', error: '', editPostId: already });
-            wx.redirectTo({ url: `/pages/lost-found/detail/index?id=${encodeURIComponent(already)}` });
-            return;
-          }
+          return;
         }
-        // 核对了:确认没有这次写入,才允许用同一编号重试。
-        this.setData({
-          checkedAfterPending: true,
-          retryLocked: false,
-          failure: '',
-          error: '',
-        });
-        wx.navigateTo({ url: '/pages/lost-found/mine/index?tab=posts' });
+        if (state === 'absent') {
+          // 确定没写进去:解锁,允许用同一编号重试。
+          this.setData({ checkedAfterPending: true, retryLocked: false, failure: '', error: '' });
+          wx.navigateTo({ url: '/pages/lost-found/mine/index?tab=posts' });
+          return;
+        }
+        // unknown:写入可能还在飞,继续锁住并保留输入。
+        this.setData({ retryLocked: true, checkedAfterPending: false });
       })
       .catch((error) => {
+        // 核对请求本身失败:结果仍不明,保持锁定。
         this.setData({ error: transportMessage(error), retryLocked: true, checkedAfterPending: false });
       });
-  },
-
-  /**
-   * 在「我的发布」里认出本次编号写出的那条帖。
-   *
-   * 服务端不回传 clientToken(它是写入核对用的内部编号,不该进公开视图),
-   * 所以这里用**标题 + 描述 + 发布时间窗**三条一起比:同一个人在同一刻重复两次
-   * 完全相同的发布,本就是用户要避免的重复,认成同一条是正确结果。
-   * 拿不到可靠签名时返回 null —— 宁可让用户再核对一次,也不猜。
-   */
-  findByRevealedToken(posts: PostView[], _result: unknown): string | null {
-    const title = this.data.title.trim();
-    const description = this.data.description.trim();
-    if (title === '' || description === '') return null;
-    const hit = posts.find((post) => post.title === title && post.description === description);
-    return hit === undefined ? null : hit.postId;
   },
 
   goPublish() {

@@ -414,3 +414,135 @@ PASS 13 … PASS 27    （15 屏，small=0 clipped=0，320px：15 屏，0 屏存
 3. **编号域**：`posts.ts` 的 `tokenIdOf` 把 `kind` 计入哈希——同一串先存草稿再发布是两次操作。
    请确认这是不是想要的语义（我按「两次操作」实现，见
    `tests/lost-found-phase2-write-token.test.cjs` 最后一条）。
+
+## 11. 定点修复补记（2026-11-26 深夜，基线 `1c50463`）
+
+审查复现的四条缺陷。流程同前：先写红用例（**37 项失败**）→ 修实现 → 全绿。
+新增 49 项回归，另修改 1 项旧用例的过时前提。
+
+### 11.1 一帖只对应一条结案申请
+
+**缺陷（`claims.ts`）**：多条 `accepted` 申请可以各自走完「双方确认」——帖子只有一个
+`resolved`，但每条申请都会把自己写成 `completed`，于是**一帖结案两次**，
+两个人各自的「我的认领」都显示「已完成」。同帖多条已通过申请的 `getMyClaims`
+断言在 `1c50463` 上直接失败。
+
+**修法**：
+
+- 帖子上新增 `resolvedClaimId`，它是「谁结案」的唯一权威事实；
+- 顺序改为**帖子先行**：先条件更新帖子（`status: verifying` + 无 `resolvedClaimId` → `resolved` + 记下本申请），
+  只有抢到的那个请求才继续把申请标 `completed`；没抢到的立刻知道名额被占；
+- `closeOtherClaims` 把同帖其它仍在流转的申请一并收成 `cancelled`（带说明），
+  它们不再停在 `accepted` 让人以为还能交接；
+- 只有 `resolvedClaimId === 本条申请` 才算终态一致、才返回成功。
+
+**竞争**：`deletePost` 原来是无条件 `doc().update()`，与最后一方确认并发时会
+「帖子已删、申请却结案成功」。改成条件更新（`version` + `status`），并在确认路径里
+显式拒绝 `deleted` 的帖子。关闭本来就带条件，本轮补上「关闭赢了则申请不得 completed」的显式分支。
+
+**中途失败**：结案写入失败后重试可自愈（`settleClaimConsistency` / `ensurePostResolved`
+都按 `resolvedClaimId` 判定，缺了就补、是别人就报冲突）。
+
+### 11.2 写入占位与已提交回执分开
+
+**缺陷（`posts.ts`）**：一个集合 `lost_found_write_tokens` 同时当占位与回执用。
+写业务表失败时 `releaseWriteToken` 把占位删掉，于是「其实已写进去、只是响应丢了」
+与「确实没写进去」在库里痕迹完全一样；占位键 `kind#owner#token` 没带目标，
+同一串编号用在两篇不同的帖上会互相顶掉。
+
+**修法**：
+
+- `lost_found_write_intents`（写前占位，写完全删）与 `lost_found_write_receipts`
+  （写成功后落回执，永不删）分成两个集合；
+- 键为四元组「可信账号 / 操作类型 / 目标 / 操作编号」，各类型的「目标」按发起时
+  能确定什么取字段：`create` 无目标、`claim` 按帖子、`review` 按申请、
+  `update` / `confirm` 帖子+申请；
+- 顺序是**先查回执、再抢占位**（反过来会让已提交的重放先去撞占位）；
+- 新增服务端路径 `checkWrite`（action `checkWrite`），返回 `committed` / `absent` / `unknown`；
+- 发布、草稿、补充、审核、确认五类写入都走同一条核对；
+- 页面侧 `checkAfterPending` 改为调 `checkWrite`，删掉了原来「按标题+描述在列表里猜」
+  的 `findByRevealedToken`——同标题的旧草稿、同帖的旧申请都会让猜测给出错答案。
+
+### 11.3 受控拒绝态包住认领页全部业务区
+
+**缺陷（`claim/index.wxml`）**：拒绝态只包住了页头，后面几块业务区各自是独立的
+`wx:if="{{isOwner}}"` / `wx:if="{{!isOwner}}"` / `wx:if="{{myClaim !== null && ...}}"`。
+它们不在 `wx:else` 链里，所以 `gateBlocked` 为真时照样求值——`data` 里残留的
+`isOwner=false` 就足以让认领表单渲染出来。
+
+**修法**：业务区整块包进 `wx:else`。
+
+**断言方式变了**：不再比较字符串位置，而是用新写的 `renderWxml` 真正按
+`wx:if` / `wx:elif` / `wx:else` / `wx:for` 求值一遍，断言表单控件与写入按钮
+**不出现在渲染结果里**。字符串位置证明不了「这个状态下它不会被渲染」。
+
+写这个渲染器时踩到一个真实的坑并修掉了：`wx:else` 是**布尔属性**（不写值），
+只匹配 `name="value"` 的解析器会把它整个丢掉，于是条件链最后一支被当成普通元素
+无条件渲染——那会让这类断言永远得不到正确结果。
+
+### 11.4 快速切换筛选时旧响应不覆盖新结果
+
+**缺陷（`lost-found/index.ts`）**：列表页没有请求序号，先发出的旧请求后回来会覆盖新结果，
+表现为「选中的胶囊与列表内容对不上」。
+
+**修法**：`requestSeq` 递增，只有「最后一次发出的请求」的结果落地；旧请求的成功、失败、
+`forbidden` 三种回包全部丢弃。
+
+### 11.5 红绿对照
+
+| 用例文件 | 项数 | 修前红 | 修后 |
+| --- | --- | --- | --- |
+| `tests/lost-found-phase2-unique-close.test.cjs` | 16 | 12 | 16 绿 |
+| `tests/lost-found-phase2-write-receipt.test.cjs` | 19 | 11 | 19 绿 |
+| `tests/lost-found-phase2-gate-render.test.cjs` | 14 | 13 | 14 绿 |
+
+修前红的最短输出：
+
+```
+✖ 唯一结案：两条已通过申请依次完成双方确认,帖子上只结案一次 → 一帖只能有一条结案申请,实际 2 条
+✖ 唯一结案：帖子记录唯一结案申请 ID                          → resolvedClaimId 为 undefined
+✖ 竞争：关闭发生在最后一方确认的中间,不得两边都成功           → 终态不一致
+✖ 中途失败：结案申请写入失败后重试,收敛到唯一结案申请          → 第二条 completed
+✖ 核对路径：已提交的操作返回结果摘要                          → state 为 absent
+✖ 同名旧草稿：库里已有同标题同描述的旧帖,核对不得把它认成本次写入 → 被认成本次
+✖ 认领页拒绝态：渲染结果里没有提交表单与写入按钮               → 渲染出 2 个表单控件
+✖ 快速切换筛选：先发出的旧请求后回来,不得覆盖新结果            → 得到 ['拾获的钥匙']
+```
+
+### 11.6 旧用例调整（前提过时，不是放宽断言）
+
+`tests/lost-found-phase2-write-token.test.cjs` 的「补充用的编号被第二次补充复用」
+一条，原断言「同编号第二次补充是新操作」。这与本轮要求（同账号+同类型+同目标+同编号
+按回放处理）直接冲突。已拆成两条：同编号 → 重放且不改写内容；换新编号 → 新操作且写入生效。
+
+### 11.7 本轮验证
+
+| 命令 | 结果 |
+| --- | --- |
+| `npm run typecheck` | 退出码 0 |
+| `npm run build` | 退出码 0 |
+| `npm test` | **1211 项全通过**，0 失败 |
+| `node scripts/verify-lost-found-phase2.cjs` | **16 项全通过** |
+| `node scripts/eval-lost-found.cjs recall` | 退出码 0；四类指标与上轮一致 |
+| `node scripts/check-docs.mjs` | 244 个 Markdown，1654 个本地引用，0 错误 |
+
+### 11.8 未验项
+
+- `lost_found_write_intents` / `lost_found_write_receipts` / `lost_found_claim_slots`
+  三个集合的云端权限规则未配置（阶段 3）。
+- 全部结论来自内存 db 桩与页面桩；未连真实云、未做双账号与真机。
+- 「事务或等价的一致性机制」：本轮用条件更新 + 唯一结案申请 ID + 回执来实现，
+  **没有**使用云数据库原生事务（该能力需要跨集合事务支持，属部署阶段确认项）。
+  这一条请重点复核是否满足你对「等价机制」的要求。
+
+### 11.9 请 Codex 本轮重点复验
+
+1. **唯一结案**：`claims.ts` 的 `attemptConfirm` 里「帖子先行」的两段条件更新
+   （帖子 → 申请）在「关闭/删除/取消」三种竞争下的返回值。特别看 `ownsClose` 的
+   三条分支是否真的覆盖了「自己已结过、被别人抢了、别人关闭了」。
+2. **回执键**：`writes.ts` 的 `keyOf` 按操作类型取不同目标字段——`claim` 只按帖子、
+   `review` 只按申请。请确认「补充核验」与「首次申请」共用 `claim` 类型时，
+   靠编号区分的边界是否够清晰。
+3. **渲染断言**：`tests/lost-found-page-harness.cjs` 的 `renderWxml` 是手写子集实现。
+   请确认它的条件链语义（尤其 `wx:else` 布尔属性与 `wx:for` 嵌套）与微信编译器一致——
+   断言的说服力完全取决于这一点。

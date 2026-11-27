@@ -50,6 +50,23 @@
 **停在阶段二复审，等 Codex 审查**。未部署云函数、未配云端开关变量、未建
 `lost_found_claim_slots` / `lost_found_write_tokens` 集合、未做双账号与真机——这些按计划属阶段 3。
 
+**阶段 2 定点修复（同日晚，基线 `1c50463`）**：按审查复现修四条，新增 49 项回归
+（先红 37 项 → 修实现 → 全绿）。① **一帖一条结案申请**：帖子上新增 `resolvedClaimId` 作为
+唯一权威事实，确认顺序改为「帖子先行」——只有抢到结案名额的申请才标 `completed`，
+同帖其它仍在流转的申请一并收成 `cancelled`；`deletePost` 从无条件写改成条件更新，
+补上关闭/删除/取消与最后一方确认的竞争口径。② **写入占位与回执分开**：拆成
+`lost_found_write_intents`（写前占位，写完全删）与 `lost_found_write_receipts`
+（写成功后落回执，永不删），键为「账号/操作类型/目标/编号」四元组；新增服务端
+`checkWrite` 路径，发布、草稿、补充、审核、确认五类写入都按原编号核对，
+页面刷新不再靠「列表里有没有相似帖子」去猜。③ **受控拒绝态包住认领页全部业务区**：
+业务区整块进 `wx:else`，并用新写的 `renderWxml` 按条件求值断言表单与写入按钮不出现。
+④ **旧响应不覆盖新结果**：列表页加 `requestSeq`，只让最后一次请求的结果落地。
+
+验证：`npm test` **1211 项全通过**，`verify:lost-found-phase2` **16 项全通过**，
+`eval:lost-found recall` 四类指标不变，`docs:check` 0 错误。红绿对照、未验项
+（含「未使用云数据库原生事务」这一条）见
+[阶段 2 记录](evidence/lost-found-controlled-experience-phase2/README.md) 第 11 节。
+
 ## 2026年11月26日 失物招领受控体验阶段1第二次修订（基线与设计）
 
 按[受控体验计划](planning/lost-found-controlled-experience-2026-11-26.md)在隔离分支

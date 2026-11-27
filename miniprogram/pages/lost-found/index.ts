@@ -49,6 +49,8 @@ Page({
     gateMessage: '',
     /** 空态文案要带上生效的筛选条件,避免用户以为整库为空。 */
     emptyHint: '',
+    /** 请求序号:只让最后一次发出的请求的结果落地。 */
+    requestSeq: 0,
   },
 
   onLoad() {
@@ -86,9 +88,13 @@ Page({
   },
 
   loadList() {
-    this.setData({ loading: true, error: '' });
+    // 请求序号:快速切换筛选时,先发出的旧请求可能后回来。只让「最后一次发出的请求」
+    // 的结果落地,否则用户看到的列表与选中的胶囊会对不上。
+    const seq = (this.data.requestSeq ?? 0) + 1;
+    this.setData({ loading: true, error: '', requestSeq: seq });
     return listPosts(this.queryOf())
       .then((result) => {
+        if (seq !== this.data.requestSeq) return;
         if (!result.ok) {
           // forbidden 是受控拒绝,不是「读取失败」:换整页说明,不给重试按钮。
           if (result.failureClass === 'forbidden') {
@@ -109,6 +115,7 @@ Page({
         });
       })
       .catch((error) => {
+        if (seq !== this.data.requestSeq) return;
         this.setData({ loading: false, error: transportMessage(error), posts: [] });
       });
   },

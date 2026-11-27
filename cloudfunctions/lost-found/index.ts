@@ -9,6 +9,7 @@ import { LostFoundAction, LostFoundResponse } from './types';
 import * as posts from './posts';
 import * as claims from './claims';
 import * as matches from './matches';
+import * as writes from './writes';
 import { AccessGate, createGate, guard } from './access';
 import { record } from './audit';
 
@@ -100,7 +101,10 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
           { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
         ));
       case 'reviewClaim':
-        return await guard(gate, openid, () => claims.reviewClaim(db, openid, String(event.claimId ?? ''), String(event.toStatus ?? ''), String(event.note ?? ''), { now }));
+        return await guard(gate, openid, () => claims.reviewClaim(
+          db, openid, String(event.claimId ?? ''), String(event.toStatus ?? ''), String(event.note ?? ''), { now },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+        ));
       case 'cancelClaim':
         return await guard(gate, openid, () => claims.cancelClaim(db, openid, String(event.claimId ?? ''), { now }));
       case 'listClaimsForPost':
@@ -108,7 +112,17 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
       case 'getMyClaims':
         return await guard(gate, openid, () => claims.getMyClaims(db, openid));
       case 'confirmHandover':
-        return await guard(gate, openid, () => claims.confirmHandover(db, openid, String(event.postId ?? ''), String(event.claimId ?? ''), { now }));
+        return await guard(gate, openid, () => claims.confirmHandover(
+          db, openid, String(event.postId ?? ''), String(event.claimId ?? ''), { now },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+        ));
+      case 'checkWrite':
+        return await guard(gate, openid, () => writes.checkWrite(db, openid, {
+          kind: event.kind,
+          clientToken: event.clientToken,
+          postId: event.postId,
+          claimId: event.claimId,
+        }));
       case 'listMatches':
         return await guard(gate, openid, () => matches.listMatches(db, String(event.postId ?? ''), { now }, openid));
       case 'feedbackMatch':

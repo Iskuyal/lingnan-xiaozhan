@@ -21,8 +21,14 @@
     <view class="empty-text">{{error}}</view>
   </view>
 
-  <!-- 帖子本身的状态与返回路径:两端都能看到进度,也都能回到自己的落点 -->
-  <view wx:else class="card">
+  <!--
+    业务区整块包在 wx:else 里。
+    为什么必须整块包:这些区域各自带 `wx:if="{{isOwner}}"` / `wx:if="{{!isOwner}}"`,
+    如果它们是独立的顶层条件(而不是 elIf 链的一支),`gateBlocked` 为真时照样会求值——
+    `data` 里残留的 isOwner=false 就足以让认领表单渲染出来。「未受邀」要连表单一起挡住。
+  -->
+  <block wx:else>
+  <view class="card">
     <view class="card-head">
       <text class="badge badge-status">{{postStatusLabel}}</text>
       <text class="badge badge-status" wx:if="{{myClaim !== null}}">{{claimStatusLabel}}</text>
@@ -156,5 +162,6 @@
     <view class="btn-row" wx:if="{{myClaim !== null}}">
       <button class="btn btn-plain" bindtap="goMine">去我的认领</button>
     </view>
+  </block>
   </block>
 </view>

@@ -192,7 +192,7 @@ test('补充后再变：补充成功后被发布者驳回,再补充必须按新�
   assert.notEqual(again.data.claimId, claimId, '这是新申请,不是第三次补充');
 });
 
-test('补充后再变：补充用的编号被第二次补充复用时不串到别的申请上', async () => {
+test('补充后再变：同一编号在同一个目标上就是重放,不会写第二次', async () => {
   const { db, stores } = createDb();
   const postId = (await posts.createPost(db, OWNER, postInput(), { now: NOW })).data.postId;
   const claimId = (await claims.submitClaim(db, CLAIMANT, postId, {
@@ -206,12 +206,35 @@ test('补充后再变：补充用的编号被第二次补充复用时不串到�
   }, { now: NOW + 100 }, { clientToken: token });
   assert.equal(first.ok, true, first.message);
 
+  // 同账号 + 同操作类型 + 同目标 + 同编号 = 同一次操作:重放回摘要,不写库。
+  await claims.reviewClaim(db, OWNER, claimId, 'needs_more_info', '再补充', { now: NOW + 200 });
+  const replay = await claims.submitClaim(db, CLAIMANT, postId, {
+    relation: '本人遗失', evidence: '补充二',
+  }, { now: NOW + 300 }, { clientToken: token });
+  assert.equal(replay.ok, true, replay.message);
+  assert.equal(replay.data.duplicate, true, '同编号同目标是重放');
+  assert.equal(allRows(stores, 'lost_found_claims')[0].evidence, '补充一', '重放不得改写已落库内容');
+});
+
+test('补充后再变：换一个新编号才是第二次补充,内容真的写进去', async () => {
+  const { db, stores } = createDb();
+  const postId = (await posts.createPost(db, OWNER, postInput(), { now: NOW })).data.postId;
+  const claimId = (await claims.submitClaim(db, CLAIMANT, postId, {
+    relation: '本人遗失', evidence: '第一次',
+  }, { now: NOW })).data.claimId;
+  await claims.reviewClaim(db, OWNER, claimId, 'needs_more_info', '请补充', { now: NOW });
+
+  const first = await claims.submitClaim(db, CLAIMANT, postId, {
+    relation: '本人遗失', evidence: '补充一',
+  }, { now: NOW + 100 }, { clientToken: 'supplement-a' });
+  assert.equal(first.ok, true, first.message);
+
   await claims.reviewClaim(db, OWNER, claimId, 'needs_more_info', '再补充', { now: NOW + 200 });
   const second = await claims.submitClaim(db, CLAIMANT, postId, {
     relation: '本人遗失', evidence: '补充二',
-  }, { now: NOW + 300 }, { clientToken: token });
+  }, { now: NOW + 300 }, { clientToken: 'supplement-b' });
   assert.equal(second.ok, true, second.message);
-  assert.equal(second.data.duplicate, false, '同一条申请的第二次补充分明是新操作');
+  assert.equal(second.data.duplicate, false, '换了编号就是新操作');
   assert.equal(allRows(stores, 'lost_found_claims')[0].evidence, '补充二');
 });
 

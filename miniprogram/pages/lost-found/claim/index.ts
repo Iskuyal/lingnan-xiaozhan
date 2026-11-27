@@ -12,6 +12,7 @@
  * 否则「写完但响应丢了」后的重试会撞 `needs_more_info` 条件更新而失败。
  */
 import {
+  checkWrite,
   claimsOf,
   confirmHandover,
   getMyClaims,
@@ -23,6 +24,7 @@ import {
   submitClaim,
   transportMessage,
   userMessage,
+  writeStateOf,
   CLAIM_STATUS_LABEL,
   POST_STATUS_LABEL,
 } from '../../../services/lost-found/index';
@@ -219,29 +221,47 @@ Page({
   /**
    * 结果待核实后的核对。
    *
-   * 不能「读成功就解锁」:要认出原操作——
-   * - 本人的申请列表里出现本条帖的申请(新建)或状态已推进(补充)→ 说明写进去了,
-   *   解锁并跳到「我的认领」;
-   * - 读到但没有这次写入的痕迹 → 才解锁重试并沿用同一编号。
+   * **必须按原操作编号问服务端**,不能「读一遍我的认领、看到有申请就解锁」——
+   * 同一条帖上早就有旧申请时,那个判断会把「其实没写进去」看成「已经写进去了」。
+   * 三种回答对应三种处理:已提交 → 跳过去,不许重试;确定没写 → 解锁并沿用同一编号;
+   * 仍不明(核对失败或占位还在)→ 保持锁定。
    */
   checkAfterPending() {
-    return getMyClaims()
+    return checkWrite({
+      kind: 'claim',
+      clientToken: this.data.clientToken,
+      postId: this.data.postId,
+      claimId: this.data.claimId,
+    })
       .then((result) => {
         if (!result.ok) {
           if (result.failureClass === 'forbidden') {
             this.setData({ gateBlocked: true, gateMessage: userMessage(result), retryLocked: true });
             return;
           }
+          // 核对本身失败:结果仍不明,保持锁定。
           this.setData({ actionError: userMessage(result), retryLocked: true });
           return;
         }
-        const mine = claimsOf(result).filter((claim) => claim.postId === this.data.postId);
-        const landed = mine.length > 0;
-        this.setData({ retryLocked: !landed, failure: landed ? '' : this.data.failure, actionError: '' });
-        this.refresh();
-        wx.navigateTo({ url: '/pages/lost-found/mine/index?tab=claims' });
+        const state = writeStateOf(result);
+        if (state === 'committed') {
+          this.setData({ retryLocked: true, failure: '', actionError: '', clientToken: '' });
+          this.refresh();
+          wx.navigateTo({ url: '/pages/lost-found/mine/index?tab=claims' });
+          return;
+        }
+        if (state === 'absent') {
+          this.setData({ retryLocked: false, failure: '', actionError: '' });
+          wx.navigateTo({ url: '/pages/lost-found/mine/index?tab=claims' });
+          return;
+        }
+        // unknown:写入可能还在飞,不许解锁。
+        this.setData({ retryLocked: true });
       })
-      .catch((error) => this.setData({ actionError: transportMessage(error), retryLocked: true }));
+      .catch((error) => {
+        // 核对请求本身失败:保留输入并继续锁住。
+        this.setData({ actionError: transportMessage(error), retryLocked: true });
+      });
   },
 
   review(event: DatasetEvent) {
@@ -269,7 +289,9 @@ Page({
   },
 
   doReview(claimId: string, toStatus: string, note: string) {
-    return reviewClaim(claimId, toStatus, note)
+    // 审核同样带编号:写完但响应丢了,重放能认出来,而不是再处理一次。
+    const clientToken = newClientToken('review');
+    return reviewClaim(claimId, toStatus, note, clientToken)
       .then((result) => {
         if (!result.ok) {
           this.setData({ actionError: userMessage(result) });

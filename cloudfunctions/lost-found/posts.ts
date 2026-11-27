@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 失物招领 · 帖子数据层。
  *
  * 依赖注入 db(测试传内存桩,生产由入口注入云数据库);
@@ -20,10 +20,10 @@ import { validTimeRange, validateList, validatePost } from './validate';
 import { canTransitionPost, isPostActive } from './state';
 import { hasContactToken, ownerHashOf } from './security';
 import { record } from './audit';
+import { WriteHandoff, abortWrite, beginWrite, commitWrite } from './writes';
 
 const POSTS = 'lost_found_posts';
 const PRIVATE = 'lost_found_post_private';
-const WRITE_TOKENS = 'lost_found_write_tokens';
 
 interface Db {
   collection(name: string): any;
@@ -63,6 +63,8 @@ function publicView(post: PostRecord): Record<string, unknown> {
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
     closedAt: post.closedAt,
+    // 结案申请编号:候选人据此判断「这一帖已经由谁结案」,不必再猜。
+    resolvedClaimId: typeof post.resolvedClaimId === 'string' ? post.resolvedClaimId : '',
   };
 }
 
@@ -87,41 +89,10 @@ async function postsCreatedToday(db: Db, openid: string, now: number): Promise<n
   return (result.data as PostRecord[]).filter((post) => post.createdAt >= dayStart && !post.deleted).length;
 }
 
-function tokenIdOf(kind: string, openid: string, clientToken: string): string {
-  // 编号是「账号内 + 操作类型内」唯一:同一个串先存草稿再发布是两次操作,不能互相顶掉。
-  return `token-${hashOf(`${kind}#${openid}#${clientToken}`)}`;
-}
-
 function hashOf(text: string): string {
   let hash = 0;
   for (let i = 0; i < text.length; i += 1) hash = (hash * 31 + text.charCodeAt(i)) | 0;
   return (hash >>> 0).toString(16).padStart(8, '0') + text.length.toString(16);
-}
-
-interface WriteToken {
-  kind: string;
-  ownerOpenId: string;
-  clientToken: string;
-  postId: string;
-  createdAt: number;
-}
-
-async function readWriteToken(db: Db, tokenId: string): Promise<WriteToken | null> {
-  try {
-    const doc = await db.collection(WRITE_TOKENS).doc(tokenId).get();
-    return doc.data as WriteToken;
-  } catch {
-    return null;
-  }
-}
-
-/** 释放占位:业务表没写成功时清掉,否则重试会永远被当成重放。 */
-async function releaseWriteToken(db: Db, tokenId: string): Promise<void> {
-  try {
-    await db.collection(WRITE_TOKENS).doc(tokenId).remove();
-  } catch {
-    // 残留只让这一次操作变成「重放」,由后台清理;不改变本次返回。
-  }
 }
 
 export async function createPost(
@@ -144,25 +115,27 @@ export async function createPost(
   const postId = newId('post', ctx.now);
   const now = ctx.now;
 
-  // 原子占位:同一个编号只有一个请求能写进去。第二个请求拿到重复键,
-  // 读占位记录 → 读那条已存在的帖 → 如实回 duplicate。
-  let tokenId = '';
+  // 写入记账:先查回执(重放直接回摘要),再抢占位(挡住并发重复写)。
+  // 占位与回执分属两个集合——业务写失败时只清占位,「已提交」的证据不会被一起删掉。
+  let write: WriteHandoff | null = null;
   if (clientToken !== '') {
-    tokenId = tokenIdOf('create', openid, clientToken);
-    try {
-      await db.collection(WRITE_TOKENS).add({
-        data: { _id: tokenId, kind: 'create', ownerOpenId: openid, clientToken, postId, createdAt: now },
-      });
-    } catch {
-      const slot = await readWriteToken(db, tokenId);
-      if (slot !== null) {
-        const existing = await readPost(db, slot.postId);
-        if (existing !== null && !existing.deleted) {
-          return ok({ postId: existing.postId, post: publicView(existing), duplicate: true });
-        }
+    const begun = await beginWrite(db, 'create', openid, clientToken, {}, { now });
+    if (begun.state === 'replay' && begun.receipt !== null) {
+      const replayId = begun.receipt.postIdResult ?? '';
+      const existing = replayId === '' ? null : await readPost(db, replayId);
+      if (existing !== null) {
+        return ok({ postId: existing.postId, post: publicView(existing), duplicate: true });
       }
+      // 回执在但帖读不到(被物理删除):按已提交返回编号,不重写。
+      return ok({ postId: replayId, duplicate: true });
+    }
+    if (begun.state === 'inflight') {
       return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
     }
+    write = {
+      key: begun.key,
+      intent: { kind: 'create', ownerOpenId: openid, clientToken, postId: '', claimId: '', createdAt: now },
+    };
   }
 
   const post: PostRecord = {
@@ -197,7 +170,7 @@ export async function createPost(
   try {
     await db.collection(PRIVATE).add({ data: { ...privateRecord, _id: postId } });
   } catch {
-    if (tokenId !== '') await releaseWriteToken(db, tokenId);
+    if (write !== null) await abortWrite(db, write.key);
     return fail('internal', '发布没有完成，内容没有保存，请重试');
   }
   try {
@@ -205,9 +178,11 @@ export async function createPost(
   } catch {
     // 公开表写失败:把刚写的私密行清掉,不留半成品。
     await removeQuietly(db, PRIVATE, postId);
-    if (tokenId !== '') await releaseWriteToken(db, tokenId);
+    if (write !== null) await abortWrite(db, write.key);
     return fail('internal', '发布没有完成，内容没有保存，请重试');
   }
+  // 业务表写成功 → 落回执。这一步之后「已提交」就是可核对的事实。
+  if (write !== null) await commitWrite(db, write.key, write.intent, { postId, status });
   await record(db, { actorOpenId: openid, action: 'createPost', postId, summary: `${post.type}·${post.category}` });
   return ok({ postId, post: publicView(post), duplicate: false });
 }
@@ -242,28 +217,30 @@ export async function updatePost(
   options: { clientToken?: string } = {},
 ): Promise<LostFoundResponse> {
   const clientToken = typeof options.clientToken === 'string' ? options.clientToken.trim().slice(0, 80) : '';
-  let tokenId = '';
+  let write: WriteHandoff | null = null;
 
-  // 编辑/补充的编号占位:写完但响应丢失时,重放靠它认出「这是同一次编辑」,
+  // 编辑/发布/补充的写入记账:写完但响应丢失时,重放靠回执认出「这是同一次编辑」,
   // 而不是拿版本号猜——重放时客户端手里的版本已经旧了,按版本判必然报「已被修改」。
+  // 目标(postId)进键:同一串编号用在两篇不同的帖上不会互相顶掉。
   if (clientToken !== '') {
-    tokenId = tokenIdOf('update', openid, clientToken);
-    try {
-      await db.collection(WRITE_TOKENS).add({
-        data: { _id: tokenId, kind: 'update', ownerOpenId: openid, clientToken, postId, createdAt: ctx.now },
-      });
-    } catch {
-      const slot = await readWriteToken(db, tokenId);
-      const existing = slot === null ? null : await readPost(db, slot.postId);
-      if (slot !== null && existing !== null && slot.postId === postId) {
-        return ok({ post: publicView(existing), duplicate: true });
-      }
+    const begun = await beginWrite(db, 'update', openid, clientToken, { postId }, { now: ctx.now });
+    if (begun.state === 'replay' && begun.receipt !== null) {
+      const replayId = begun.receipt.postIdResult ?? postId;
+      const existing = await readPost(db, replayId);
+      if (existing !== null) return ok({ post: publicView(existing), duplicate: true });
+      return ok({ postId: replayId, duplicate: true });
+    }
+    if (begun.state === 'inflight') {
       return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
     }
+    write = {
+      key: begun.key,
+      intent: { kind: 'update', ownerOpenId: openid, clientToken, postId, claimId: '', createdAt: ctx.now },
+    };
   }
 
   const release = async (): Promise<void> => {
-    if (tokenId !== '') await releaseWriteToken(db, tokenId);
+    if (write !== null) await abortWrite(db, write.key);
   };
 
   const post = await readPost(db, postId);
@@ -349,6 +326,7 @@ export async function updatePost(
     await release();
     return fail('conflict', '帖子已被修改,请刷新后重试');
   }
+  if (write !== null) await commitWrite(db, write.key, write.intent, { postId, status: post.status });
   await record(db, { actorOpenId: openid, action: 'updatePost', postId, summary: post.status === 'draft' ? '编辑草稿' : '编辑帖子' });
   return ok({ post: publicView(post), duplicate: false });
 }
@@ -422,12 +400,23 @@ export async function getMyPosts(db: Db, openid: string): Promise<LostFoundRespo
   return ok({ posts: rows.map(publicView) });
 }
 
-/** 用户请求删除(软删除 + 审计;私密记录删除计划留 LF-5)。 */
+/**
+ * 用户请求删除(软删除 + 审计;私密记录删除计划留 LF-5)。
+ *
+ * 走条件更新而不是无条件 `doc().update()`:无条件写会和「最后一方确认」并发,
+ * 出现「帖子已删、申请却结案成功」。软删除不清 `resolvedClaimId`——结案事实
+ * 是历史,删掉会让「这一帖由哪条申请结案」失去答案。
+ */
 export async function deletePost(db: Db, openid: string, postId: string, ctx: { now: number }): Promise<LostFoundResponse> {
   const post = await readPost(db, postId);
   if (post === null || post.deleted) return fail('not_found', '帖子不存在或已删除');
   if (post.ownerOpenId !== openid) return fail('forbidden', '只能删除自己的帖子');
-  await db.collection(POSTS).doc(postId).update({ data: { deleted: true, updatedAt: ctx.now } });
+  const updated = await db.collection(POSTS).where({ postId, version: post.version, status: post.status }).update({
+    data: { deleted: true, version: post.version + 1, updatedAt: ctx.now },
+  });
+  if (updated === undefined || updated.stats === undefined || updated.stats.updated !== 1) {
+    return fail('conflict', '状态已变化，请刷新后重试');
+  }
   await record(db, { actorOpenId: openid, action: 'deletePost', postId, summary: '用户请求删除' });
   return ok({ postId });
 }

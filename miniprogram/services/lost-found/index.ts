@@ -245,12 +245,48 @@ export async function submitClaim(postId: string, input: { relation: string; evi
   return call('submitClaim', payload);
 }
 
-export async function reviewClaim(claimId: string, toStatus: string, note: string): Promise<LostFoundResult> {
-  return call('reviewClaim', { claimId, toStatus, note });
+export interface WriteCheckInput {
+  kind: 'create' | 'update' | 'claim' | 'review' | 'confirm';
+  clientToken: string;
+  postId?: string;
+  claimId?: string;
 }
 
-export async function confirmHandover(postId: string, claimId: string): Promise<LostFoundResult> {
-  return call('confirmHandover', { postId, claimId });
+/** 写入结果的三种状态:`committed` 已落库、`absent` 确定没写、`unknown` 仍不明。 */
+export type WriteState = 'committed' | 'absent' | 'unknown';
+
+/**
+ * 按原操作编号核对写入结果。
+ *
+ * 这是「这次写入到底有没有落地」的唯一可信来源。页面不该用「列表里有没有相似帖子」
+ * 去猜——同标题的旧草稿、同帖的旧申请都会让猜测给出错答案。
+ */
+export async function checkWrite(input: WriteCheckInput): Promise<LostFoundResult> {
+  return call('checkWrite', {
+    kind: input.kind,
+    clientToken: input.clientToken,
+    postId: input.postId ?? '',
+    claimId: input.claimId ?? '',
+  });
+}
+
+/** 从核对结果里取状态;形状不对时按 `unknown` 处理(不明就继续锁)。 */
+export function writeStateOf(result: LostFoundResult): WriteState {
+  const state = result.data.state;
+  if (state === 'committed' || state === 'absent' || state === 'unknown') return state;
+  return 'unknown';
+}
+
+export async function reviewClaim(claimId: string, toStatus: string, note: string, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { claimId, toStatus, note };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('reviewClaim', payload);
+}
+
+export async function confirmHandover(postId: string, claimId: string, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { postId, claimId };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('confirmHandover', payload);
 }
 
 export async function listMatches(postId: string): Promise<LostFoundResult> {
