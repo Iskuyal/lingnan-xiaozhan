@@ -16,7 +16,7 @@ import { validateClaim } from './validate';
 import { canReviewClaimTo, canTransitionPost, isClaimActive, isClaimTerminal, isPostActive } from './state';
 import { record } from './audit';
 import { fail, ok } from './posts';
-import { WriteHandoff, WriteIntent, abortWrite, backfillReceipt, beginWrite, completeWrite } from './writes';
+import { WriteHandoff, WriteIntent, abortWrite, backfillReceipt, beginWrite, completeWrite, unknownFailure } from './writes';
 
 const CLAIMS = 'lost_found_claims';
 const POSTS = 'lost_found_posts';
@@ -153,7 +153,7 @@ export async function submitClaim(
       return ok({ claimId: replayClaimId, claim: null, duplicate: true });
     }
     if (begun.state === 'inflight') {
-      return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
+      return unknownFailure('conflict', '这次提交还在处理中，请稍后刷新核对');
     }
     write = {
       key: begun.key,
@@ -302,7 +302,7 @@ async function supplementClaim(
       return ok({ claimId: claim.claimId, claim: claimView(fresh ?? claim, false), duplicate: true });
     }
     if (begun.state === 'inflight') {
-      return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
+      return unknownFailure('conflict', '这次提交还在处理中，请稍后刷新核对');
     }
     write = {
       key: begun.key,
@@ -323,7 +323,9 @@ async function supplementClaim(
   });
   if (updated === undefined || updated.stats === undefined || updated.stats.updated !== 1) {
     if (write !== null) await abortWrite(db, write.key);
-    return fail('conflict', '状态已变化，请刷新后重试');
+    // 条件更新没命中只说明「现在不是 needs_more_info」——那次补充到底有没有落库,
+    // 这一次调用判断不出来。按「结果未知」回答,页面才能进待核实而不是让人改完重交。
+    return unknownFailure('conflict', '状态已变化，请刷新后重试');
   }
   if (write !== null) await completeWrite(db, write.key, write.intent, { postId: claim.postId, claimId: claim.claimId, status: 'pending' });
   const fresh = await readClaim(db, claim.claimId);
@@ -385,7 +387,7 @@ export async function reviewClaim(
       if (fresh !== null) return ok({ claim: claimView(fresh, true), duplicate: true });
     }
     if (begun.state === 'inflight') {
-      return fail('conflict', '这次处理还在进行中，请稍后刷新核对');
+      return unknownFailure('conflict', '这次处理还在进行中，请稍后刷新核对');
     }
     write = {
       key: begun.key,
@@ -496,29 +498,30 @@ function settledInFact(claim: ClaimRecord): boolean {
  *
  * 三个分支都写成幂等:跑一遍修不好、跑第二遍结果一样,不会越修越坏。
  */
-export async function reconcileSettlement(db: Db, postId: string, now: number): Promise<void> {
+export async function reconcileSettlement(db: Db, postId: string, now: number): Promise<boolean> {
   const post = await readPost(db, postId);
-  if (post === null) return;
+  if (post === null) return false;
   const resolvedClaimId = typeof post.resolvedClaimId === 'string' ? post.resolvedClaimId : '';
 
   if (post.status !== 'resolved') {
     if (resolvedClaimId !== '') await clearResolvedClaimId(db, post, now);
-    return;
+    return true;
   }
-  if (resolvedClaimId === '') return;
+  if (resolvedClaimId === '') return true;
 
   const claimRead = await readClaimStrict(db, resolvedClaimId);
   // 读失败**不是**「结案申请消失了」。这条分支尤其要紧:这里的一句 `null`
   // 会把一个已经成立的结案退回 `verifying`——一次数据库抖动就推翻真实的结案,
   // 双方都会看到「其实没交接过」。读不到就不动,留给下一次对账。
-  if (claimRead.state === 'error') return;
+  // 返回 false 是给调用方的信号:**这次没判出来**,不能据此推翻结案。
+  if (claimRead.state === 'error') return false;
   if (claimRead.state === 'missing') {
     // 结案申请确实不见了:这个结案没有主体,退回可流转态。
     await rollbackSettlement(db, post, now);
-    return;
+    return true;
   }
   const claim = claimRead.claim;
-  if (claim.status === 'completed') return;
+  if (claim.status === 'completed') return true;
 
   if (claim.status === 'accepted' && settledInFact(claim)) {
     // 分支 1:双方确认都在,只是申请没写完 → 补完。
@@ -529,11 +532,40 @@ export async function reconcileSettlement(db: Db, postId: string, now: number): 
       await releaseSlot(db, slotIdOf(claim.postId, claim.claimantOpenId));
       await closeOtherClaims(db, claim.postId, claim.claimId, now);
     }
-    return;
+    return true;
   }
 
   // 分支 2:结案事实不成立 → 帖子退出结案。
   await rollbackSettlement(db, post, now);
+  return true;
+}
+
+/**
+ * 把「双方确认都已落库、帖子还没跟上」的结案补完。
+ *
+ * 与 `reconcileSettlement` 的分支 1 是同一件事的另一个方向:前者从**帖子**出发
+ * （帖子已 resolved）,这里从**申请**出发（申请 accepted 且双方都已确认）。
+ *
+ * 为什么需要它:确认路径把「自己那半时间戳」与「帖子 resolved」写成两次独立的条件
+ * 更新。帖子那一步失败、或被别人改了,就会停在「事实成立、帖子还没结案」。
+ * 这个中间态里**取消必须输**,可赢的一方也不能一直空着:结案要真的落到帖子上,
+ * 否则双方都看不到结案,下一次取消又会重复同一次判定。
+ */
+async function completeSettlementFromClaim(
+  db: Db,
+  claim: ClaimRecord & { _id: string },
+  now: number,
+): Promise<boolean> {
+  const written = await ensurePostResolved(db, claim.postId, claim.claimId, now);
+  if (!written) return false;
+  const done = await db.collection(CLAIMS).where({ claimId: claim.claimId, status: 'accepted' }).update({
+    data: { status: 'completed', version: claim.version + 1, updatedAt: now },
+  });
+  if (done !== undefined && done.stats !== undefined && done.stats.updated === 1) {
+    await releaseSlot(db, slotIdOf(claim.postId, claim.claimantOpenId));
+  }
+  await closeOtherClaims(db, claim.postId, claim.claimId, now);
+  return true;
 }
 
 /** 清掉帖子上的结案申请 ID（帖子本身状态不动）。 */
@@ -577,6 +609,24 @@ export async function cancelClaim(db: Db, openid: string, claimId: string, ctx: 
   const post = await readPost(db, claim.postId);
   const isParty = claim.claimantOpenId === openid || (post !== null && post.ownerOpenId === openid);
   if (!isParty) return fail('forbidden', '只有申请双方可以取消');
+
+  // 结案事实成立时,取消不得赢——判据是**双方确认都在**,不是「帖子写成了 resolved」。
+  //
+  // 确认路径先写申请自己的半边时间戳,再写帖子。于是「两个时间戳都已落库、帖子还停在
+  // verifying」是一个真实且常见的中间态:此刻结案事实上已经成立,只是帖子还没跟上。
+  // 只看帖子写法会把它判成「可取消」,取消随即夺走一个已经成立的结案,
+  // 留下的帖子若不退出结案就指向一条已取消的申请。
+  if (claim.status === 'accepted' && settledInFact(claim)) {
+    // 结案成立:把落库的事实补完到帖子上,然后明确告知不能取消。
+    await completeSettlementFromClaim(db, claim, ctx.now);
+    const after = await readClaim(db, claimId);
+    const postAfter = await readPost(db, claim.postId);
+    const ownerView = postAfter !== null && postAfter.ownerOpenId === openid;
+    return fail('conflict', '双方已确认交接,这条申请不能再取消', {
+      claim: after === null ? undefined : claimView(after, ownerView),
+    });
+  }
+
   if (!canReviewClaimTo(claim.status, 'cancelled')) return fail('conflict', '当前状态不可取消');
 
   // 结案已成事实时,取消不得赢——只看申请自己状态是不够的:确认路径的中间态就是
@@ -584,7 +634,11 @@ export async function cancelClaim(db: Db, openid: string, claimId: string, ctx: 
   const settlement = settlementOf(post, claim, claimId);
   if (settlement !== 'free') {
     // 先把这块地对齐:真实的结案补完,不成立的结案作废。
-    await reconcileSettlement(db, claim.postId, ctx.now);
+    const reconciled = await reconcileSettlement(db, claim.postId, ctx.now);
+    // 对账没读成不等于结案不成立。它说的是「这次没判出来」——此时帖子可能仍写着
+    // `resolved + resolvedClaimId = 本条`,放行取消就会让帖子指向一条已取消的申请。
+    // 宁可这次判不出来让用户重试,也不能拿一次读失败去推翻结案。
+    if (reconciled !== true) return fail('internal', '暂时无法核对交接结果，请稍后重试');
     const after = await readClaim(db, claimId);
     const postAfter = await readPost(db, claim.postId);
     const ownerView = postAfter !== null && postAfter.ownerOpenId === openid;
@@ -637,6 +691,20 @@ export async function confirmHandover(
   options: { clientToken?: string } = {},
 ): Promise<LostFoundResponse> {
   const clientToken = typeof options.clientToken === 'string' ? options.clientToken.trim().slice(0, 80) : '';
+
+  // **先校验,再占位,最后才重放或对账。**
+  //
+  // 起点把 `beginWrite` 放在最前面,于是任何调用者——陌生账号、拿着别的帖子申请编号的
+  // 调用——都会先往 `lost_found_write_intents` 写一行占位再被拒。被拒的请求不该留下
+  // 任何写入痕迹,更不该占用一个编号:用户随后用同一串编号正常确认时,会被那次失败
+  // 尝试留下的占位当成重放或冲突。
+  //
+  // 校验本身是只读的:帖子在、申请在、申请属于这条帖、调用者是双方、帖子未删除。
+  // 判定的完整性仍然交给 `attemptConfirm`(它按最新快照做终态判定),这里只挡
+  // 「根本无权问」与「根本不存在」。
+  const gate = await handoverGate(db, openid, postId, claimId);
+  if (gate !== null) return gate;
+
   let write: WriteHandoff | null = null;
   if (clientToken !== '') {
     const begun = await beginWrite(db, 'confirm', openid, clientToken, { postId, claimId }, { now: ctx.now });
@@ -649,26 +717,12 @@ export async function confirmHandover(
       }
     }
     if (begun.state === 'inflight') {
-      return fail('conflict', '这次确认还在进行中，请稍后刷新核对');
+      return unknownFailure('conflict', '这次确认还在进行中，请稍后刷新核对');
     }
     write = {
       key: begun.key,
       intent: { kind: 'confirm', ownerOpenId: openid, clientToken, postId, claimId, createdAt: ctx.now },
     };
-  }
-
-  // 先校验,再对账。
-  //
-  // 起点实现把 `reconcileSettlement` 放在循环体第一行,于是**任何**调用者——包括
-  // 陌生账号、包括拿着不存在申请编号的调用——都会先触发一次写库,然后才被告知
-  // `forbidden` / `not_found`。一个被拒的请求不该留下任何副作用。
-  //
-  // 校验本身是只读的:帖子和申请都在,双方之一、帖子没删除。判定的完整性交给
-  // `attemptConfirm`(它按最新快照做终态判定),这里只挡「根本无权问」和「根本不存在」。
-  const gate = await handoverGate(db, openid, postId, claimId);
-  if (gate !== null) {
-    if (write !== null) await abortWrite(db, write.key);
-    return gate;
   }
 
   let lastConflict = false;
@@ -695,8 +749,8 @@ export async function confirmHandover(
     }
   }
   // 重试用尽:结果不明。占位保留,让后续同编号请求看到 `inflight`(不得解锁重试)。
-  if (lastConflict) return fail('conflict', '状态已变化，请刷新后重试');
-  return fail('conflict', '确认没有完成，请刷新后重试');
+  if (lastConflict) return unknownFailure('conflict', '状态已变化，请刷新后重试');
+  return unknownFailure('conflict', '确认没有完成，请刷新后重试');
 }
 
 /**
@@ -773,6 +827,15 @@ async function attemptConfirm(
       const latest = await readClaim(db, claimId);
       return { kind: 'done', response: fail('conflict', '这条申请没有结案,帖子已由另一条申请结案', { claim: claimView(latest ?? claim, isOwner) }) };
     }
+    // **收尾必须也是幂等的。**
+    //
+    // 结案当下会顺手关掉同帖其它申请,那一步可能没跑完就被中断(响应丢失、进程退出、
+    // `closeOtherClaims` 单条失败)。重试走的是这条「申请已 completed」的幂等分支,
+    // 如果这里只核对「帖子是否承认本申请」,同帖另一条 `accepted` 就永远停在「已通过」
+    // ——两个人各自的「我的认领」都显示还能交接,而结案其实已经完成了。
+    // 所以每次走到这里都重跑一次收尾:它幂等,该关的关掉、已关的跳过。
+    await releaseSlot(db, slotIdOf(postId, claim.claimantOpenId));
+    await closeOtherClaims(db, postId, claimId, now);
     const settledClaim = await readClaim(db, claimId);
     return { kind: 'done', response: ok({ claim: claimView(settledClaim ?? claim, isOwner) }) };
   }
@@ -806,9 +869,14 @@ async function attemptConfirm(
     if (isOwner) patch.ownerConfirmedAt = now;
     else patch.claimantConfirmedAt = now;
     if (writeToken !== '') {
-      // 本侧确认也是一次写入:编号一并留在业务行上,核对据此认出它。
-      patch.lastWriteToken = writeToken;
-      patch.lastWriteKind = 'confirm';
+      // 本侧确认也是一次写入:编号**记在本侧自己的字段上**,不写共享的那个。
+      //
+      // 双方确认是两笔独立写入,却只有一个 `lastWriteToken` 位置。用它记,
+      // A 确认之后 B 再确认就会把 A 的编号覆盖掉——A 那一笔的确认时间戳还在库里,
+      // 可业务表上再也找不到它的编号,核对只能报 `unknown`。分字段之后,
+      // 两笔各自的编号互不覆盖,后续操作也不会抹掉前一笔的结果。
+      if (isOwner) patch.ownerConfirmToken = writeToken;
+      else patch.claimantConfirmToken = writeToken;
     }
     const updated = await db.collection(CLAIMS).where({ claimId, status: 'accepted', version: claim.version }).update({ data: patch });
     if (updated === undefined || updated.stats === undefined || updated.stats.updated !== 1) {
@@ -868,9 +936,8 @@ async function attemptConfirm(
       status: 'completed',
       version: current.version + 1,
       updatedAt: now,
-      // 业务行留一份编号与类型:两个记账写入都失败时,核对靠它认出这次确认落过库。
-      lastWriteToken: writeToken,
-      lastWriteKind: writeToken === '' ? '' : 'confirm',
+      // 业务行上留本侧的编号(不是共享字段),核对据此认出这次确认落过库。
+      ...(writeToken === '' ? {} : (isOwner ? { ownerConfirmToken: writeToken } : { claimantConfirmToken: writeToken })),
     },
   });
   const completedNow = completed !== undefined && completed.stats !== undefined && completed.stats.updated === 1;

@@ -265,9 +265,18 @@ async function findBusinessRow(
     }
     const hit = rows.find((row) => {
       if (row.deleted === true) return false;
-      const written = typeof row.writeKind === 'string' ? row.writeKind : kind;
-      if (written !== kind) return false;
-      if (kind === 'update' && postId !== '' && row.postId !== postId) return false;
+      // 两种操作的「是谁写的这一笔」记在不同字段上,不能混用:
+      // - `writeKind` 是**创建**时写下的类型,一行帖永远是 `create`;
+      // - `lastWriteKind` 是**最后一次改这一行**的类型。
+      // 拿前者去判一次编辑,会把已经落库的那一笔判成「不存在」。
+      if (kind === 'create') {
+        const written = typeof row.writeKind === 'string' ? row.writeKind : 'create';
+        if (written !== 'create') return false;
+        return true;
+      }
+      const written = typeof row.lastWriteKind === 'string' ? row.lastWriteKind : '';
+      if (written !== 'update') return false;
+      if (postId !== '' && row.postId !== postId) return false;
       return true;
     });
     if (hit === undefined) return { state: 'missing', hit: null };
@@ -281,9 +290,33 @@ async function findBusinessRow(
     };
   }
 
+  if (kind === 'confirm' && claimId !== '') {
+    // 确认是**一方一条记录**:双方各自留自己的编号。
+    //
+    // 为什么不能只看「最后一次写入是谁」:`lastWriteToken` 只有一个位置,
+    // A 确认之后 B 再确认就会把它改写成 B 的编号,A 那一笔从此在业务表上查不到——
+    // 而 A 的确认时间戳还在库里,它明明已经生效了。核对会因此把一笔已提交的操作
+    // 报成 `unknown`,用户被迫停在「结果未知」上。
+    const read = await readRecord(db, CLAIMS, claimId);
+    if (read.state === 'error') return { state: 'error', hit: null };
+    if (read.state === 'missing') return { state: 'missing', hit: null };
+    const row = read.value;
+    const tokens = [row.ownerConfirmToken, row.claimantConfirmToken, row.lastWriteToken];
+    const matched = tokens.some((one) => typeof one === 'string' && one !== '' && one === clientToken);
+    if (!matched) return { state: 'missing', hit: null };
+    return {
+      state: 'found',
+      hit: {
+        postId: typeof row.postId === 'string' ? row.postId : '',
+        claimId: typeof row.claimId === 'string' ? row.claimId : claimId,
+        status: typeof row.status === 'string' ? row.status : '',
+      },
+    };
+  }
+
   let rows: Record<string, unknown>[] = [];
   try {
-    // 首次申请与补充都记在申请自己的 `clientToken` 上;审核与确认只改已有申请,
+    // 首次申请与补充都记在申请自己的 `clientToken` 上;审核只改已有申请,
     // 用单独一对字段记「最后一次写这一行的是哪次操作」。
     const query = kind === 'claim'
       ? { claimantOpenId: ownerOpenId, clientToken }
@@ -295,7 +328,7 @@ async function findBusinessRow(
   }
   const hit = rows.find((row) => {
     if (kind === 'claim' && postId !== '' && row.postId !== postId) return false;
-    if ((kind === 'review' || kind === 'confirm') && claimId !== '' && row.claimId !== claimId) return false;
+    if (kind === 'review' && claimId !== '' && row.claimId !== claimId) return false;
     return true;
   });
   if (hit === undefined) return { state: 'missing', hit: null };
@@ -656,6 +689,24 @@ function committedResponse(kind: WriteKind, receipt: Record<string, unknown>): L
 
 function unknownResponse(kind: WriteKind): LostFoundResponse {
   return { ok: true, failureClass: '', message: '', data: { state: 'unknown', kind } };
+}
+
+/**
+ * 让失败响应也能表达「结果未知」。
+ *
+ * 为什么需要:写入路径上的「这次还在处理中」「状态已变化，请刷新」都是**结果未知**
+ * ——服务端并不知道那一次到底写没写进去。可它们的 `failureClass` 与「写入前就被拒绝」
+ * 完全一样（`conflict`）,页面只能靠猜,于是把「未知」渲染成「未提交 · 需修改」,
+ * 用户改完直接重交,正好撞上还在跑的那一次。
+ *
+ * 现在凡是不确定的失败,`data.state` 都显式写 `unknown`;确定的拒绝不写这个字段。
+ * 页面据此分流,不需要解析文案。
+ */
+export function unknownFailure(
+  failureClass: LostFoundResponse['failureClass'],
+  message: string,
+): LostFoundResponse {
+  return { ok: false, failureClass, message, data: { state: 'unknown' } };
 }/**
  * 按原操作编号核对结果——服务端唯一可信的「这次写入到底有没有落地」。
  *
@@ -748,10 +799,41 @@ export async function checkWrite(
     if (settledAgain !== null) return committedResponse(kind, intentAgain.value);
     // 已放弃且放弃时确认过业务表没写 → 这才是「确认未提交」。
     if (intentAgain.value.abandoned === true) {
-      return intentAgain.value.abandonedCertain === true ? absentResponse(kind) : unknownResponse(kind);
+      // 放弃时「无法确认」的那一笔,此刻读已经恢复:再回查一次业务表。
+      //
+      // 为什么必须回查:`abandonedCertain: false` 记的是**放弃那一刻**的事实
+      // （那次读失败了）。如果此后再也不复查,这个编号就永远停在 `unknown`——
+      // 用户既不能重试,也核对不出结果,只能等残骸窗口过去。而读恢复之后,
+      // 业务表是能给出确定答案的:没有这一笔就该报 `absent` 放行重试。
+      if (intentAgain.value.abandonedCertain === true) return absentResponse(kind);
+      const lateBusiness = await findBusinessRow(db, kind, openid, clientToken, target);
+      if (lateBusiness.state === 'error') return unknownResponse(kind);
+      if (lateBusiness.state === 'found' && lateBusiness.hit !== null) {
+        return committedResponse(kind, {
+          ...intentAgain.value,
+          postIdResult: lateBusiness.hit.postId,
+          claimIdResult: lateBusiness.hit.claimId,
+          status: lateBusiness.hit.status,
+        });
+      }
+      return absentResponse(kind);
     }
     // 残骸(过期未清)不再算「写入可能还在飞」:它挡不住真实并发,却会锁死这个编号。
     if (!isStaleIntent(intentAgain.value, now)) return unknownResponse(kind);
+  }
+
+  // `absent` 必须是**稳定结论**:读完业务表为空之后,那一笔可能正好落地——
+  // 而它的两个记账写入都失败时,回执与占位都读不到,只剩业务表能回答。
+  // 前面那次业务表回查发生在复读回执之前,所以这里必须再回查一次业务表:
+  // 少了这一步,「核对期间落库」会被报成「确定没写」,页面据此解锁一次重复写入。
+  const businessAgain = await findBusinessRow(db, kind, openid, clientToken, target);
+  if (businessAgain.state === 'error') return unknownResponse(kind);
+  if (businessAgain.state === 'found' && businessAgain.hit !== null) {
+    return committedResponse(kind, {
+      postIdResult: businessAgain.hit.postId,
+      claimIdResult: businessAgain.hit.claimId,
+      status: businessAgain.hit.status,
+    });
   }
 
   return absentResponse(kind);

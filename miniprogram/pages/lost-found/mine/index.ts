@@ -14,6 +14,7 @@ import {
   getMyClaims,
   getMyPosts,
   claimsOf,
+  isUnknownFailure,
   newClientToken,
   postsOf,
   transportMessage,
@@ -206,6 +207,14 @@ Page({
       .then((result) => {
         this.setData({ confirming: '' });
         if (!result.ok) {
+          // 服务端说「还在处理中」= 结果未知:保留编号并锁住,等用户核对。
+          if (isUnknownFailure(result)) {
+            this.setData({
+              actionError: userMessage(result),
+              cardPending: { claimId, postId, clientToken, retryLocked: true },
+            });
+            return;
+          }
           // 服务端明确拒绝(状态已变化等):如实告知并重读,不假装成功。
           // 确定没写库,所以清掉待核实状态,不锁重试。
           this.setData({ actionError: userMessage(result), cardPending: { ...EMPTY_CARD_PENDING } });

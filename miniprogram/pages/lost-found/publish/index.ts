@@ -17,6 +17,7 @@ import {
   createPost,
   getMyPosts,
   getPost,
+  isUnknownFailure,
   newClientToken,
   postOf,
   transportMessage,
@@ -251,6 +252,13 @@ Page({
       .then((result) => {
         this.setData({ submitting: false });
         if (!result.ok) {
+          // 服务端说「还在处理中」= 结果未知:与传输失败同一副面孔,保留输入与原编号。
+          if (isUnknownFailure(result)) {
+            this.setData({
+              failure: 'pending', error: userMessage(result), retryLocked: true, checkedAfterPending: false,
+            });
+            return;
+          }
           // 服务端明确拒绝:内容确定没写库,标成「未提交 · 需修改」,改完可直接重交。
           this.setData({ failure: 'rejected', error: userMessage(result), retryLocked: false });
           return;
@@ -339,6 +347,17 @@ Page({
   saveDraft() {
     if (this.data.gateBlocked) return undefined;
     if (this.data.submitting) return undefined;
+    // 结果待核实期间不许另起一次写入。
+    //
+    // 这是设计 25 屏「先刷新、锁住重新提交」的直接含义:上一次发布的结果还不知道,
+    // 现在存草稿会发出第二次写入,并把待核对的原编号冲掉——那一次从此无法核对,
+    // 而它可能已经写进库了。存草稿在这里不是「更保守的动作」,它是另一笔写。
+    if (this.data.failure === 'pending') {
+      this.setData({
+        error: '上一次操作的结果还没核实。请先点「刷新核对结果」，确认没有写入之后再继续。',
+      });
+      return undefined;
+    }
     if (this.data.title.trim() === '' && this.data.description.trim() === '') {
       this.setData({ error: '写点内容再存草稿吧' });
       return undefined;
@@ -362,6 +381,12 @@ Page({
       .then((result) => {
         this.setData({ submitting: false });
         if (!result.ok) {
+          if (isUnknownFailure(result)) {
+            this.setData({
+              failure: 'pending', error: userMessage(result), retryLocked: true, checkedAfterPending: false,
+            });
+            return;
+          }
           this.setData({ failure: 'rejected', error: userMessage(result) });
           return;
         }

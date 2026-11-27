@@ -17,6 +17,7 @@ import {
   confirmHandover,
   getMyClaims,
   getPost,
+  isUnknownFailure,
   listClaimsForPost,
   newClientToken,
   postOf,
@@ -106,6 +107,15 @@ Page({
     /** 受控门禁:读不到业务访问时整页说明,表单与审核按钮都不渲染。 */
     gateBlocked: false,
     gateMessage: '',
+    /**
+     * 最近一次**发出的**审核序号。
+     *
+     * 审核是这一页唯一能连点两次的写操作（两条申请各点一次）。回包顺序不保证与发出
+     * 顺序一致：后发的先回来、先发的后回来是常态。没有序号时，后回来的旧响应会把
+     * 已经落位的新结果覆盖掉——页面显示「需补充」，库里却是「已通过」。
+     * 只有序号等于最新那次的回包才允许改写页面状态。
+     */
+    reviewSeq: 0,
   },
 
   onLoad(options: Record<string, string | undefined>) {
@@ -241,6 +251,12 @@ Page({
       .then((result) => {
         this.setData({ submitting: false });
         if (!result.ok) {
+          // 服务端说「这次还在处理中」= 结果未知:保留输入与原编号,进待核实并锁住重试。
+          // 把它当成「未提交 · 需修改」会让用户改完直接重交,正好撞上还在跑的那一次。
+          if (isUnknownFailure(result)) {
+            this.setData({ failure: 'pending', actionError: userMessage(result), retryLocked: true });
+            return;
+          }
           this.setData({
             failure: 'rejected', actionError: userMessage(result), pendingKind: '', pendingWrite: { ...NO_PENDING },
           });
@@ -360,7 +376,9 @@ Page({
     // 重试时沿用原编号;新的一次处理才生成新编号。
     const reusing = this.data.pendingKind === 'review' && this.data.pendingClaimId === claimId;
     const clientToken = reusing && this.data.clientToken !== '' ? this.data.clientToken : newClientToken('review');
+    const seq = this.data.reviewSeq + 1;
     this.setData({
+      reviewSeq: seq,
       clientToken,
       pendingKind: 'review',
       pendingClaimId: claimId,
@@ -369,9 +387,17 @@ Page({
       actionError: '',
       failure: '',
     });
+    // 只让「最新发出」的那次回包改写页面状态:审核可以连点两次,回包顺序不保证。
+    const isLatest = (): boolean => this.data.reviewSeq === seq;
     return reviewClaim(claimId, toStatus, note, clientToken)
       .then((result) => {
+        if (!isLatest()) return;
         if (!result.ok) {
+          // 服务端处理中/状态变化 = 结果未知:保留编号与目标,进待核实并锁住。
+          if (isUnknownFailure(result)) {
+            this.setData({ actionError: userMessage(result), failure: 'pending', retryLocked: true });
+            return;
+          }
           // 服务端明确拒绝:确定没写库,清掉待核实标记,改完可直接重试。
           this.setData({
             actionError: userMessage(result),
@@ -390,6 +416,7 @@ Page({
         this.refresh();
       })
       .catch((error) => {
+        if (!isLatest()) return;
         this.setData({ actionError: transportMessage(error), failure: 'pending', retryLocked: true });
       });
   },
@@ -420,6 +447,11 @@ Page({
       .then((result) => {
         this.setData({ confirming: false });
         if (!result.ok) {
+          // 服务端说「还在处理中」= 结果未知:保留编号,进待核实并锁住。
+          if (isUnknownFailure(result)) {
+            this.setData({ actionError: userMessage(result), failure: 'pending', retryLocked: true });
+            return;
+          }
           // 服务端明确拒绝:确定没写库。清掉待核实标记,重读让界面落位。
           this.setData({
             actionError: userMessage(result),

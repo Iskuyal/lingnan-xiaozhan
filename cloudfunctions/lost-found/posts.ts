@@ -21,7 +21,7 @@ import { validTimeRange, validateList, validatePost } from './validate';
 import { canTransitionPost, isPostActive, settlementView } from './state';
 import { hasContactToken, ownerHashOf } from './security';
 import { record } from './audit';
-import { WriteHandoff, WriteIntent, abandonWrite, abortWrite, backfillReceipt, beginWrite, completeWrite } from './writes';
+import { WriteHandoff, WriteIntent, abandonWrite, abortWrite, backfillReceipt, beginWrite, completeWrite, unknownFailure } from './writes';
 
 const POSTS = 'lost_found_posts';
 const PRIVATE = 'lost_found_post_private';
@@ -167,7 +167,7 @@ export async function createPost(
       return ok({ postId: replayId, duplicate: true });
     }
     if (begun.state === 'inflight') {
-      return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
+      return unknownFailure('conflict', '这次提交还在处理中，请稍后刷新核对');
     }
     write = { key: begun.key, intent };
   }
@@ -280,7 +280,7 @@ export async function updatePost(
       return ok({ postId: replayId, duplicate: true });
     }
     if (begun.state === 'inflight') {
-      return fail('conflict', '这次提交还在处理中，请稍后刷新核对');
+      return unknownFailure('conflict', '这次提交还在处理中，请稍后刷新核对');
     }
     write = { key: begun.key, intent };
   }

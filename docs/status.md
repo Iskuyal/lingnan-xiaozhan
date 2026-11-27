@@ -1,5 +1,35 @@
 # 项目当前状态
 
+## 2026年11月27日 失物招领受控体验阶段2 收口
+
+在 `codex-lost-found-controlled-experience`（起点 `5f8056f`）完成阶段二收口，交付到阶段二复审。
+本轮不新增页面、不改设计，把「同一次操作怎么被记住、怎么被仲裁、怎么被核对」做到底。
+
+**新增 20 项回归，起点 16 红**（三份新文件；起点红绿在隔离工作树 `5f8056f` 上实测）：
+
+1. **操作记录按操作者绑定**（`tests/lost-found-phase2-write-record.test.cjs`，6 项）：编辑的核对原来拿
+   `writeKind`（创建类型）去判，永远 `unknown`；双方确认原来共用一个 `lastWriteToken`，后确认覆盖前一笔。
+   现在 `create` 认 `writeKind`、`update` 认 `lastWriteKind`，确认改成 `ownerConfirmToken` /
+   `claimantConfirmToken` 各自留痕。`absent` 前除复读回执与占位再回查一次业务表（核对期间落库不会被
+   报成没写）；「无法确认」的占位在读恢复后重新回查业务表，收敛为 `absent` 放行重试；
+   确认入口把只读的 `handoverGate` 提到占位之前，被拒请求零记账写入、不占用编号。
+2. **取消与最终确认的仲裁**（`tests/lost-found-phase2-cancel-arbitration.test.cjs`，6 项）：判据从
+   「帖子写法是否 resolved」改成**结案事实**（双方确认都在）。事实成立即拒绝取消并把结案补完到帖子上；
+   `reconcileSettlement` 读结案申请失败时返回 `false`，取消入口据此报 `internal` 让用户重试，
+   不再拿一次读失败推翻结案；`attemptConfirm` 的「申请已 completed」幂等分支每次都重跑
+   `closeOtherClaims`，赢家响应丢失后重试仍能把同帖其它申请收成终态。
+3. **页面保留原操作并可核对**（`tests/lost-found-phase2-page-unknown.test.cjs`，8 项）：服务端凡是不确定
+   的失败都带 `data.state: 'unknown'`（`unknownFailure`），页面用同一份 `isUnknownFailure` 分流，
+   不再把「处理中」渲染成「未提交 · 需修改」；交接页加 `reviewSeq`，只让最新审核回包改写页面状态；
+   发布页在结果待核实时拒绝存草稿（否则会另起一次写入并冲掉待核对编号）。
+
+验证：`npm run verify:lost-found-phase2` **25 项全通过**（新增 3 项）、`npm test` **1319 项全通过**
+（起点 1299）、`docs:check` 0 错误、`git diff --check` 退出码 0、`typecheck` 退出码 0。
+先红后绿的逐条结果、与起点的差异表、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md)。
+一处旧用例的前提随之改准（`tests/lost-found-phase2-write-durability.test.cjs` 的「占位后读回执超时」
+由只断言 `unknown` 改成「读不通 `unknown` → 读恢复 `absent` → 重试只生效一次」，是更严不是放宽）。
+
 ## 2026年11月26日 失物招领受控体验阶段2（发布与认领）
 
 按[受控体验计划](planning/lost-found-controlled-experience-2026-11-26.md)在隔离分支

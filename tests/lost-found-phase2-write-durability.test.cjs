@@ -69,21 +69,30 @@ async function stateOf(db, kind, token, target = {}) {
 // 1. 占位之后读回执超时
 // ---------------------------------------------------------------------------
 
-test('占位后读回执超时：不写业务表,结果保持 unknown,不报「确定没写」', async () => {
+test('占位后读回执超时：不写业务表,读未恢复前保持 unknown,不报「确定没写」', async () => {
   const { db, stores } = createDb();
   const faults = createFaults(db);
   const token = 'intent-then-receipt-timeout';
   // 第一次读回执（查重）放行，抢到占位之后的复查读失败。
-  faults.once({ collection: RECEIPTS, target: 'doc.get', skip: 1 });
+  // 抓两次：写入时那次复查、以及「读还没恢复时的那次核对」。
+  faults.times({ collection: RECEIPTS, target: 'doc.get', skip: 1 }, 2);
 
   const result = await posts.createPost(db, OWNER, postInput(), { now: NOW }, 'open', { clientToken: token });
-  faults.restore();
 
   assert.equal(result.ok, false, '无法确认别人写没写完时不得报成功');
   assert.notEqual(result.failureClass, 'invalid_request', '这不是「写入前被拒绝」');
   assert.equal(rows(stores, POSTS).length, 0, `占位后的复查读失败时不得写业务表,实际 ${rows(stores, POSTS).length} 条`);
   assert.equal(rows(stores, PRIVATE).length, 0, '没有公开行时不该留下私密行');
-  assert.equal(await stateOf(db, 'create', token), 'unknown', '结果不明必须报 unknown,不得解锁重试');
+  // 读仍然不通：这时只能报不明,不得解锁重试。
+  assert.equal(await stateOf(db, 'create', token), 'unknown', '读失败时结果不明,不得解锁重试');
+
+  faults.restore();
+  // 读恢复之后三方（回执 / 占位 / 业务表）都明确为空,才能给「确定没写」并放行重试。
+  // 这一条是本轮补的恢复路径:否则一次中断就把编号永久锁死在 unknown 上。
+  assert.equal(
+    await stateOf(db, 'create', token), 'absent',
+    '读恢复后仍报 unknown,用户既不能重试也核对不出结果',
+  );
 });
 
 test('占位后读回执超时：恢复后可按原编号收尾,同一编号只生效一次', async () => {

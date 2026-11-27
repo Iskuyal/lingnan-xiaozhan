@@ -28,9 +28,12 @@
  * 15. 写入与核对的四类持久化缺口：tests/lost-found-phase2-write-durability.test.cjs
  * 16. 交接仲裁（先校验后对账）：tests/lost-found-phase2-handover-arbitration.test.cjs
  * 17. 页面恢复（核对入口 / 发送时快照 / 锁释放）：tests/lost-found-phase2-page-recovery.test.cjs
- * 18. 既有失物招领回归：entry / flow / validate-state-security
- * 19. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
- * 20. 文档链接：docs:check
+ * 18. 阶段二收口 · 操作记录按操作者绑定：tests/lost-found-phase2-write-record.test.cjs
+ * 19. 阶段二收口 · 取消与最终确认的仲裁：tests/lost-found-phase2-cancel-arbitration.test.cjs
+ * 20. 阶段二收口 · 页面保留原操作并可核对：tests/lost-found-phase2-page-unknown.test.cjs
+ * 21. 既有失物招领回归：entry / flow / validate-state-security
+ * 22. 规则评测与口径回归：eval:lost-found recall + tests/lost-found-eval.test.cjs
+ * 23. 文档链接：docs:check
  */
 'use strict';
 
@@ -61,6 +64,9 @@ const steps = [
   { name: '写入与核对的持久化缺口（11 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-durability.test.cjs'] },
   { name: '交接仲裁：先校验后对账（13 项）', command: ['node', '--test', 'tests/lost-found-phase2-handover-arbitration.test.cjs'] },
   { name: '页面恢复：核对入口与锁（16 项）', command: ['node', '--test', 'tests/lost-found-phase2-page-recovery.test.cjs'] },
+  { name: '阶段二收口 · 操作记录按操作者绑定（6 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-record.test.cjs'] },
+  { name: '阶段二收口 · 取消与最终确认仲裁（6 项）', command: ['node', '--test', 'tests/lost-found-phase2-cancel-arbitration.test.cjs'] },
+  { name: '阶段二收口 · 页面保留原操作并可核对（8 项）', command: ['node', '--test', 'tests/lost-found-phase2-page-unknown.test.cjs'] },
   {
     name: '既有失物招领回归（33 项）',
     command: ['node', '--test',

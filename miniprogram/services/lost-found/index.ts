@@ -277,6 +277,21 @@ export function writeStateOf(result: LostFoundResult): WriteState {
   return 'unknown';
 }
 
+/**
+ * 这次失败是「结果未知」还是「确定没写」。
+ *
+ * 判据是服务端给的 `data.state`,不看 `failureClass`:两者都用 `conflict`,
+ * 区别只在「服务端知不知道那一次写没写进去」。`state === 'unknown'` 是服务端
+ * 明确表态「我也不确定」——此时页面必须进「结果待核实」并锁住重试;
+ * 其余失败都是写入前就被拒,内容确定没落库,改完可以直接重交。
+ *
+ * 为什么值得单独成函数:三处写路径(发布 / 审核与确认 / 卡片确认)都要判同一件事,
+ * 各写一份必然漂移,而漂移的后果是「把未知当确定」——那正是重复写入的来源。
+ */
+export function isUnknownFailure(result: LostFoundResult): boolean {
+  return result.ok === false && result.data.state === 'unknown';
+}
+
 export async function reviewClaim(claimId: string, toStatus: string, note: string, clientToken = ''): Promise<LostFoundResult> {
   const payload: Record<string, unknown> = { claimId, toStatus, note };
   if (clientToken !== '') payload.clientToken = clientToken;
