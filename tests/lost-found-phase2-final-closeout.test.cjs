@@ -580,13 +580,60 @@ test('页面重放落败 · 帖子已关闭（确定性 conflict）：解锁清�
   assert.equal(page.data.retryLocked, false, '帖子已关闭是确定性拒绝,必须解锁');
   assert.equal(page.data.clientToken, '', '确定性拒绝后编号不得保留');
   assert.equal(page.data.settlementPending, false);
-  assert.equal(page.data.failure, 'rejected', '确定性拒绝走「未提交 · 需修改」这一支');
+  assert.equal(page.data.failure, 'stale', '确定性拒绝走「未提交 · 状态已变化」这一支');
   assert.ok(
     typeof page.data.actionError === 'string' && page.data.actionError.length > 0,
     '必须保留可读原因',
   );
+  // 补完结案没有输入框可改、也不需要重交:说成「需修改」会让用户去找一个不存在的入口。
+  // 断言直接读页面自己维护的 failure 语义,不合成 data。
+  assert.notEqual(page.data.failure, 'rejected', '重放被拒不得走进「需修改」这一支');
   const claim = claimRow(stores, seeded.claimId);
   assert.equal(claim.status, 'accepted', '帖子关闭不改申请状态:页面只是不再给补完入口');
+});
+
+test('重放落败 · 「申请已结案但帖子没记下」不得谎称写过库,页面也不得说「需修改」', async () => {
+  const { db, stores } = createDb();
+  const seeded = await seedAccepted(db);
+  const ownerFirst = await claims.confirmHandover(db, OWNER, seeded.postId, seeded.claimId, { now: NOW }, {
+    clientToken: 'owner-token-consistency',
+  });
+  assert.equal(ownerFirst.ok, true, ownerFirst.message);
+
+  // 申请已经 completed,但帖子被推到无法回退的状态且不带 resolvedClaimId:
+  // `settleClaimConsistency` 补不上,只能如实说「帖子没记下它」。
+  await db.collection(CLAIMS).where({ claimId: seeded.claimId }).update({
+    data: { status: 'completed', ownerConfirmedAt: NOW, claimantConfirmedAt: NOW + 1 },
+  });
+  await db.collection(POSTS).where({ postId: seeded.postId }).update({
+    data: { status: 'suspended', resolvedClaimId: '' },
+  });
+
+  const replay = await claims.confirmHandover(db, CLAIMANT, seeded.postId, seeded.claimId, { now: NOW + 9 }, {
+    clientToken: 'claimant-token-consistency',
+  });
+
+  // 装载真实页面（只为取一份合法的基线 data 供 WXML 渲染断言）。
+  const { page } = loadClaimPage(db, { openid: CLAIMANT });
+  page.onLoad({ postId: seeded.postId, claimId: seeded.claimId, role: 'claimant' });
+  await page.refresh();
+
+  assert.equal(replay.ok, false, '补不成结案时不得报成功');
+  assert.equal(replay.failureClass, 'conflict');
+  assert.ok(
+    replay.message.includes('帖子没记下'),
+    `消息必须说清「申请结案了、帖子没记下」,不能沿用「这条申请没有结案」: ${replay.message}`,
+  );
+  // 关键:这一轮一次也没写成功。任何「库已变」的标志都会把确定没写库说成写过。
+  assert.equal(replay.data.settledByServer, undefined, '不得谎称这次动作生效');
+  assert.equal(replay.data.reconciled, undefined, '不得谎称对账改过库');
+
+  // 页面侧:这条拒绝不是「需修改」(没有输入框可改),必须收敛到「状态已变化」。
+  const texts = renderTexts('lost-found/claim', {
+    ...page.data, failure: 'stale', actionError: replay.message,
+  }).join('\n');
+  assert.equal(texts.includes('需修改'), false, `重放被拒不得渲染「需修改」:\n${texts}`);
+  assert.ok(texts.includes('状态已变化'), `必须如实说「状态已变化」:\n${texts}`);
 });
 
 test('页面重放落败 · 结果未知（unknownFailure）：编号与锁一律保留', async () => {

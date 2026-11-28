@@ -90,7 +90,7 @@ const steps = [
   { name: '阶段二收口（六轮）· 半结案态区分「已落库」与「已收尾」（9 项）', command: ['node', '--test', 'tests/lost-found-phase2-half-close-check.test.cjs'] },
   { name: '阶段二收口（六轮）· 交接药丸四态与时间轴一致（6 项）', command: ['node', '--test', 'tests/lost-found-phase2-handover-pill-states.test.cjs'] },
   { name: '阶段二收口（七轮）· 半结案跨重进恢复、核对六态与取消对账后的返回（17 项）', command: ['node', '--test', 'tests/lost-found-phase2-recovery-binding.test.cjs'] },
-  { name: '阶段二收口（八轮·最终）· 真实入口的半结案恢复、重放落败收敛与取消对账的返回（17 项）', command: ['node', '--test', 'tests/lost-found-phase2-final-closeout.test.cjs'] },
+  { name: '阶段二收口（九轮·最终）· 真实入口的半结案恢复、重放落败收敛与取消对账的返回（18 项）', command: ['node', '--test', 'tests/lost-found-phase2-final-closeout.test.cjs'] },
   {
     name: '既有失物招领回归（33 项）',
     command: ['node', '--test',

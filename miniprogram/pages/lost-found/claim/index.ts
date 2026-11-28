@@ -46,7 +46,15 @@ interface InputEvent {
 
 type Role = 'owner' | 'claimant';
 
-type WriteFailure = '' | 'pending' | 'rejected' | 'settled';
+/**
+ * 写入失败的面孔。
+ *
+ * `rejected` 与 `stale` 都表示「确定没写库」,分开是因为**下一步能做什么不同**:
+ * - `rejected`:提交核验 / 审核。有内容可改,改完直接重交就是正解。
+ * - `stale`:补完结案的重放。没有内容可改,也不需要重交——帖子状态已经变了,
+ *   再点一次结果一样。说成「需修改」会让用户去找一个不存在的输入框。
+ */
+type WriteFailure = '' | 'pending' | 'rejected' | 'settled' | 'stale';
 
 /**
  * 待核实的是哪一次写操作。
@@ -158,7 +166,8 @@ Page({
     // 「未提交 · 需修改：」后面跟一片空白正是这样来的。
     const keepActionError = this.data.failure === 'pending'
       || this.data.failure === 'settled'
-      || this.data.failure === 'rejected';
+      || this.data.failure === 'rejected'
+      || this.data.failure === 'stale';
     this.setData({ loading: true, error: '', actionError: keepActionError ? this.data.actionError : '' });
     return getPost(this.data.postId)
       .then((result) => {
@@ -761,7 +770,9 @@ Page({
             return;
           }
           // 其余确定性拒绝(帖子已关闭 / 已删除 / 状态已变化):确定没写库,如实拒绝并重读终态。
-          this.setData({ ...cleared, failure: 'rejected', actionError: userMessage(result) });
+          // 这里不用 `rejected`:补完结案没有输入框可改,也不需要「重新提交」,
+          // 再点一次必然同样失败。用 `stale` 说清「帖子状态变了,看最新结果」。
+          this.setData({ ...cleared, failure: 'stale', actionError: userMessage(result) });
           this.refresh();
           return;
         }

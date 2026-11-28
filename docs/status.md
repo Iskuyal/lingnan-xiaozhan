@@ -1,5 +1,50 @@
 # 项目当前状态
 
+## 2026年11月27日 失物招领受控体验阶段2 收口（第九轮：重放拒绝的措辞与「没有结案」这句假话）
+
+在 `codex-lost-found-controlled-experience`（起点 `0de28ee2708af3bcba0409798c0e7230541ee53f`）
+修掉第八轮复审留下的两处**非本轮引入、非阻断**问题。仍交付到阶段二复审，不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面、不新增云函数 action**。
+一份既有用例文件内 **+2 项**回归，共 **18 项**。
+
+1. **重放的确定性拒绝被渲染成「未提交 · 需修改」**（`miniprogram/pages/lost-found/claim/index.ts`）。
+   补完结案这条路径没有输入框可改、也没有「重新提交」这一步，可它复用了提交核验 / 审核的
+   `rejected` 面孔，用户会去找一个不存在的入口。现在单列 `stale` 一态，文案为
+   「未提交 · 状态已变化」，措辞说明「不需要改内容，以页面显示为准」。
+   `rejected` 保留给真有内容可改的两条路径。
+2. **「这条申请没有结案」与库内状态相反**（`cloudfunctions/lost-found/claims.ts`）。
+   该消息出现在 `attemptConfirm` 的幂等分支与 `finishReplay` 末尾：两处的前置条件都是
+   `fresh.status === 'completed'`，即**申请已经结案**，真实情形是「帖子没记下它」
+   （`settleClaimConsistency` 试过补齐但补不上）。文字已改为
+   「这条申请已结案，但帖子没记下它，请刷新后重试」。
+
+**红绿不是推测。** 先把源码改动 stash 出去、只留新用例，构建后实测
+`tests 18 / pass 16 / fail 2`；恢复源码后同一文件 `tests 18 / pass 18 / fail 0`。
+两项新用例在未修复的代码上确实为红。
+
+**一处判断被实测推翻，记录在此以免后人重犯。** 复审时曾怀疑这两处出口「写了库却没表态」，
+打算补 `reconciled: true`。实测（单方确认 + 帖子 `suspended`/`resolved` 且 `resolvedClaimId` 为空）
+表明：走到这两条出口时本轮**一次也没写成功**——`settleClaimConsistency` 的补齐冲突、
+`reconcileSettlement` 对不活跃帖子无对象可写。加 `settledByServer` 或 `reconciled`
+会把一次确定没写库的拒绝说成「库已变」，比原措辞更假，因此**不加任何「已写库」标志**，
+只修正措辞；`finishReplay` 中 `!singleSideConfirmed || !postStillActive` 那一支同样保持无标志
+（单线程流程走不到，只在并发窗口出现，那时对账对已关闭帖子也没有可写对象）。
+
+验证：`npm test` **1432 项全通过**（第八轮 1431，本轮 +1 条用例、另 1 条既有用例按新语义更新）；
+`npm run verify:lost-found-phase2` **37 项全通过**；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1672 个本地引用）；`git diff --check` 退出码 0。
+
+**冻结前的一处门禁名称更正。** `scripts/verify-lost-found-phase2.cjs` 第 37 步此前标「（17 项）」，
+而 `tests/lost-found-phase2-final-closeout.test.cjs` 实际跑出 `tests 18`。已更正为「（九轮·最终）…（18 项）」，
+使门禁上印的数字与 `node --test` 的输出一致；步数与项数（37）不变。
+`README-closeout.md` 补第 16 节记录本轮两处措辞收口，第八轮第 15 节里的「17 项」「1431」作为历史事实保留不动。
+
+**仍是内存桩 + 页面桩，真实云与双账号真机待验。** 本轮的措辞与状态机改动只在桩上验证过；
+`stale` 是页面新增的 `failure` 取值，旧版小程序包不会产生它，兼容方向安全。
+
+**阶段二终版已冻结**，作为阶段三起点，SHA 记在阶段三证据目录 `docs/evidence/lost-found-controlled-experience-phase3/README.md`
+与 `docs/evidence/lost-found-controlled-experience-phase2/README-closeout.md` 第 16.4 节。
+
 ## 2026年11月27日 失物招领受控体验阶段2 收口（第八轮·最终：真实入口的半结案恢复、重放落败收敛与取消对账的返回）
 
 在 `codex-lost-found-controlled-experience`（起点 `e81ee624b845560fb082d6ee6e22d2a6fc429b01`）

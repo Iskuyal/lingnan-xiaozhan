@@ -1238,6 +1238,11 @@ async function finishReplay(
       && latestPost.status !== 'closed'
       && latestPost.status !== 'resolved';
     if (!singleSideConfirmed || !postStillActive) {
+      // 这一支在单线程流程里走不到:帖子已关闭/已删除在进门时就被上面那张脸挡住了。
+      // 只有并发窗口——进门快照还活跃、对账后重读才发现帖子已被关闭——才会落到这里。
+      // 那种情形下这一轮**一次也没写成功**(对账对已关闭的帖子没有可写对象),
+      // 所以如实说「没有生效」是对的,不能再加 `settledByServer`/`reconciled`:
+      // 那会把一次确定没写库的拒绝说成「库已变」,比原来的措辞更假。
       return fail('conflict', '这次确认没有生效，请刷新后重试', { claim: claimView(fresh, isOwner) });
     }
     return ok({ claim: claimView(fresh, isOwner), duplicate: true });
@@ -1250,7 +1255,12 @@ async function finishReplay(
   }
   if (!settled.consistent) {
     const latest = await readClaim(db, claimId);
-    return fail('conflict', '这条申请没有结案,帖子已由另一条申请结案', {
+    // **「没有结案」是假的:走到这里 `fresh.status` 已经是 `completed`。**
+    // 真实情形是「申请结案了,帖子没记下它」——`settleClaimConsistency` 试过补齐
+    // 却补不上(帖子已 suspended/closed,或版本被别人改过)。
+    // 这一轮同样**一次也没写成功**,所以不加 `settledByServer`/`reconciled`;
+    // 页面按「这次没写入 + 状态已变化」重读,才是对用户诚实的说法。
+    return fail('conflict', '这条申请已结案，但帖子没记下它，请刷新后重试', {
       claim: claimView(latest ?? fresh, isOwner),
     });
   }
@@ -1351,7 +1361,11 @@ async function attemptConfirm(
     }
     if (!settled.consistent) {
       const latest = await readClaim(db, claimId);
-      return { kind: 'done', response: fail('conflict', '这条申请没有结案,帖子已由另一条申请结案', { claim: claimView(latest ?? claim, isOwner) }) };
+      // 与 `finishReplay` 末尾那一支同一件事、同一句话:申请**已经**结案(`completed`),
+      // 只是帖子没记下它。原来说「这条申请没有结案」直接与库内状态相反,
+      // 用户会以为是自己的确认没成功,再去点一次——而这次确认其实早就落库了。
+      // 这一轮一次也没写成功,所以不带 `settledByServer`/`reconciled`。
+      return { kind: 'done', response: fail('conflict', '这条申请已结案，但帖子没记下它，请刷新后重试', { claim: claimView(latest ?? claim, isOwner) }) };
     }
     // **收尾必须也是幂等的。**
     //
