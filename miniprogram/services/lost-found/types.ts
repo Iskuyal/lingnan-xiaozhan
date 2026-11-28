@@ -166,3 +166,62 @@ export function settlementOfResult(result: LostFoundResult): SettlementSnapshot 
     closedOut: source.closedOut === true,
   };
 }
+
+/**
+ * 可补完的确认操作(半结案恢复项)。
+ *
+ * 为什么必须由服务端给:半结案只能**带原编号**重放 `confirmHandover`。编号原本只活在页面
+ * 内存里(`clientToken` / `pendingWrite`),退出重进就没了——「补完结案」按钮还在,点了却读不到
+ * 编号,一次服务端调用都发不出去。所以恢复项由服务端按本侧从业务行认回来,页面只负责
+ * 把它绑进待核对快照。
+ *
+ * 四元组(操作类型 / 编号 / 帖子 / 申请)一起给,是为了让「恢复」不可能变成「另一次操作」:
+ * 换新编号会撞「本侧已确认」的幂等分支——看着像成功,其实什么都没推进,原编号还从此查不到。
+ */
+export interface PendingRecovery {
+  kind: 'confirm';
+  clientToken: string;
+  postId: string;
+  claimId: string;
+  side: 'owner' | 'claimant';
+  claimStatus: string;
+  postStatus: string;
+  bothConfirmed: boolean;
+}
+
+/** 取 `data.recoveries`;形状不对的项直接丢掉,不让半份数据进页面状态。 */
+export function recoveriesOf(result: LostFoundResult): PendingRecovery[] {
+  const raw = result.data.recoveries;
+  if (!Array.isArray(raw)) return [];
+  const list: PendingRecovery[] = [];
+  for (const item of raw) {
+    if (item === null || typeof item !== 'object') continue;
+    const source = item as Record<string, unknown>;
+    if (source.kind !== 'confirm') continue;
+    if (typeof source.clientToken !== 'string' || source.clientToken === '') continue;
+    if (typeof source.postId !== 'string' || source.postId === '') continue;
+    if (typeof source.claimId !== 'string' || source.claimId === '') continue;
+    list.push({
+      kind: 'confirm',
+      clientToken: source.clientToken,
+      postId: source.postId,
+      claimId: source.claimId,
+      side: source.side === 'owner' ? 'owner' : 'claimant',
+      claimStatus: typeof source.claimStatus === 'string' ? source.claimStatus : '',
+      postStatus: typeof source.postStatus === 'string' ? source.postStatus : '',
+      bothConfirmed: source.bothConfirmed === true,
+    });
+  }
+  return list;
+}
+
+/**
+ * 这次拒绝是不是「已经按最新事实对齐过结案」。
+ *
+ * 对账(会写库)在拒绝**之前**跑过:帖子可能已退出结案、也可能已补完结案。取消本身没落库,
+ * 所以不能带 `settledByServer`(那表示「这次动作生效了」),但它也不是「什么都没发生」——
+ * 页面必须把「帖子状态已变」说出来并让人刷新,而不是把原因说成「结果不明」。
+ */
+export function isReconciled(result: LostFoundResult): boolean {
+  return result.ok === false && result.data.reconciled === true;
+}

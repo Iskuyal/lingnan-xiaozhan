@@ -142,6 +142,16 @@ export interface ClaimRecord {
   version: number;
   claimantConfirmedAt: number | null;
   ownerConfirmedAt: number | null;
+  /**
+   * 本侧确认那次操作的编号。
+   *
+   * 为什么分字段而不是共用 `lastWriteToken`:确认是**两笔独立写入**(A 一条、B 一条),
+   * 而共享位置只有一个——B 确认会覆盖 A 的编号,A 那一笔的时间戳还在库里、
+   * 业务表上却再也查不到,核对只能报 `unknown`。分开之后两笔互不覆盖。
+   * 半结案恢复也靠它:退出重进后页面从这里认回「原来那次确认」的编号。
+   */
+  claimantConfirmToken?: string;
+  ownerConfirmToken?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -171,6 +181,8 @@ export type LostFoundAction =
   | 'cancelClaim'
   | 'listClaimsForPost'
   | 'getMyClaims'
+  /** 可补完的确认操作（半结案恢复）:按本侧给出操作类型 / 编号 / 帖子 / 申请。 */
+  | 'listPendingRecoveries'
   | 'listMatches'
   | 'feedbackMatch'
   | 'reportPost'

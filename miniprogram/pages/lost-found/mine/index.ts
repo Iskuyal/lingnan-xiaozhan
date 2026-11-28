@@ -16,7 +16,9 @@ import {
   claimsOf,
   isUnknownFailure,
   newClientToken,
+  pendingRecovery,
   postsOf,
+  recoveriesOf,
   settlementOfResult,
   transportMessage,
   userMessage,
@@ -59,6 +61,14 @@ Page({
     confirming: '',
     /** 卡片上待核实的确认（传输失败后要能按原编号问服务端）。 */
     cardPending: { ...EMPTY_CARD_PENDING } as CardPending,
+    /**
+     * 半结案卡片上的原编号（设计 27 屏态 C③）。
+     *
+     * 与 `cardPending` 分开:后者是「刚发起、结果不明」的临时状态,会随核对被清掉;
+     * 这一份是**半结案本身**——确认都已落库、只差收尾,退出重进后仍在,直到补完为止。
+     * 它按 claimId 索引,因为同一页可能有多条半结案。
+     */
+    recoveryOf: {} as Record<string, string>,
     /** 受控门禁:任一页签读取被拒即整页说明。 */
     gateBlocked: false,
     gateMessage: '',
@@ -82,6 +92,34 @@ Page({
 
   refresh() {
     return this.data.tab === 'claims' ? this.loadClaims() : this.loadPosts();
+  },
+
+  /**
+   * 认回半结案卡片上的原编号（设计 27 屏态 C③）。
+   *
+   * 与交接页同一套依据:编号不能靠页面内存,必须由服务端按本侧从业务行认回来。
+   * 列表里「双方都已确认、帖子还没收尾」的卡片据此长出「补完结案」,并用**原编号**重放。
+   *
+   * 只取本角色即为认领人视角（本页永远是本人申请列表),所以只认 `side === 'claimant'` 的项。
+   */
+  restoreRecoveries() {
+    return pendingRecovery()
+      .then((result) => {
+        if (!result.ok) {
+          if (this.handleGate(result)) return;
+          // 恢复清单读失败不该覆盖列表读取的结论:列表已经显示出来了,
+          // 只是「补完」入口暂时不可用。如实告知即可。
+          this.setData({ actionError: this.data.actionError === '' ? userMessage(result) : this.data.actionError });
+          return;
+        }
+        const recoveryOf: Record<string, string> = {};
+        for (const item of recoveriesOf(result)) {
+          if (item.side !== 'claimant') continue;
+          recoveryOf[item.claimId] = item.clientToken;
+        }
+        this.setData({ recoveryOf });
+      })
+      .catch((error) => this.setData({ actionError: transportMessage(error) }));
   },
 
   /** 统一处理受控拒绝:一旦被拒就整页说明,不再保留半份数据。 */
@@ -130,6 +168,8 @@ Page({
         // 这一页永远是认领人视角:本人申请列表,角色固定 claimant。
         for (const claim of claims) handoverOf[claim.claimId] = handoverAction(claim, 'claimant');
         this.setData({ loading: false, gateBlocked: false, claims, handoverOf });
+        // 列表落位之后再认回半结案编号:卡片文案与按钮都依赖它。
+        return this.restoreRecoveries();
       })
       .catch((error) => this.setData({ loading: false, error: transportMessage(error) }));
   },
@@ -294,6 +334,37 @@ Page({
       })
       .catch((error) => {
         this.setData({ actionError: transportMessage(error), cardPending: { ...pending, retryLocked: true } });
+      });
+  },
+
+  /**
+   * 半结案卡片的「补完结案」（设计 27 屏态 C③）:用**原编号**重放一次确认。
+   *
+   * 为什么不是再点一次「我已接收」:本侧已经确认过,新编号会撞「本侧已确认」的幂等分支,
+   * 看着像成功却什么都不推进,而且原编号从此查不到。原编号由 `restoreRecoveries` 从服务端
+   * 认回来并存进 `recoveryOf`,所以退出重进之后这条路仍然走得通。
+   */
+  replayFromCard(event: DatasetEvent) {
+    const { postId, claimId } = event.currentTarget.dataset;
+    if (typeof postId !== 'string' || postId === '' || typeof claimId !== 'string' || claimId === '') return;
+    if (this.data.confirming !== '') return;
+    const clientToken = this.data.recoveryOf[claimId] ?? '';
+    if (clientToken === '') return;
+    this.setData({ confirming: claimId, actionError: '' });
+    return confirmHandover(postId, claimId, clientToken)
+      .then((result) => {
+        this.setData({ confirming: '' });
+        if (!result.ok) {
+          // 没补完:原编号继续留着(服务端清单下次还会给),如实告知并保持可重试。
+          this.setData({ actionError: userMessage(result) });
+          return;
+        }
+        wx.showToast({ title: '结案已补完', icon: 'none' });
+        return this.loadClaims();
+      })
+      .catch((error) => {
+        // 网络中断:编号在服务端清单里,重进还能再补,不锁死这一页。
+        this.setData({ confirming: '', actionError: transportMessage(error) });
       });
   },
 

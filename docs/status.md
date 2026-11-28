@@ -1,5 +1,54 @@
 # 项目当前状态
 
+## 2026年11月27日 失物招领受控体验阶段2 收口（第七轮：半结案跨重进恢复、核对六态与取消对账后的返回）
+
+在 `codex-lost-found-controlled-experience`（起点 `d893b4d66deaeaf0f4f37f81991484781cf2933b`）
+完成阶段二收口的第七轮修复，仍交付到阶段二复审。本轮不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面**。界面文案与入口按 AGENTS.md 先改设计图
+（23 屏态 ④′、27 屏态 C③、25 屏失败态 C），渲染 390px 与 320px PNG 后再改实现。
+一份新用例、**17 项**回归。
+
+起点是独立提交，因此红绿不是推测：在**真正的起点检出**（`git worktree add --detach … d893b4d`，
+只把本轮新用例拷进去）上构建后实测 `tests 17 / pass 7 / fail 10`；主工作树（本提交）
+同一份文件 `tests 17 / pass 17 / fail 0`。起点就绿的 7 项是**故意保留的对照**。
+
+1. **半结案态退出重进后仍然能补完**（`tests/lost-found-phase2-recovery-binding.test.cjs`）。
+   第六轮加了「补完结案」按钮，但编号只存在页面内存里：退出重进后 `clientToken` 与
+   `pendingWrite` 都是空，`replayConfirm` 读到空编号**一次服务端调用都不发**——按钮在、
+   点了没反应，申请永远停在 `accepted`、帖子永远停在 `verifying`。现在新增只读接口
+   `listPendingRecoveries`，按**本侧**从业务行认回四元组（操作类型 / 编号 / 帖子 / 申请）：
+   认领人取 `claimantConfirmToken`，帖主取 `ownerConfirmToken`。交接页 `restorePending`
+   与「我的认领」页 `restoreRecoveries` 把它绑进待核对快照；`replayConfirm` 只认快照、
+   不读 `myClaim`（焦点漂移会把补完写到另一条申请上）。
+2. **落败申请收终态并释放槽位**（同文件）。三处落败出口原先只有一处释放了槽位、且都不带
+   标记。现在统一为「收终态 + `releaseSlot` + `data.settledByServer`」，页面走
+   「已按最新状态处理」而不是「未提交 · 需修改」。`closeOtherClaims` 改为返回没收掉的
+   申请编号，成功响应按需带 `data.pendingCloseout`——收尾缺口可断言、可复验，
+   下次带原编号重放会再收一遍（幂等）。
+3. **取消对账后的返回说得出「库已经变了」**（同文件）。`cancelClaim` 的结案补完分支读帖
+   失败时补 `settledByServer`；`cancelAcceptedClaim` 的对账分支读申请失败时带
+   `data.reconciled: true` + `state: 'unknown'`，文案写明「这次取消没有提交，原帖结案状态
+   已按最新事实对齐」。页面把 `isReconciled` 排在 `isUnknownFailure` 之前，否则会被
+   未知分支吞掉这件确定事实。
+
+**收敛仍然只有两条路。** `checkWrite` 与 `listPendingRecoveries` 都是只读，本轮一次写库都
+没加进核对路径（有整库指纹比对的用例守着）；半结案只能靠带**原编号**重放
+`confirmHandover` 收敛，服务端按四元组判成重放，不重复记账。
+
+验证：`npm run verify:lost-found-phase2` **36 项全通过**（步数 35 → 36）；
+`npm test` **1414 项全通过**（起点 1397，本轮 +17）；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1669 个本地引用）；
+`git diff --check d893b4d..HEAD` 退出码 0；`git status --short` 为空。
+
+**仍是内存桩 + 页面桩，真实云与双账号真机待验**：云函数未部署、未回读线上版本；
+`listPendingRecoveries` 是新增 action，`settledByServer` / `reconciled` / `pendingCloseout`
+是新增或扩展字段，线上旧版本都不返回，部署顺序必须先后端后前端；该接口按账号查申请 +
+逐帖反查申请，真实云未建索引时的读延迟未测；双账号并发确认未测，本轮用「让帖子那一步
+条件更新持续落空」确定性造出半结案态，证明的是判据与恢复路径正确；23 屏态 ④′ 与
+27 屏态 C③ 的真机渲染、320px 换行与「补完结案」按钮手感均未验。
+红绿证据、缺陷与修法逐条对照、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#14-第七轮起点-d893b4d半结案跨重进恢复核对六态与取消对账后的返回)。
+
 ## 2026年11月27日 失物招领受控体验阶段2 收口（第六轮：半结案态的两处口径修复）
 
 在 `codex-lost-found-controlled-experience`（起点 `a8739cf9903e2419beabd76fdefacdaae63c3482`）

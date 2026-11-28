@@ -71,12 +71,24 @@
   <div class="btn-row"><div class="btn btn-primary">修改后重新提交</div></div>
   <div class="state-note">两副面孔不准互借：琥珀底 +「结果待核实」= 结果未知，必须刷新；品牌红描边 +「未提交 · 需修改」= 结果已知为「没写」，可以直接重交。</div>
 
+  <div class="divider"></div>
+
+  <div class="screen-tag">失败态 C · 已按最新状态处理（服务端拒绝了这个动作，但已经改了别的状态）</div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-status">已按最新状态处理</span></div>
+    <div class="card-desc">{{动作}}没有生效：{{服务端给出的原因}}。<b>但它已经把库里的状态对齐了</b>——页面已按最新状态重读，不需要再提交一次。</div>
+    <div class="readonly-line">三种情形都落在这里：① 取消一条已通过申请，撞上「双方确认都在」→ 先把结案补完再拒绝取消（申请变已完成）；② 取消撞上「帖子曾被中断写成结案、但事实不成立」→ 先把帖子退出结案（退回待核验）再拒绝；③ 取消落在「帖子已由另一条申请结案」→ 本条被收成终态。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">刷新查看</div></div>
+  <div class="state-note">这一支既不是「结果未知」也不是「内容没写库」：<b>结果确定，而且库已经变了</b>。把它渲染成「未提交 · 需修改」会直接说谎——用户以为改动没生效、还该去改内容重交，而库里其实已经结案或已退出结案。服务端用 <code>data.settledByServer</code>（取消已落库）与 <code>data.reconciled</code>（对账已改帖）两个标记表态，页面据此分派，不解析文案。</div>
+
   <div class="state-note"><b>幂等是阶段二的验收目标，不是当前已有能力。</b>本轮把判据写进图面，作为验收对照：① 同一方重复确认不改对方字段、不再推进状态；② 同一草稿编号重试只落一条帖；③ 同帖同人并发申请只留一条活跃申请。</div>
 
   <table class="act-table" style="table-layout:fixed;word-break:break-word;overflow-wrap:anywhere">
     <colgroup><col style="width:22%"><col style="width:10%"><col style="width:28%"><col style="width:40%"></colgroup>
     <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
     <tr><td>刷新查看</td><td>A/B</td><td>失败态 A（五类共用）</td><td>重查服务端真实状态</td></tr>
+    <tr><td>补完结案</td><td>A/B</td><td>半结案（23 屏态 ④′ / 27 屏态 C③），含<b>退出重进后</b></td><td>带<b>原编号</b>重放 <code>confirmHandover</code>；编号从服务端恢复清单取</td></tr>
     <tr><td>重新提交（刷新后锁定）</td><td>A/B</td><td>失败态 A</td><td>确认未写入后才可用，用同一输入重试</td></tr>
     <tr><td>修改后重新提交</td><td>A/B</td><td>失败态 B</td><td>写入前被拒绝，改完直接重交</td></tr>
     <tr><td>关闭原因输入</td><td>A</td><td>关闭弹窗（24 屏态 ⑥）</td><td>过 <code>hasContactToken</code>；含联系方式即按 B 处理</td></tr>

@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
 <body><div class="mock">
   <p class="doc-title">27 我的认领 · 已通过两态（<span class="role role-b">B 认领人</span>）与紧凑状态索引</p>
-  <p class="doc-caption">26 屏的严格镜像：同一套布局与索引，措辞换成认领人视角，页签「我的认领」为选中态。只画两态：C① 双方均未确认 → 可「去确认交接」；C② 仅对方已确认 → 可「我已接收」。<b>「已通过 · 仅自己已确认」在本屏同样只读、无按钮</b>（B 那一半已写进 <code>claimantConfirmedAt</code>）。<b>认领人视角不显示核验回答原文</b>——服务端把 <code>evidence</code> 投影为空字符串（<code>claims.ts:50</code>），所以任何预填都做不到，任何回显都不成立。</p>
+  <p class="doc-caption">26 屏的严格镜像：同一套布局与索引，措辞换成认领人视角，页签「我的认领」为选中态。只画两态：C① 双方均未确认 → 可「去确认交接」；C② 仅对方已确认 → 可「我已接收」。<b>「已通过 · 仅自己已确认」在本屏同样只读、无按钮</b>（B 那一半已写进 <code>claimantConfirmedAt</code>）。<b>C③ 是半结案</b>：双方时间戳都在、帖子还没收尾，卡片给「补完结案」（带原编号重放）而不是「我已接收」。<b>认领人视角不显示核验回答原文</b>——服务端把 <code>evidence</code> 投影为空字符串（<code>claims.ts:50</code>），所以任何预填都做不到，任何回显都不成立。</p>
 
   <div class="nav"><div class="nav-title">我的失物招领</div><div class="nav-sub">发布与认领都在这里跟进</div></div>
   <div class="tab-line"><div class="tab">我的发布（6）</div><div class="tab on">我的认领（4）</div></div>
@@ -38,6 +38,19 @@
   </div>
   <div class="state-note">卡片直点「我已接收」与进 23 屏态 ③ 的 B 视角再点（同一底层状态：<code>ownerConfirmedAt</code> 非空、<code>claimantConfirmedAt</code> 为空），写的是同一个 <code>claimantConfirmedAt</code>，不产生第二条申请；成功即落 24 屏态 ⑤ 已结案。</div>
 
+  <div class="screen-tag">态 C③ · 已通过 · 双方都已确认、结案未完成（半结案）</div>
+  <div class="card pending-verify">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-warn">结案未完成</span></div>
+    <div class="card-title">在食堂捡到一副耳机</div>
+    <div class="card-desc">双方都已确认，结案还没完成（帖子仍停在待核验）。原操作编号已从服务端认回。</div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>发布者已确认交付</strong> · 11-24</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>你已确认接收</strong> · 11-24</span></div>
+    </div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">补完结案</div><div class="mini-btn mini-ghost">刷新核对结果</div></div>
+  </div>
+  <div class="state-note">这张卡片是 23 屏态 ④′ 的列表入口。<b>它必须跨重进成立</b>：编号不在页面内存里，而是按「类型=确认 / 帖子 / 申请 / 本侧编号」从服务端恢复清单认回来。卡片上的「补完结案」与交接页的「补完结案」是同一件事、同一个编号，<b>不做第二次记账</b>；成功后本卡片换成「已完成」，帖子收成已结案。判据是「双方时间戳都在 且 未收尾」，<b>不是</b>「申请仍是 accepted 就给按钮」——后者会让单方确认的正常态也长出这个入口。</div>
+
   <div class="divider"></div>
 
   <div class="state-note"><b>紧凑状态索引 · 其余状态各一行（状态 + 去向）</b></div>
@@ -58,6 +71,8 @@
     <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
     <tr><td>去确认交接</td><td>B</td><td>态 C①（双方未确认）</td><td>22 屏态 ②，主按钮「我已接收」</td></tr>
     <tr><td>我已接收</td><td>B</td><td>态 C②（仅对方已确认）</td><td>写 <code>claimantConfirmedAt</code> → 24 屏态 ⑤</td></tr>
+    <tr><td>补完结案</td><td>B</td><td>态 C③（半结案，可跨重进）</td><td>带原编号重放 <code>confirmHandover</code> → 24 屏态 ⑤</td></tr>
+    <tr><td>刷新核对结果</td><td>B</td><td>态 C③</td><td>只读核对（<code>checkWrite</code>），不改库</td></tr>
     <tr><td>查看详情 / 查看帖子</td><td>B</td><td>态 C①② 卡片</td><td>16 屏状态 B；已通过后进 22、23 屏只读</td></tr>
     <tr><td>补充核验信息</td><td>B</td><td>「需补充」卡片（20 屏状态 A）</td><td>20 屏状态 B，表单默认留空</td></tr>
     <tr><td>我的发布 页签</td><td>A/B</td><td>页头 tab-line</td><td>我的发布（26 屏）</td></tr>

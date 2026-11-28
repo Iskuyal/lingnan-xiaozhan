@@ -726,7 +726,12 @@ export async function cancelClaim(db: Db, openid: string, claimId: string, ctx: 
     const postAfterRead = await readPostStrict(db, claim.postId);
     // 读彻底失败时连「要不要给发布者视图」都判不出来:按非帖主投影,不泄露私密原文。
     if (postAfterRead.state === 'error') {
+      // **这一步之前已经写了库**(`completeSettlementFromClaim` 把结案补完了)。
+      // 读帖失败只影响「能不能给发布者视图」,不影响「库已经变了」这个事实——
+      // 响应必须照旧带 `settledByServer`,否则页面把它渲染成「未提交 · 需修改」,
+      // 用户会以为取消没生效、还该去改内容重交,而库里其实已经结案。
       return fail('conflict', '双方已确认交接,这条申请不能再取消', {
+        settledByServer: true,
         claim: after === null ? undefined : claimView(after, false),
       });
     }
@@ -870,13 +875,22 @@ async function cancelAcceptedClaim(
   if (afterRead.state === 'error') {
     // 确定未写:这次取消一步都没落库,占位可以放心收掉。
     if (write !== null) await abortWrite(db, write.key);
-    return fail('internal', '暂时无法核对交接结果，请稍后重试');
+    // **但上面的对账可能已经改了帖。** 假结案被退回可流转态、或真实的结案被补完,
+    // 都是这一轮写进库的确定事实。响应必须把它说出来,否则页面只能说「结果不明」,
+    // 用户重读时突然发现帖子已不在结案态,却没有任何解释。
+    return fail('internal', '这次取消没有提交。原帖的结案状态已按最新事实对齐（可能已退出结案、也可能已补完结案），请刷新后重试', {
+      reconciled: true,
+      state: 'unknown',
+    });
   }
   const after = afterRead.state === 'found' ? afterRead.claim : null;
   const postAfterRead = await readPostStrict(db, claim.postId);
   if (postAfterRead.state === 'error') {
     if (write !== null) await abortWrite(db, write.key);
-    return fail('internal', '暂时无法核对交接结果，请稍后重试', {
+    // 取消本身没落库(确定没写),但对账已经动过帖子:同样要把这次状态变更说出来。
+    return fail('internal', '这次取消没有提交。原帖的结案状态已按最新事实对齐（可能已退出结案、也可能已补完结案），请刷新后重试', {
+      reconciled: true,
+      state: 'unknown',
       claim: after === null ? undefined : claimView(after, false),
     });
   }
@@ -1225,10 +1239,14 @@ async function finishReplay(
     });
   }
   // 收尾必须也是幂等的:该关的关掉、已关的跳过。
+  // 重放是「槽位/同帖收尾失败」唯一的可验证恢复路径,所以缺口也要如实带出。
   await releaseSlot(db, slotIdOf(postId, fresh.claimantOpenId));
-  await closeOtherClaims(db, postId, claimId, now);
+  const replayPending = await closeOtherClaims(db, postId, claimId, now);
   const settledClaim = await readClaim(db, claimId);
-  return ok({ claim: claimView(settledClaim ?? fresh, isOwner), duplicate: true });
+  return ok(withPendingCloseout(
+    { claim: claimView(settledClaim ?? fresh, isOwner), duplicate: true },
+    replayPending,
+  ));
 }
 
 /**
@@ -1333,9 +1351,22 @@ async function attemptConfirm(
   }
   if (claim.status !== 'accepted') {
     // 帖子已由别的申请结案时,这条申请会被关成 cancelled:如实告知,不返回成功。
+    //
+    // **这一支才是结案当下最常见的落败路径**:赢家结案时 `closeOtherClaims` 已经把本条
+    // 收成 `cancelled`,于是输家下一次确认在这里就被拦住。输家的申请已经是终态(库确实
+    // 变了),所以响应要带 `settledByServer`:页面据此刷新终态并解锁,而不是把它渲染成
+    // 「未提交 · 需修改」。槽位在这里也补释放一次——赢家那一步可能没跑完。
     const postNow = await readPost(db, postId);
     if (postNow !== null && postNow.status === 'resolved') {
-      return { kind: 'done', response: fail('conflict', '帖子已由另一条申请结案') };
+      await releaseSlot(db, slotIdOf(postId, claim.claimantOpenId));
+      const latest = await readClaim(db, claimId);
+      return {
+        kind: 'done',
+        response: fail('conflict', '帖子已由另一条申请结案', {
+          settledByServer: true,
+          claim: claimView(latest ?? claim, isOwner),
+        }),
+      };
     }
     return { kind: 'done', response: fail('conflict', '只有已通过的申请可以确认交接') };
   }
@@ -1350,7 +1381,19 @@ async function attemptConfirm(
   // 帖子已被另一条申请结案:本条不得再往前走。
   const alreadyResolvedBy = typeof post.resolvedClaimId === 'string' ? post.resolvedClaimId : '';
   if (alreadyResolvedBy !== '' && alreadyResolvedBy !== claimId) {
-    return { kind: 'done', response: fail('conflict', '帖子已由另一条申请结案') };
+    // **这是「落败」的另一个入口,处理必须与抢名额失败那一刻完全一致。**
+    // 帖子在进门之前就已经由别人结案:本条要收成终态、槽位要释放,否则该认领人
+    // 再也申请不了这条帖,而他的申请已是终态、页面没有任何入口能自愈。
+    await closeLosingClaim(db, claimId, claim.version, now);
+    await releaseSlot(db, slotIdOf(postId, claim.claimantOpenId));
+    const losing = await readClaim(db, claimId);
+    return {
+      kind: 'done',
+      response: fail('conflict', '帖子已由另一条申请结案', {
+        settledByServer: true,
+        claim: claimView(losing ?? claim, isOwner),
+      }),
+    };
   }
 
   // 同一方重复确认:已写过就不再写,保持时间戳与版本不变(幂等重放)。
@@ -1411,8 +1454,21 @@ async function attemptConfirm(
       ownsClose = true;
     } else if (latestPost !== null && latestPost.status === 'resolved') {
       // 被别人结案:本条申请收成 cancelled,不同步成 completed。
+      //
+      // **槽位与标记都不能省。** 只收申请不释槽位,该认领人从此再也申请不了这条帖——
+      // 而他的申请已是终态,页面没有任何入口能自愈。响应也必须表态「这次拒绝同时改了库」:
+      // 本条被收成终态是确定事实,页面据此刷新终态并解锁,而不是渲染成「未提交 · 需修改」
+      // (那张脸的含义是「内容确定没写库,改完重交」)。
       await closeLosingClaim(db, claimId, current.version, now);
-      return { kind: 'done', response: fail('conflict', '帖子已由另一条申请结案') };
+      await releaseSlot(db, slotIdOf(postId, current.claimantOpenId));
+      const losing = await readClaim(db, claimId);
+      return {
+        kind: 'done',
+        response: fail('conflict', '帖子已由另一条申请结案', {
+          settledByServer: true,
+          claim: claimView(losing ?? current, isOwner),
+        }),
+      };
     } else if (latestPost !== null && (latestPost.deleted === true || latestPost.status === 'closed')) {
       // 关闭/删除赢了:确认必须失败,申请不得 completed。
       return { kind: 'done', response: fail('conflict', '帖子状态已变化，请刷新后重试') };
@@ -1445,10 +1501,14 @@ async function attemptConfirm(
 
   await releaseSlot(db, slotIdOf(postId, current.claimantOpenId));
   // 同帖其它已通过/待处理申请一并关闭:一帖只对应一条结案申请。
-  await closeOtherClaims(db, postId, claimId, now);
+  // 没收掉的要在响应里如实带出——见 `closeOtherClaims` 的返回值说明。
+  const pendingCloseout = await closeOtherClaims(db, postId, claimId, now);
   const finalClaim = await readClaim(db, claimId);
   await record(db, { actorOpenId: openid, action: 'confirmHandover', postId, claimId, summary: '双方确认,结案' });
-  return { kind: 'done', response: ok({ claim: claimView(finalClaim ?? current, isOwner) }) };
+  return {
+    kind: 'done',
+    response: ok(withPendingCloseout({ claim: claimView(finalClaim ?? current, isOwner) }, pendingCloseout)),
+  };
 }
 
 /** 落败申请收成 cancelled(条件更新,不覆盖别的终态)。 */
@@ -1462,32 +1522,55 @@ async function closeLosingClaim(db: Db, claimId: string, version: number, now: n
   }
 }
 
+/** 把「还没收掉的同帖申请」挂进成功响应(`pendingCloseout`),空清单不出现。 */
+function withPendingCloseout(
+  data: Record<string, unknown>,
+  pendingCloseout: string[],
+): Record<string, unknown> {
+  if (pendingCloseout.length === 0) return data;
+  return { ...data, pendingCloseout };
+}
+
 /**
  * 一帖只对应一条结案申请。
  *
  * 结案名额被某条申请拿下后,同帖其它仍在流转的申请必须一起收成 `cancelled`——
  * 否则它们会一直停在 `accepted`,既让人以为还能交接,又可能被再次推进成第二条 completed。
+ *
+ * **返回没收掉的申请编号。** 每一步都是条件更新,可能命中 0 行(同秒被别人改过版本),
+ * 也可能抛错;把「收尾缺口」吞掉,结案响应就会与库内实况不一致:帖子已结案、另一条申请
+ * 仍显示「已通过」,双方界面都以为还能交接。调用方把这份清单写进响应(`pendingCloseout`),
+ * 于是「还没收掉」这件事可观察、可复验;下次带原编号重放会再收一遍(幂等)。
  */
-async function closeOtherClaims(db: Db, postId: string, winnerClaimId: string, now: number): Promise<void> {
+async function closeOtherClaims(db: Db, postId: string, winnerClaimId: string, now: number): Promise<string[]> {
   let rows: (ClaimRecord & { _id: string })[] = [];
   try {
     const result = await db.collection(CLAIMS).where({ postId }).get();
     rows = result.data as (ClaimRecord & { _id: string })[];
   } catch {
-    return;
+    // 连读都失败:这一轮一条也没收,但「谁还没收」同样判不出来——不谎报缺口,
+    // 下一次重放会把这件事重做一遍。
+    return [];
   }
+  const pending: string[] = [];
   for (const row of rows) {
     if (row.claimId === winnerClaimId) continue;
     if (!isClaimActive(row.status)) continue;
     try {
-      await db.collection(CLAIMS).where({ claimId: row.claimId, status: row.status, version: row.version }).update({
+      const closed = await db.collection(CLAIMS).where({ claimId: row.claimId, status: row.status, version: row.version }).update({
         data: { status: 'cancelled', reviewerNote: '帖子已由另一条申请结案', version: row.version + 1, updatedAt: now },
       });
+      if (closed === undefined || closed.stats === undefined || closed.stats.updated !== 1) {
+        // 命中 0 行:这一条没被收掉,如实记账,不当成功。
+        pending.push(row.claimId);
+      }
     } catch {
-      // 单条收尾失败不阻断结案本身。
+      // 单条收尾失败不阻断结案本身,但必须出现在缺口清单里。
+      pending.push(row.claimId);
     }
     await releaseSlot(db, slotIdOf(postId, row.claimantOpenId));
   }
+  return pending;
 }
 
 /**
@@ -1590,6 +1673,100 @@ async function ensurePostResolved(db: Db, postId: string, claimId: string, now: 
  * 只返回本人申请;核验回答原文不回声(服务端投影为空),帖子只带标题/状态/类别三个
  * 公开字段,便于列表直接渲染。终态申请保留在列表里,否则用户会以为申请丢了。
  */
+/**
+ * 可恢复的确认操作（设计 23 屏态 ④′ / 27 屏态 C③ 的服务端依据）。
+ *
+ * 为什么必须由服务端给：半结案的收敛只能**带原编号**重放 `confirmHandover`。编号原本只活在
+ * 页面内存里（`clientToken` / `pendingWrite`），退出重进就没了——「补完结案」按钮还在，
+ * 点了却读不到编号，一次服务端调用都发不出去，申请永远停在 `accepted`、帖子永远停在
+ * `verifying`。所以恢复项按「本侧」从业务行上认回来：
+ *
+ * - 认领人：编号在 `claimantConfirmToken`；
+ * - 帖主：编号在 `ownerConfirmToken`（申请行不记帖主，归属回查帖子的 `ownerOpenId`）。
+ *
+ * 这就是「每次恢复都绑定**原操作类型、编号、帖子和申请**」——四项一起给，页面既不能拿它
+ * 去凑另一次操作，也不能换个新编号当成新的一次确认（那会撞「本侧已确认」的幂等分支，
+ * 看着像成功却什么都不推进，且原编号从此再也查不到）。
+ *
+ * **只报真正可补完的那一态**：申请 `accepted`、双方确认都在、帖子还没由本条结案。
+ * 单方确认的正常态**不**出现——那种态本来就该等对方，给了「补完」入口会让每次正常确认
+ * 都多点一次核对。
+ *
+ * 只读：这里一次写库都没有。收敛仍然只走带原编号的 `confirmHandover` 重放。
+ */
+export async function listPendingRecoveries(db: Db, openid: string): Promise<LostFoundResponse> {
+  if (typeof openid !== 'string' || openid.trim() === '') return fail('forbidden', '无法取得用户身份');
+
+  // 认领人视角：自己名下的申请；帖主视角：自己帖子下的申请。两条都要取，按侧投影。
+  const mineAsClaimant = await db.collection(CLAIMS).where({ claimantOpenId: openid }).get()
+    .then((result: { data: unknown }) => result.data as (ClaimRecord & { _id: string })[])
+    .catch(() => null);
+  const mineAsOwner = await db.collection(POSTS).where({ ownerOpenId: openid }).get()
+    .then((result: { data: unknown }) => result.data as Record<string, unknown>[])
+    .catch(() => null);
+  // 读失败与「没有可恢复项」不是一回事：前者会让用户以为结案已经好了。
+  if (mineAsClaimant === null || mineAsOwner === null) {
+    return fail('internal', '暂时无法读取待补完的确认，请稍后重试');
+  }
+
+  const claimsById = new Map<string, ClaimRecord & { _id: string }>();
+  for (const claim of mineAsClaimant) claimsById.set(claim.claimId, claim);
+
+  const ownerPosts = new Map<string, Record<string, unknown>>();
+  for (const post of mineAsOwner) {
+    const postId = typeof post.postId === 'string' ? post.postId : '';
+    if (postId === '') continue;
+    ownerPosts.set(postId, post);
+    // 帖主名下的申请要从帖子里反查：申请行上没有帖主字段。
+    const listed = await db.collection(CLAIMS).where({ postId }).get()
+      .then((result: { data: unknown }) => result.data as (ClaimRecord & { _id: string })[])
+      .catch(() => null);
+    if (listed === null) return fail('internal', '暂时无法读取待补完的确认，请稍后重试');
+    for (const claim of listed) claimsById.set(claim.claimId, claim);
+  }
+
+  const recoveries: Record<string, unknown>[] = [];
+  for (const claim of claimsById.values()) {
+    if (claim.status !== 'accepted') continue;
+    // **单方确认不是半结案**：结案本来就还没到最后一步，不该长出入口。
+    if (!settledInFact(claim)) continue;
+
+    const isClaimant = claim.claimantOpenId === openid;
+    const post = ownerPosts.get(claim.postId) ?? await readPost(db, claim.postId);
+    if (post === null || post.deleted === true) continue;
+    const isOwner = post.ownerOpenId === openid;
+    if (!isClaimant && !isOwner) continue;
+
+    // 帖子已关闭 / 已解案都不是「可补完」：前者这条交接不可能结案，后者是落败
+    // （本条会被收成终态，由核对路径回答，不该再给重放入口）。
+    const postStatus = typeof post.status === 'string' ? post.status : '';
+    if (postStatus === 'closed' || postStatus === 'resolved') continue;
+    const resolvedBy = typeof post.resolvedClaimId === 'string' ? post.resolvedClaimId : '';
+    if (resolvedBy !== '' && resolvedBy !== claim.claimId) continue;
+
+    const token = isClaimant
+      ? (typeof claim.claimantConfirmToken === 'string' ? claim.claimantConfirmToken : '')
+      : (typeof claim.ownerConfirmToken === 'string' ? claim.ownerConfirmToken : '');
+    // 没有编号就没有可重放的操作：这条不是「可补完」，而是「本侧这一笔没记编号」。
+    if (token === '') continue;
+
+    recoveries.push({
+      // 四元组：操作类型 / 编号 / 帖子 / 申请，一项都不能少。
+      kind: 'confirm',
+      clientToken: token,
+      postId: claim.postId,
+      claimId: claim.claimId,
+      side: isClaimant ? 'claimant' : 'owner',
+      claimStatus: claim.status,
+      postStatus,
+      bothConfirmed: true,
+    });
+  }
+
+  recoveries.sort((a, b) => String(a.claimId).localeCompare(String(b.claimId)));
+  return ok({ recoveries });
+}
+
 export async function getMyClaims(db: Db, openid: string): Promise<LostFoundResponse> {
   if (typeof openid !== 'string' || openid.trim() === '') return fail('forbidden', '无法取得用户身份');
   const result = await db.collection(CLAIMS).where({ claimantOpenId: openid }).get();

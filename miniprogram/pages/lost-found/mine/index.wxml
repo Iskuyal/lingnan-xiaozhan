@@ -105,8 +105,7 @@
           <block wx:elif="{{handoverOf[item.claimId] === 'confirm'}}">发布者已通过你的核验。双方都还没确认交接，进交接页可以确认接收。</block>
           <block wx:elif="{{item.claimantConfirmedAt !== null}}">你已确认接收，等待发布者确认交付。</block>
           <block wx:else>核验已通过。</block>
-        </view>
-        <view wx:elif="{{item.status === 'completed'}}" class="card-desc">双方已确认交接，帖子已结案。</view>
+        </view>        <view wx:elif="{{item.status === 'completed'}}" class="card-desc">双方已确认交接，帖子已结案。</view>
         <view wx:elif="{{item.status === 'cancelled'}}" class="card-desc">这条申请已取消。</view>
         <view wx:else class="card-desc">已提交核验，等待发布者复核。</view>
 
@@ -123,6 +122,18 @@
             data-claim-id="{{item.claimId}}"
             catchtap="openClaimHandover"
           >补充核验信息</button>
+          <!--
+            半结案(态 C③):双方都已确认、帖子还没收尾。这里给的是「补完结案」而不是
+            「我已接收」——本侧已确认过,再点会撞幂等分支。编号由服务端恢复清单认回,
+            所以退出重进之后这一支仍然成立。
+          -->
+          <button
+            wx:elif="{{item.status === 'accepted' && item.ownerConfirmedAt !== null && item.claimantConfirmedAt !== null && recoveryOf[item.claimId]}}"
+            class="mini-btn mini-primary"
+            data-post-id="{{item.postId}}"
+            data-claim-id="{{item.claimId}}"
+            catchtap="replayFromCard"
+          >补完结案</button>
           <!-- 双方均未确认:先进交接页看双方进度,由那页的按钮写入 -->
           <button
             wx:elif="{{item.status === 'accepted' && handoverOf[item.claimId] === 'confirm' && item.ownerConfirmedAt === null}}"

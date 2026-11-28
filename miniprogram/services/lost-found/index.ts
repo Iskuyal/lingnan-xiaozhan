@@ -16,8 +16,8 @@ import {
 } from './types';
 
 export { POST_CATEGORIES, POST_TIME_SLOTS, TIME_SLOT_OPTIONS, LOCATION_AREAS, DATE_RANGE_OPTIONS } from './types';
-export { settlementOfResult } from './types';
-export type { SettlementSnapshot } from './types';
+export { settlementOfResult, recoveriesOf, isReconciled } from './types';
+export type { SettlementSnapshot, PendingRecovery } from './types';
 
 export const LOST_FOUND_FUNCTION = 'lost-found';
 
@@ -333,6 +333,16 @@ export async function listClaimsForPost(postId: string): Promise<LostFoundResult
 /** 我的认领:认领人重进查状态的唯一入口(设计 27 屏)。 */
 export async function getMyClaims(): Promise<LostFoundResult> {
   return call('getMyClaims', {});
+}
+
+/**
+ * 可补完的确认操作(半结案恢复)。
+ *
+ * 退出重进之后页面上没有任何内存编号,而「补完结案」必须带**原编号**重放——所以编号
+ * 只能由服务端按本侧从业务行认回来。只读接口。
+ */
+export async function pendingRecovery(): Promise<LostFoundResult> {
+  return call('listPendingRecoveries', {});
 }
 
 export async function deletePost(postId: string): Promise<LostFoundResult> {

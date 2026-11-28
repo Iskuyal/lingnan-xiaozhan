@@ -18,9 +18,12 @@ import {
   getMyClaims,
   getPost,
   isUnknownFailure,
+  isReconciled,
   listClaimsForPost,
   newClientToken,
+  pendingRecovery,
   postOf,
+  recoveriesOf,
   reviewClaim,
   settlementOfResult,
   isSettledByServer,
@@ -176,10 +179,66 @@ Page({
           role: this.data.role === '' ? (isOwner ? 'owner' : 'claimant') : this.data.role,
           postStatusLabel: post === null ? '' : (POST_STATUS_LABEL[post.status] ?? post.status),
         });
-        if (isOwner) return this.loadClaimsForOwner();
-        return this.loadMyClaim();
+        if (isOwner) return this.loadClaimsForOwner().then(() => this.restorePending());
+        return this.loadMyClaim().then(() => this.restorePending());
       })
       .catch((error) => this.setData({ loading: false, error: transportMessage(error) }));
+  },
+
+  /**
+   * 退出重进后把「原来那次确认」认回来（设计 23 屏态 ④′）。
+   *
+   * 为什么需要它:第六轮给半结案态加了「补完结案」按钮,但编号只存在页面内存里
+   * （`clientToken` / `pendingWrite`）。退出重进后两者都是空,`replayConfirm` 读到空编号
+   * **一次服务端调用都不发**——按钮在、点了没反应,申请永远停在 `accepted`、帖子永远停在
+   * `verifying`。恢复必须绑在原操作上,所以由服务端按本侧给出四元组（类型 / 编号 / 帖子 / 申请）,
+   * 这里只把它写进待核对快照。
+   *
+   * **不覆盖已有的进行中操作。** 页面本来就有待核对快照时（发送失败后还没核对完）,那份
+   * 快照比服务端清单更贴近「刚才这一次」,不能被覆盖成同帖的另一笔。
+   *
+   * 恢复项只挑本条页面对应的那一项:同一账号可能有多条半结案,别把另一条的编号绑到本页。
+   */
+  restorePending() {
+    const existing = this.data.pendingWrite;
+    if (existing.kind === 'confirm' && existing.clientToken !== '') return undefined;
+    if (this.data.clientToken !== '') return undefined;
+    return pendingRecovery()
+      .then((result) => {
+        if (!result.ok) {
+          // 恢复清单读失败不该把页面打回错误态:业务内容已经显示出来了,
+          // 只是「补完」入口暂时不可用。如实告知并允许重试。
+          if (result.failureClass === 'forbidden') return;
+          this.setData({ actionError: userMessage(result) });
+          return;
+        }
+        const mine = recoveriesOf(result).filter(
+          (item) => item.claimId === this.data.claimId && item.postId === this.data.postId,
+        );
+        const item = mine.length > 0 ? mine[0] : null;
+        if (item === null) return;
+        this.setData({
+          clientToken: item.clientToken,
+          pendingKind: 'confirm',
+          pendingClaimId: item.claimId,
+          pendingWrite: {
+            kind: 'confirm',
+            clientToken: item.clientToken,
+            postId: item.postId,
+            claimId: item.claimId,
+          },
+          // 半结案:确认已经记下、结案还没落地。这里与核对路径同一口径,
+          // 页面据此显示「结案还没完成」并保留「补完结案」与核对入口。
+          failure: 'pending',
+          settlementPending: true,
+          retryLocked: true,
+        });
+      })
+      .catch(() => {
+        // 恢复清单属于**增强**入口:读失败(含测试桩里没挂这个接口)不该往页面上写错误,
+        // 更不该覆盖同页另一次操作刚给出的结论——业务内容已经显示出来了,只是
+        // 「补完」入口暂时不可用;核对路径仍可由用户手动触发。
+      });
   },
 
   /** 发布者视角:帖内全部申请。 */
@@ -444,6 +503,26 @@ Page({
       .then((result) => {
         if (!isLatest()) return;
         if (!result.ok) {
+          // **对账已经改了帖,但取消没提交。** 帖子可能刚退出结案、也可能刚被补完结案;
+          // 把它渲染成「未提交 · 需修改」会说谎(用户以为该去改内容重交,而状态已经变了),
+          // 只报「结果不明」也不够(用户重读时才发现状态变了,却不知道为什么)。
+          //
+          // **必须排在 `isUnknownFailure` 之前**:服务端给这一支同时带了 `state: 'unknown'`
+          // (取消确实没提交、结果仍待核对),若先命中未知分支,页面只会说「网络中断」,
+          // 把「原帖结案状态已被对齐」这件确定的事实吞掉。
+          if (isReconciled(result)) {
+            this.setData({
+              actionError: userMessage(result),
+              clientToken: '',
+              pendingKind: '',
+              pendingClaimId: '',
+              pendingWrite: { ...NO_PENDING },
+              failure: 'settled',
+              retryLocked: false,
+            });
+            this.refresh();
+            return;
+          }
           // 服务端处理中/状态变化 = 结果未知:保留编号与目标,进待核实并锁住。
           if (isUnknownFailure(result)) {
             this.setData({ actionError: userMessage(result), failure: 'pending', retryLocked: true });
@@ -464,6 +543,7 @@ Page({
             this.refresh();
             return;
           }
+          // `reconciled`(对账已改帖、取消没提交)已在上面统一处理,这里不再重复一支。
           // 服务端明确拒绝:确定没写库,清掉待核实标记,改完可直接重试。
           this.setData({
             actionError: userMessage(result),
@@ -518,6 +598,23 @@ Page({
             this.setData({ actionError: userMessage(result), failure: 'pending', retryLocked: true });
             return;
           }
+          // **确认被拒、但库已经变了。** 「帖子已由另一条申请结案」是最常见的落败路径:
+          // 服务端会把本条申请收成终态、释放槽位,然后如实拒绝这一次确认。它不是
+          // 「未提交 · 需修改」——那张脸意味着「内容确定没写库,改完重交」,而这里既
+          // 改了库,也没有内容可改。走「已按最新状态处理」,并重读让终态落位。
+          if (isSettledByServer(result)) {
+            this.setData({
+              actionError: userMessage(result),
+              clientToken: '',
+              pendingKind: '',
+              pendingClaimId: '',
+              pendingWrite: { ...NO_PENDING },
+              failure: 'settled',
+              retryLocked: false,
+            });
+            this.refresh();
+            return;
+          }
           // 服务端明确拒绝:确定没写库。清掉待核实标记,重读让界面落位。
           this.setData({
             actionError: userMessage(result),
@@ -551,19 +648,29 @@ Page({
    * 而且原编号从此再也查不到。
    *
    * 编号从 `pendingWrite` 取(发送时快照);没有待核对快照时退回页面上的 `clientToken`。
+   * 两者都空时(退出重进)由 `refresh` 从服务端恢复清单认回来,写进同一份快照。
+   *
+   * **目标只认快照,不认 `myClaim`。** 帖主名下可能有多条已通过申请,而 `myClaim` 是「当前
+   * 焦点那条」——读它会把这一次补完写到另一条申请上(实测:两条申请的确认时间戳都被写).
+   * 快照里的帖子与申请是发送那一刻的绑定,换焦点也不该漂移。
    */
   replayConfirm() {
     if (this.data.confirming) return undefined;
     if (this.data.gateBlocked) return undefined;
-    const claim = this.data.myClaim;
-    if (claim === null) return undefined;
     const pending = this.data.pendingWrite;
     const clientToken = pending.kind === 'confirm' && pending.clientToken !== ''
       ? pending.clientToken
       : this.data.clientToken;
     if (clientToken === '') return undefined;
+    const claimId = pending.kind === 'confirm' && pending.claimId !== ''
+      ? pending.claimId
+      : this.data.claimId;
+    const postId = pending.kind === 'confirm' && pending.postId !== ''
+      ? pending.postId
+      : this.data.postId;
+    if (claimId === '' || postId === '') return undefined;
     this.setData({ confirming: true, actionError: '' });
-    return confirmHandover(this.data.postId, claim.claimId, clientToken)
+    return confirmHandover(postId, claimId, clientToken)
       .then((result) => {
         this.setData({ confirming: false });
         if (!result.ok) {

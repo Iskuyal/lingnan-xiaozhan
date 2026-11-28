@@ -128,6 +128,8 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
         return await guard(gate, openid, () => claims.listClaimsForPost(db, openid, String(event.postId ?? '')));
       case 'getMyClaims':
         return await guard(gate, openid, () => claims.getMyClaims(db, openid));
+      case 'listPendingRecoveries':
+        return await guard(gate, openid, () => claims.listPendingRecoveries(db, openid));
       case 'confirmHandover':
         return await guard(gate, openid, () => claims.confirmHandover(
           db, openid, String(event.postId ?? ''), String(event.claimId ?? ''), { now },
