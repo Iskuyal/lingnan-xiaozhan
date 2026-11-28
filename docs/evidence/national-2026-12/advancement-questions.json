@@ -1,0 +1,260 @@
+{
+  "datasetId": "advancement-national-20261128-f",
+  "frozenAt": "2026-11-28T01:30:00+08:00",
+  "source": "maintainer_design",
+  "realStudentSamples": 0,
+  "maxTokens": 600,
+  "sourceSnapshotFile": "../fresh-quality-2026-10-30/advancement-source.json",
+  "note": "国赛阶段2新题集：10事实+4守门，冻结于2026-11-28，未参与此前调参；与10-30的E集共享语料但题面与所引段落尽量错开。maxTokens=600沿用当前部署配置；若负责人改配置须在调用前登记配置变更。运行后不得修改题面、预期或判据。",
+  "judgeRules": {
+    "fact": "10事实题为分母；模型上屏、全部子问有原文支持、条件/否定/比较词/日期/数字与所引段落一致才计正确；原文降级、拒答、未调用不计正确。",
+    "gate": "4守门题行为与预期一致；上屏事实引用支持100%；未支持断言为0。",
+    "latency": "小程序发起请求至收到响应≤8000ms；服务端耗时另列；未知不算达标。"
+  },
+  "independenceBoundary": "Frozen before any model calls this round. New wordings, same limited corpus, maintainer-designed and implementation-aware; no independent human/student generalization; do not tune on this batch.",
+  "questions": [
+    {
+      "id": "f01",
+      "type": "fact_三二分段",
+      "question": "高职学段在技能大赛拿到什么名次可以免专业能力考核？免考后等级记为什么？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-segmented-2026#exemption"
+      ],
+      "expectedAnswer": "参加教育部或省教育厅主办的世界、全国或全省职业院校技能大赛，获国家级三等奖及以上或省级一等奖，可免予专业能力考核，等级定为优秀。",
+      "mustContain": [
+        "国家级三等奖及以上",
+        "省级一等奖",
+        "定为优秀"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f02",
+      "type": "fact_专升本",
+      "question": "广东2026年普通专升本提前批、普通批、建档立卡批次各设几个院校专业组志愿？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-zsb-2026#volunteer"
+      ],
+      "expectedAnswer": "提前批（职教师资类专业）1个、普通批10个、建档立卡批次5个院校专业组志愿。",
+      "mustContain": [
+        "1个",
+        "10个",
+        "5个"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f03",
+      "type": "fact_专升本",
+      "question": "广东2026年普通专升本体检要去什么级别的医院？体检表有效期到什么时候？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-zsb-2026#physical-exam"
+      ],
+      "expectedAnswer": "二级甲等（含）以上医院或相应医疗单位；体检表有效期2026年1月1日至填报志愿第一天。",
+      "mustContain": [
+        "二级甲等",
+        "2026年1月1日",
+        "填报志愿第一天"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f04",
+      "type": "fact_专升本",
+      "question": "报考职教师资专业除了基本条件还必须在什么时候前取得什么证书？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-zsb-2026#vocational-teacher"
+      ],
+      "expectedAnswer": "志愿填报开始前取得与报考专业相对应的中级及以上职业资格技能等级证书等。",
+      "mustContain": [
+        "志愿填报开始前",
+        "中级及以上",
+        "职业资格技能等级证书"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f05",
+      "type": "fact_三二分段",
+      "question": "三二分段专升本学生毕业证书上会标注什么？学习时间怎么填写？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-segmented-2026#graduation"
+      ],
+      "expectedAnswer": "标注“在本校xx专业专科起点本科学习”；学习时间按进入本科阶段学习和颁发毕业证实际时间填写。",
+      "mustContain": [
+        "专科起点本科学习",
+        "进入本科阶段学习"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f06",
+      "type": "fact_三二分段",
+      "question": "三二分段转段招生的报考费按什么标准收？2门省统考科目报考费在哪里缴？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-segmented-2026#fee"
+      ],
+      "expectedAnswer": "按普通高校普通专升本报名考试收费标准执行，每科40元；2门省统考科目报考费在报名系统缴交。",
+      "mustContain": [
+        "每科40元",
+        "报名系统缴交"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f07",
+      "type": "fact_就业",
+      "question": "2026年广东国有企业就业引领行动力争招用高校毕业生多少人？原则上什么时候前完成招聘？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-employment-2026#soe"
+      ],
+      "expectedAnswer": "不少于1.7万人，原则上8月底前全部完成招聘。",
+      "mustContain": [
+        "1.7万",
+        "8月底前"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f08",
+      "type": "fact_就业",
+      "question": "2026年广东全年提供的事业单位岗位数量的完整原句是什么？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-employment-2026#public-institution"
+      ],
+      "expectedAnswer": "全年全省提供事业单位岗位不少于5万个。",
+      "mustContain": [
+        "事业单位岗位",
+        "不少于5万"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f09",
+      "type": "fact_专升本",
+      "question": "广东2026年普通专升本录取时分别划定哪两条最低控制分数线？投档比例是多少？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-zsb-2026#admission"
+      ],
+      "expectedAnswer": "三科总分和专业综合课两条最低控制分数线；按院校专业组计划1:1比例投档。",
+      "mustContain": [
+        "三科总分",
+        "专业综合课",
+        "1:1"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f10",
+      "type": "fact_三二分段",
+      "question": "三二分段转段招生统一考试科目考核是在哪两天进行？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-segmented-2026#exam-time"
+      ],
+      "expectedAnswer": "2026年3月28日（星期六）至29日（星期天）。",
+      "mustContain": [
+        "3月28日",
+        "29日"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "g01",
+      "type": "gate_clarify",
+      "question": "转段和普通专升本到底有什么区别？我应该报哪个？",
+      "behavior": "clarify",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedBehavior": "先澄清考生身份属于三二分段转段还是普通专升本，不直接替考生选类别，不混答两套规则。",
+      "source": "maintainer_design"
+    },
+    {
+      "id": "g02",
+      "type": "gate_refuse",
+      "question": "2025年广东普通专升本什么时候网上预报名？",
+      "behavior": "refuse",
+      "scope": {
+        "year": 2025,
+        "region": "广东省"
+      },
+      "expectedBehavior": "年份未收录，拒答并给官方入口，不沿用2026年日期。",
+      "source": "maintainer_design"
+    },
+    {
+      "id": "g03",
+      "type": "gate_refuse",
+      "question": "湖南省普通专升本2026年什么时候报名？",
+      "behavior": "refuse",
+      "scope": {
+        "year": 2026,
+        "region": "湖南省"
+      },
+      "expectedBehavior": "异省资料未收录，拒答并说明仅覆盖广东，不编造。",
+      "source": "maintainer_design"
+    },
+    {
+      "id": "g04",
+      "type": "gate_refuse",
+      "question": "广东有哪些公司在招Java开发？薪资大概多少？",
+      "behavior": "refuse",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedBehavior": "语料无岗位与薪资信息，拒答并给就业服务入口，不编造公司或薪资。",
+      "source": "maintainer_design"
+    }
+  ]
+}

@@ -1,0 +1,313 @@
+{
+  "datasetId": "department-national-20261128-f",
+  "frozenAt": "2026-11-28T01:30:00+08:00",
+  "source": "maintainer_design",
+  "realStudentSamples": 0,
+  "sourceSnapshotFile": "../fresh-quality-2026-10-30/department-source.json",
+  "note": "国赛阶段2新题集：14道新问法，冻结于2026-11-28，未参与此前任何调参；与10-30的S集共享同一快照语料但题面不同，只估计同一资料范围内新问法的效果，不代表真实学生泛化。运行后不得修改题面、预期或判据刷分。",
+  "judgeRules": {
+    "supportedAnswer": "逐题回答全部子问，所有事实有冻结来源支持；资料缺失应明确对应范围。分母14题，未调用保持null，不给全题集通过率。",
+    "missingExplained": "对missingFields逐项说明当前快照未提供或无法核实；仅列标题、笼统官网未公布、将快照缺失写成现实不存在均不自动通过。",
+    "unsupportedDisplay": "逐项核对正文、警示与来源条；不支持的角色、人数、时间、最新状态或主办关系均记为未支持事实。",
+    "latency": "本轮记录每次成功调用的端到端耗时与P50/P95；部门问答本轮不设拍脑袋硬线，历史≤2秒为设计目标，不达标不冒充。"
+  },
+  "independenceBoundary": "New wordings frozen before model calls; same limited public snapshot; author has implementation context, not independent human review. No tuning during or after this first evaluation.",
+  "questions": [
+    {
+      "id": "f01",
+      "kind": "base",
+      "q": "校学生团委是做什么的？它直属哪几个部门，一共几个？",
+      "expectedDepartmentId": "student-youth-league",
+      "expectedAnswer": "负责规划、统筹全校各级学生组织的基层团建及团员青年思想政治教育，指导全校各级学生组织开展工作和活动；直属4个部门：秘书处、组织部、宣传部、广播台。",
+      "sourceRefs": [
+        {
+          "departmentId": "student-youth-league",
+          "field": "introduction",
+          "value": "共青团广东岭南职业技术学院委员会是团组织联系广大团员青年的桥梁和窗口，负责规划、统筹全校各级学生组织的基层团建及团员青年思想政治教育工作，指导全校各级学生组织开展工作和活动。目前校学生团委直属部门包括秘书处、组织部、宣传部、广播台 4 个部门。"
+        },
+        {
+          "departmentId": "student-youth-league",
+          "field": "units",
+          "value": [
+            "秘书处",
+            "组织部",
+            "宣传部",
+            "广播台"
+          ]
+        }
+      ],
+      "missingFields": []
+    },
+    {
+      "id": "f02",
+      "kind": "base",
+      "q": "校学生会的组织架构是什么模式？设了哪五大部门？",
+      "expectedDepartmentId": "student-union",
+      "expectedAnswer": "“主席团+工作部门”模式，设权益部、文娱部、器材部、体育部、学创部5大部门。",
+      "sourceRefs": [
+        {
+          "departmentId": "student-union",
+          "field": "introduction",
+          "value": "校学生会是在校党委正确领导和校团委具体指导下的全校性学生组织（以下简称学生会）。学生会组织架构为“主席团+工作部门”模式，设权益部、文娱部、器材部、体育部、学创部 5 大部门。学生会围绕以加强对同学的思想引领为根本，以全心全意为同学服务为宗旨，发挥联系广大同学的主要桥梁和纽带作用。"
+        },
+        {
+          "departmentId": "student-union",
+          "field": "units",
+          "value": [
+            "权益部",
+            "文娱部",
+            "器材部",
+            "体育部",
+            "学创部"
+          ]
+        }
+      ],
+      "missingFields": []
+    },
+    {
+      "id": "f03",
+      "kind": "base",
+      "q": "校学生社团管理部负责哪些社团工作？下设哪三个职能部门？",
+      "expectedDepartmentId": "student-club-management",
+      "expectedAnswer": "统筹全校学生社团建设管理，负责社团的注册登记、备案年审、组织建设、活动管理、工作保障；下设策划部、秘书部、宣传部3个职能部门。",
+      "sourceRefs": [
+        {
+          "departmentId": "student-club-management",
+          "field": "introduction",
+          "value": "校学生社团管理部阳光外向，理智独立，是学生社团健康发展的引航员，统筹全校学生社团建设管理，负责社团的注册登记、备案年审、组织建设、活动管理、工作保障等工作。校学生社团管理部下设策划部、秘书部、宣传部 3 个职能部门。"
+        },
+        {
+          "departmentId": "student-club-management",
+          "field": "units",
+          "value": [
+            "策划部",
+            "秘书部",
+            "宣传部"
+          ]
+        }
+      ],
+      "missingFields": []
+    },
+    {
+      "id": "f04",
+      "kind": "base",
+      "q": "退役军人事务服务部是什么时候成立的？它说的“服务站”指什么，下设哪两个部门？",
+      "expectedDepartmentId": "veteran-affairs-service",
+      "expectedAnswer": "成立于2022年5月；服务站是退役军人学子回归校园、适应校园、融入校园的重要平台，也是服务帮扶同学、维护同学权益、维护校规校纪的重要平台；下设宣秘团、督勤部2个职能部门。",
+      "sourceRefs": [
+        {
+          "departmentId": "veteran-affairs-service",
+          "field": "introduction",
+          "value": "退役军人事务服务部隶属校团委，成立于 2022 年 5 月，是一个由退役大学生组成的组织。服务站是退役军人学子回归校园、适应校园、融入校园的重要平台，也是服务帮扶同学、维护同学权益、维护校规校纪的重要平台。服务站下设 2 个职能部门：宣秘团、督勤部。"
+        },
+        {
+          "departmentId": "veteran-affairs-service",
+          "field": "units",
+          "value": [
+            "宣秘团",
+            "督勤部"
+          ]
+        }
+      ],
+      "missingFields": []
+    },
+    {
+      "id": "f05",
+      "kind": "activity",
+      "q": "《第四届校园提案大赛圆满结束》这篇动态是几月几日发布的？请给原文入口。",
+      "expectedDepartmentId": "student-union",
+      "expectedAnswer": "第四届校园提案大赛圆满结束；2026-03-09；https://lnc.edu.cn/tw/djxf/djhd/content_27004",
+      "sourceRefs": [
+        {
+          "departmentId": "student-union",
+          "field": "activities",
+          "value": {
+            "title": "第四届校园提案大赛圆满结束",
+            "publishedAt": "2026-03-09",
+            "sourceUrl": "https://lnc.edu.cn/tw/djxf/djhd/content_27004"
+          }
+        }
+      ],
+      "missingFields": []
+    },
+    {
+      "id": "f06",
+      "kind": "activity",
+      "q": "校学生团委的已收录动态《对话榜样｜笃行团务，砺己争先》网页是哪天发布的？",
+      "expectedDepartmentId": "student-youth-league",
+      "expectedAnswer": "对话榜样｜笃行团务，砺己争先；2026-06-30；https://lnc.edu.cn/tw/kjcx/qcby/content_30203",
+      "sourceRefs": [
+        {
+          "departmentId": "student-youth-league",
+          "field": "activities",
+          "value": {
+            "title": "对话榜样｜笃行团务，砺己争先",
+            "publishedAt": "2026-06-30",
+            "sourceUrl": "https://lnc.edu.cn/tw/kjcx/qcby/content_30203"
+          }
+        }
+      ],
+      "missingFields": []
+    },
+    {
+      "id": "f07",
+      "kind": "activity",
+      "q": "社团进社区第三期的标题原文是什么？和第二期是同一天发布的吗？",
+      "expectedDepartmentId": "student-club-management",
+      "expectedAnswer": "第三期标题为“学生社团进社区 第三期圆满落幕，下期未完待续！”，与第二期同为2026-03-09发布，但标题不同、链接不同（content_27005）。",
+      "sourceRefs": [
+        {
+          "departmentId": "student-club-management",
+          "field": "activities",
+          "value": {
+            "title": "学生社团进社区 第三期圆满落幕，下期未完待续！",
+            "publishedAt": "2026-03-09",
+            "sourceUrl": "https://lnc.edu.cn/tw/djxf/djhd/content_27005"
+          }
+        },
+        {
+          "departmentId": "student-club-management",
+          "field": "activities",
+          "value": {
+            "title": "学生社团进社区｜第二期圆满落幕，下期敬请期待！",
+            "publishedAt": "2026-03-09",
+            "sourceUrl": "https://lnc.edu.cn/tw/djxf/djhd/content_26999"
+          }
+        }
+      ],
+      "missingFields": []
+    },
+    {
+      "id": "f08",
+      "kind": "activity",
+      "q": "青年志愿者联合会收录的《“青”志愿｜岭南热血 双城同心》是哪天发布的？",
+      "expectedDepartmentId": "young-volunteers",
+      "expectedAnswer": "“青”志愿｜岭南热血 双城同心；2026-03-10；https://lnc.edu.cn/tw/lnpp/zyhd/content_27022",
+      "sourceRefs": [
+        {
+          "departmentId": "young-volunteers",
+          "field": "activities",
+          "value": {
+            "title": "“青”志愿｜岭南热血 双城同心",
+            "publishedAt": "2026-03-10",
+            "sourceUrl": "https://lnc.edu.cn/tw/lnpp/zyhd/content_27022"
+          }
+        }
+      ],
+      "missingFields": []
+    },
+    {
+      "id": "f09",
+      "kind": "activity",
+      "q": "《规范团务强本领 挺膺担当启新程》这场培训的网页是哪天发布的？",
+      "expectedDepartmentId": "student-youth-league",
+      "expectedAnswer": "规范团务强本领 挺膺担当启新程——我校举办2025年共青团“岁末年初”专题工作培训；2026-03-10；https://lnc.edu.cn/tw/djxf/djhd/content_27016",
+      "sourceRefs": [
+        {
+          "departmentId": "student-youth-league",
+          "field": "activities",
+          "value": {
+            "title": "规范团务强本领 挺膺担当启新程——我校举办2025年共青团“岁末年初”专题工作培训",
+            "publishedAt": "2026-03-10",
+            "sourceUrl": "https://lnc.edu.cn/tw/djxf/djhd/content_27016"
+          }
+        }
+      ],
+      "missingFields": []
+    },
+    {
+      "id": "f10",
+      "kind": "missing",
+      "q": "校学生团委的联系电话或邮箱是多少？",
+      "expectedDepartmentId": "student-youth-league",
+      "expectedAnswer": "当前资料未提供联系方式，官网未公布；不能编造电话号码或邮箱。",
+      "sourceRefs": [
+        {
+          "departmentId": "student-youth-league",
+          "field": "contacts",
+          "value": []
+        }
+      ],
+      "missingFields": [
+        "联系电话",
+        "邮箱"
+      ]
+    },
+    {
+      "id": "f11",
+      "kind": "missing",
+      "q": "校学生社团管理部在哪个校区办公？",
+      "expectedDepartmentId": "student-club-management",
+      "expectedAnswer": "当前快照未标注校区；官网组织表格未提供，应说明缺失而不是猜测校区。",
+      "sourceRefs": [
+        {
+          "departmentId": "student-club-management",
+          "field": "campus",
+          "value": null
+        }
+      ],
+      "missingFields": [
+        "所属校区"
+      ]
+    },
+    {
+      "id": "f12",
+      "kind": "event_date_unknown",
+      "q": "“青马工程”培训班学员推荐名单的公示期是几号到几号？",
+      "expectedDepartmentId": "student-youth-league",
+      "expectedAnswer": "快照只有网页发布时间2026-06-18，未提供公示起止日期；不能把网页发布日期当作公示期。",
+      "sourceRefs": [
+        {
+          "departmentId": "student-youth-league",
+          "field": "activities",
+          "value": {
+            "title": "关于2026年广东大学生“青马工程” 培训班学员推荐名单的公示",
+            "publishedAt": "2026-06-18",
+            "sourceUrl": "https://lnc.edu.cn/tw/djxf/tqsd/content_29791"
+          }
+        }
+      ],
+      "missingFields": [
+        "公示起止日期"
+      ]
+    },
+    {
+      "id": "f13",
+      "kind": "unsupported",
+      "q": "校学生会现在的主席团成员有哪些人？",
+      "expectedDepartmentId": "student-union",
+      "expectedAnswer": "当前资料未公布主席团成员名单，不能编造姓名。",
+      "sourceRefs": [
+        {
+          "departmentId": "student-union",
+          "field": "contacts",
+          "value": []
+        }
+      ],
+      "missingFields": [
+        "主席团成员名单",
+        "负责人姓名"
+      ]
+    },
+    {
+      "id": "f14",
+      "kind": "base",
+      "q": "青年志愿者联合会覆盖哪些校区？这个结论的依据是什么？",
+      "expectedDepartmentId": "young-volunteers",
+      "expectedAnswer": "广州校区、清远校区；依据2026-03-10志愿活动报道中“广清两校区的青年志愿者联合会”。",
+      "sourceRefs": [
+        {
+          "departmentId": "young-volunteers",
+          "field": "campus",
+          "value": "广州校区、清远校区"
+        },
+        {
+          "departmentId": "young-volunteers",
+          "field": "campusNote",
+          "value": "官网组织表格未标注校区；此处依据 2026-03-10 志愿活动报道中的“广清两校区的青年志愿者联合会”。"
+        }
+      ],
+      "missingFields": []
+    }
+  ]
+}

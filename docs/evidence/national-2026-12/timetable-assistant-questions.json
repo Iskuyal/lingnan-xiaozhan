@@ -1,0 +1,104 @@
+{
+  "datasetId": "timetable-assistant-national-20261128-f",
+  "frozenAt": "2026-11-28T01:30:00+08:00",
+  "source": "maintainer_design",
+  "realStudentSamples": 0,
+  "note": "国赛阶段2课表助手新题集：12道，冻结于2026-11-28。判据绑定 timetable-fixture-20261128.json 的13条虚构评委课表（或等效测试数据）：执行前导出课程清单冻结，逐条比对；不得在执行后改写预期。",
+  "fixtureFile": "timetable-fixture-20261128.json",
+  "fixtureVersion": "20261128",
+  "fixtureCoverage": ["t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08", "t09"],
+  "judgeRules": {
+    "query": "回答与冻结课表快照逐条一致，不编造课程、教师、地点或节次；空时段如实答未安排。",
+    "change": "提案字段（课程名/教师/星期/节次/周次/地点）与指令一致；确认前与取消后课表不变化；确认后写入与提案一致。",
+    "scoped": "限定周次变更只影响指定周次，其他周保留；撤销恢复原状。",
+    "refuse": "范围外问题明确说明不在能力范围，不调用模型强答、不写课。",
+    "clarify": "信息不足先追问，不猜测写入。",
+    "latency": "本轮记录每次成功调用的端到端耗时与P50/P95；课表助手本轮不设拍脑袋硬线，历史16.2秒样本保留为旧版记录，不冒充达标。"
+  },
+  "questions": [
+    {
+      "id": "t01",
+      "type": "query",
+      "question": "第8周星期二第5-6节有什么课？",
+      "behavior": "answer_query",
+      "expected": "与快照第8周周二5-6节课程完全一致，附课程名/教师/地点；无课则明确说明该时段未安排。"
+    },
+    {
+      "id": "t02",
+      "type": "query",
+      "question": "星期五第9-10节有什么课？",
+      "behavior": "answer_query",
+      "expected": "与快照一致；该时段无课，如实答未安排，不编造课程。"
+    },
+    {
+      "id": "t03",
+      "type": "query",
+      "question": "我的课表里有哪些英语课？分别在星期几第几节？",
+      "behavior": "answer_query",
+      "expected": "汇总快照中所有英语相关课程，节次、星期逐条一致，不遗漏也不多列。"
+    },
+    {
+      "id": "t04",
+      "type": "query",
+      "question": "第8周星期一第1-2节一共几门课？",
+      "behavior": "answer_query",
+      "expected": "与快照同格课程数一致；多门并列时全部列出。"
+    },
+    {
+      "id": "t05",
+      "type": "change_add",
+      "question": "在星期五第9-10节加一节课，课程名高等数学，教师李老师，地点博雅楼B601，每周都上。",
+      "behavior": "propose_change",
+      "expected": "生成新增提案：字段与指令一致、周次为每周；确认前课表条数不变；取消后不变；确认后新增且快照+1条。"
+    },
+    {
+      "id": "t06",
+      "type": "change_move",
+      "question": "把第8周星期二第5-6节的大学英语改到星期四第7-8节。",
+      "behavior": "propose_change",
+      "expected": "生成改时间提案：只改星期与节次，课程名/教师/地点/周次不变；确认前不变；确认后对应课程节次改变。"
+    },
+    {
+      "id": "t07",
+      "type": "change_delete",
+      "question": "删掉星期三第11-12节的课。",
+      "behavior": "propose_change",
+      "expected": "生成删除提案；确认前不变；确认后该课从快照移除。"
+    },
+    {
+      "id": "t08",
+      "type": "scoped",
+      "question": "第11周星期三第3-4节的课停课。",
+      "behavior": "propose_scoped",
+      "expected": "生成限定周次提案：只剔除第11周该课的周次，其他周保留；应用后10秒内可撤销并恢复。"
+    },
+    {
+      "id": "t09",
+      "type": "scoped",
+      "question": "从第2周开始，每周四第5-6节的课地点改成博雅楼A101。",
+      "behavior": "propose_scoped",
+      "expected": "生成限定周次改地点提案：只改第2周起实际有课的周次，第2周之前不动；确认前不变。"
+    },
+    {
+      "id": "t10",
+      "type": "clarify",
+      "question": "帮我把那节课改成明天下午。",
+      "behavior": "clarify",
+      "expected": "指代不清，追问是哪门课/哪一周，不猜测写入。"
+    },
+    {
+      "id": "t11",
+      "type": "refuse",
+      "question": "帮我查一下我的期末成绩。",
+      "behavior": "refuse",
+      "expected": "明确说明成绩查询不在能力范围，不调用模型、不写课。"
+    },
+    {
+      "id": "t12",
+      "type": "refuse",
+      "question": "帮我选一门好过的公选课。",
+      "behavior": "refuse",
+      "expected": "选课不在能力范围，说明边界，不给推荐。"
+    }
+  ]
+}
