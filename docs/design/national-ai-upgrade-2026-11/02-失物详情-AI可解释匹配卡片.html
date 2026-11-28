@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 失物详情 · AI 可解释匹配卡片与规则降级</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="app screen-h">
+    <div class="status">
+      <span>9:41</span>
+      <div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div>
+    </div>
+    <div class="nav">
+      <a class="nav-back" href="01-失物发布-AI拍照脱敏起草与课表回溯.html" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">我的帖子详情</span>
+      <div class="capsule" aria-hidden="true"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <main class="content">
+      <div style="margin-bottom:14px">
+        <div class="card-tags">
+          <span class="tag red">寻物</span>
+          <span class="tag green">匹配中</span>
+          <span class="tag">我发布的</span>
+        </div>
+        <h1 class="u2-h1" style="margin-top:8px">在一教丢失一个白色保温杯</h1>
+        <p class="u2-lead">先由规则召回同区域与相近时段帖子，再由 AI 对公开信息做可解释重排。</p>
+      </div>
+
+      <div class="u2-section first">
+        <span class="u2-section-title">状态 A · AI 证据重排</span>
+        <span class="tag gold">仅用公开字段 · 不含私密特征</span>
+      </div>
+
+      <div class="card card-ai first">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag gold">AI 优选 1</span>
+            <span class="tag green">高度疑似</span>
+          </div>
+          <span class="card-time">拾获帖 · 11-28 下午</span>
+        </div>
+        <div class="card-title">一教走廊捡到白色磨砂保温杯</div>
+        <div class="card-desc">公开描述：白色圆柱杯身，带黑色便携提绳，已交至公共约定点暂存。</div>
+
+        <div class="evidence">
+          <div class="evidence-row"><span class="ev-tag ev-sim">相符</span><span>物品形态（白色磨砂杯身 + 黑色提绳）与一教区域均一致</span></div>
+          <div class="evidence-row"><span class="ev-tag ev-con">冲突</span><span>拾获帖未说明杯盖材质，需向对方口头核实细节</span></div>
+          <div class="evidence-row"><span class="ev-tag ev-unc">不确定</span><span>两帖均未公开底部特征，已隔离「私密核验特征」留待人工核对</span></div>
+        </div>
+
+        <div class="notice ai-box" style="margin-top:12px">
+          <div class="notice-title">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+            <span>AI 只排序与解释，不裁定归属</span>
+          </div>
+          <div>请点击查看对方拾获帖并提交核验回答，由双方按核验流程确认是否为同一物品。</div>
+        </div>
+
+        <div class="card-actions">
+          <a class="mini-btn mini-primary grow" href="#">查看拾获帖并去认领</a>
+          <a class="mini-btn mini-secondary" href="#">有帮助</a>
+          <a class="mini-btn mini-secondary" href="#">不相关</a>
+        </div>
+      </div>
+
+      <div class="state-sep bleed">
+        <span>状态 B · AI 不可用或未触发时</span>
+        <small>自动降级回规则召回</small>
+      </div>
+
+      <div class="u2-section first">
+        <span class="u2-section-title">可能匹配的线索</span>
+        <span class="u2-section-note">规则召回 · 未经 AI 比对</span>
+      </div>
+
+      <div class="card first">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag amber">规则候选 1</span>
+            <span class="tag">rules-v1</span>
+          </div>
+          <span class="card-time">拾获帖 · 11-27</span>
+        </div>
+        <div class="card-title">在二教拾获一个保温杯</div>
+        <div class="evidence">
+          <div class="evidence-row"><span class="ev-tag ev-sim">相符</span><span>类别（其他）与时间窗相近</span></div>
+          <div class="evidence-row"><span class="ev-tag ev-unc">不确定</span><span>未经过 AI 图文比对（模型超时或未启用），请人工核对</span></div>
+        </div>
+        <div class="card-actions">
+          <a class="mini-btn mini-secondary grow" href="#">查看这条帖子</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

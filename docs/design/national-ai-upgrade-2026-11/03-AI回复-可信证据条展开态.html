@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 AI 回复 · 可信证据条展开态</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="app screen-h">
+    <div class="status">
+      <span>9:41</span>
+      <div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div>
+    </div>
+    <div class="nav">
+      <a class="nav-back" href="#" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">升学与部门问答</span>
+      <div class="capsule" aria-hidden="true"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="u2-kicker">可信 AI 透明卡片 · 统一交互契约</div>
+        <h1 class="u2-h1">每条回答都带证据与检测状态。</h1>
+      </div>
+
+      <div class="bubble-me">专升本建档立卡考生有什么招生政策？</div>
+
+      <div class="bubble-ai">
+        <div class="card-top">
+          <span class="tag gold">引用核对通过</span>
+          <span class="card-time">端到端 2.4s</span>
+        </div>
+        <div class="bubble-ai-body">
+          根据已收录的广东省教育考试院招生政策原文，建档立卡贫困家庭毕业生可报考单列计划的「建档立卡考生」批次，具体招生院校与专业计划以当年省招生办公布为准。
+        </div>
+
+        <div class="trust-bar" aria-label="可信证据摘要">
+          <span class="trust-bar-left">
+            <svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>依据 2 条官方原文 · 内容安全已检 · 2.4s</span>
+          </span>
+          <span class="trust-toggle">收起出处 ▴</span>
+        </div>
+
+        <div class="trust-drawer">
+          <div class="source-item">
+            <div class="source-title">《广东省 2026 年普通高校专升本招生工作规定》</div>
+            <div class="source-meta">发布：广东省教育考试院 · 适用 2026 年 · 段落 #P-04</div>
+            <div class="source-quote">原文摘录：“省招生委员会在普通专升本招生中继续实施专项计划，招收原建档立卡贫困家庭高职（专科）毕业生……”</div>
+          </div>
+          <div class="source-item">
+            <div class="source-title">《普通专升本报名条件与批次说明》</div>
+            <div class="source-meta">发布：学校就业与升学指导专栏 · 核查 2026-09-29</div>
+            <div class="source-quote">原文摘录：“招生专业计划及报考资格审核办法以当年省级招生机构正式通知为准。”</div>
+          </div>
+          <a class="mini-btn mini-secondary" href="#">复制官方原文链接核对</a>
+        </div>
+      </div>
+
+      <div class="state-sep bleed">
+        <span>状态 B · 未经检测或引用降级态</span>
+        <small>绝不把跳过画成已核验</small>
+      </div>
+
+      <div class="bubble-ai" style="margin-top:0">
+        <div class="card-top">
+          <span class="tag amber">原文降级摘录</span>
+          <span class="card-time">端到端 1.8s</span>
+        </div>
+        <div class="bubble-ai-body">
+          这条回答没能完全核对上官方原文的日期与条件出处，服务端已拦截模型改写，改为直接展示检索到的官方原文摘录供参考。
+        </div>
+
+        <div class="trust-bar warn" aria-label="未核验提示">
+          <span class="trust-bar-left">
+            <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.6 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/></svg>
+            <span>未通过引用核对（已退回原文）· 安全通道：已检</span>
+          </span>
+          <span class="trust-toggle">展开原文 ▾</span>
+        </div>
+      </div>
+
+      <div class="notice amber-border">
+        <div class="notice-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span>诚实边界约定</span>
+        </div>
+        <div>若服务端内容安全未真正执行（如审核通道关闭或降级放行），此处也会明确提示「本轮回答未经内容安全检测，请谨慎参考」。</div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>04 校园 · AI 可信与成本看板</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="app screen-h">
+    <div class="status">
+      <span>9:41</span>
+      <div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div>
+    </div>
+    <div class="nav">
+      <a class="nav-back" href="#" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">AI 服务透明度与用量</span>
+      <div class="capsule" aria-hidden="true"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="u2-kicker">工程护城河 · 只读聚合看板</div>
+        <h1 class="u2-h1">可控、可核对、可降级。</h1>
+        <p class="u2-lead">实时读取 ai 云函数月度汇总（usage 动作），不含任何学生个人数据。</p>
+      </div>
+
+      <div class="hero-cost">
+        <div class="hero-cost-top">
+          <span class="tag green">月度成本硬熔断 · 正常</span>
+          <span style="font-size:12px;opacity:.8">2026-11</span>
+        </div>
+        <div class="hero-cost-num">¥0.12<small>/ 上限 ¥50.00</small></div>
+        <div class="meter"><span class="meter-fill" style="width:8%"></span></div>
+        <div class="hero-cost-foot">达到 ¥40.00 触发告警线；超过 ¥50.00 自动拒止后续调用，返回额度用尽分类并引导手工兜底。</div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">本月模型/审核调用</div>
+          <div class="kpi-val">613 次</div>
+          <div class="kpi-sub">含内容安全子调用与记账闸门保护</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">内容安全策略</div>
+          <div class="kpi-val">Fail-Closed</div>
+          <div class="kpi-sub">默认微信通道 + 第三方双适配器可切换</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">防幻觉硬约束</div>
+          <div class="kpi-val">100% 绑定</div>
+          <div class="kpi-sub">升学/答辩强制出处核验，失真即退回</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">失败分类兜底</div>
+          <div class="kpi-val">6 类独立</div>
+          <div class="kpi-sub">超时/违规/额度/出处错各自给不同出口</div>
+        </div>
+      </div>
+
+      <div class="u2-section">
+        <span class="u2-section-title">产品内 AI 落点与降级矩阵</span>
+        <span class="u2-section-note">5 个业务落点</span>
+      </div>
+
+      <div class="card first">
+        <div class="kv">
+          <span class="key">部门问答</span>
+          <span class="val">动态 RAG 注入 · 无资料直说未公布</span>
+        </div>
+        <div class="kv">
+          <span class="key">升学与实习</span>
+          <span class="val">原文逐句校验 · 失败退回原句摘录</span>
+        </div>
+        <div class="kv">
+          <span class="key">课表截图识别</span>
+          <span class="val">分带并行 + 校对草稿 · 失败退 Excel/手工</span>
+        </div>
+        <div class="kv">
+          <span class="key">课表助手</span>
+          <span class="val">限定周次原子拆分 + 10 秒撤销</span>
+        </div>
+        <div class="kv">
+          <span class="key">失物招领（新增）</span>
+          <span class="val">拍照脱敏起草 + 可解释匹配 · 失败退规则</span>
+        </div>
+      </div>
+
+      <div class="card-actions" style="border-top:0;padding-top:0;margin-top:14px">
+        <a class="btn secondary" href="#">刷新实时用量</a>
+      </div>
+
+      <div class="provenance">
+        <div>学生参赛作品 · 只读聚合统计（演示数值与真实调用分开标注）</div>
+        <div>数据来源：cloudfunctions/ai usage 接口 · 密钥不进小程序端</div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
