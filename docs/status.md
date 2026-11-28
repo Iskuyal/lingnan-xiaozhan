@@ -1,5 +1,9 @@
 # 项目当前状态
 
+## 2026年11月28日 阶段1基线核验（定时任务 08:00）
+
+按计划「同步前置」复核：`git fetch` 因本机网络重置失败，改用 GitHub API 核对远端 `main` = `e8d758f`，与本地 HEAD 一致（`rev-list --left-right --count` = 0/0），无未推送或待拉取内容。备份可验证：`backup/local-20261127`（`d790773`）、`artifacts/local-20261127.bundle`（32,557,331 字节，`git bundle verify` 通过）、`artifacts/patches/local-20261127.patch`（78,906,421 字节，可解析 25 文件）；[执行计划](planning/national-2026-12-17-plan.md)与 Issue #155 均在。回归：**1032/1032 测试、0 失败 0 跳过**，`npm run typecheck` 通过，`npm run docs:check` 243 篇 / 1653 引用 / 0 错误。定时任务清单 30 条，国赛阶段 11-28 → 12-17 逐日覆盖齐全。本轮未新增真实 AI 调用、未部署、未提交赛事材料。完整证据见 [阶段1基线核验](evidence/national-2026-12/baseline-20261128.md)。
+
 ## 2026年11月28日 阶段2准备（AI首评题集冻结）
 
 国赛阶段2离线准备完成：[阶段2证据目录](evidence/national-2026-12/README.md)已冻结部门问答14题、升学问答10事实+4守门、课表助手12题、截图识别评测计划（字段准确率≥90%）与三份预算文件；时延口径已冻结（升学端到端≤8秒；部门/课表本轮记录P50/P95，不设拍脑袋硬线）。真实模型调用尚未执行：本机无 WECHAT_DEVTOOLS_CLI_TOKEN 与云环境凭证，按目录前置清单待凭证与真实课表截图就绪后执行。为保证首评可执行，已补 13 条课表冻结快照 [timetable-fixture-20261128.json](evidence/national-2026-12/timetable-fixture-20261128.json)，并把 t02/t05 移到周五 9-10 空档；新增 `scripts/national-preflight.cjs` 与 7 项专项测试，`npm run check:national:static` 通过，全量 1032 项测试、类型检查、构建与文档检查通过。未修改题面刷分、未新增真实AI请求。

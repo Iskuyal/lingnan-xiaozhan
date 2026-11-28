@@ -1,5 +1,9 @@
 # 待办总表
 
+## 2026年11月28日 阶段1基线核验
+
+main 与远端一致（`e8d758f`，经 GitHub API 交叉核对；`git fetch` 因本机网络重置失败，下次触发重试）、备份分支与 artifacts 补丁/bundle 可验证、计划文件与 Issue #155 在、1032 项测试与类型检查/文档检查全部通过、阶段定时任务 11-28 → 12-17 齐全。证据见 [baseline-20261128.md](../evidence/national-2026-12/baseline-20261128.md)。**遗留（不变）：** 阶段2真实首评仍需 `WECHAT_DEVTOOLS_CLI_TOKEN`、云函数部署回读、usageSnapshot 登记与真实课表截图；未达标前不宣称 AI 指标通过。
+
 ## 2026年11月28日 阶段2准备
 
 [阶段2证据目录](../evidence/national-2026-12/README.md)已冻结三套新题集（部门14题/升学10事实+4守门/课表助手12题）、截图识别判据（字段准确率≥90%）与三份预算；时延口径已冻结（升学≤8秒，部门/课表记P50/P95）。已补 13 条课表冻结快照 `timetable-fixture-20261128.json` 与 `scripts/national-preflight.cjs`，`npm run check:national:static`、7 项专项测试、全量 1032 项测试、类型检查、构建与文档检查均通过。真实首评仍待 WECHAT_DEVTOOLS_CLI_TOKEN、云函数部署回读、已登记 usageSnapshot 与真实课表截图后按目录前置执行；首评原始结果不修改刷分，未达标缩小主张。
