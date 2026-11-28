@@ -27,6 +27,7 @@ import {
   POST_TYPE_LABEL,
   CLAIM_STATUS_LABEL,
 } from '../../../services/lost-found/index';
+import { formatPostTime } from '../../../services/lost-found/format';
 import { ClaimView, PostView, handoverAction } from '../../../services/lost-found/types';
 
 interface DatasetEvent {
@@ -48,7 +49,9 @@ const EMPTY_CARD_PENDING: CardPending = { claimId: '', postId: '', clientToken: 
 Page({
   data: {
     tab: 'posts' as Tab,
-    posts: [] as PostView[],
+    posts: [] as (PostView & { timeLabel: string })[],
+    postsLoaded: false,
+    claimsLoaded: false,
     claims: [] as ClaimView[],
     loading: false,
     error: '',
@@ -150,7 +153,8 @@ Page({
           this.setData({ loading: false, error: userMessage(result) });
           return;
         }
-        this.setData({ loading: false, gateBlocked: false, posts: postsOf(result) });
+        const posts = postsOf(result).map((post) => ({ ...post, timeLabel: formatPostTime(post.timeRange, post.timeSlot) }));
+        this.setData({ loading: false, gateBlocked: false, posts, postsLoaded: true });
       })
       .catch((error) => this.setData({ loading: false, error: transportMessage(error) }));
   },
@@ -169,7 +173,7 @@ Page({
         const handoverOf: Record<string, string> = {};
         // 这一页永远是认领人视角:本人申请列表,角色固定 claimant。
         for (const claim of claims) handoverOf[claim.claimId] = handoverAction(claim, 'claimant');
-        this.setData({ loading: false, gateBlocked: false, claims, handoverOf });
+        this.setData({ loading: false, gateBlocked: false, claims, handoverOf, claimsLoaded: true });
         // 列表落位之后再认回半结案编号:卡片文案与按钮都依赖它。
         return this.restoreRecoveries();
       })

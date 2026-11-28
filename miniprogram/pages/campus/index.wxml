@@ -38,7 +38,7 @@
       bindtap="openRoute"
       aria-label="失物招领"
     >
-      <view class="u2-icon"><image class="u2-icon-img" src="/assets/lost-found.svg" /></view>
+      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-lf-box.svg" /></view>
       <view class="u2-row-title">失物招领</view>
       <view class="u2-row-sub">发布拾获或丢失信息</view>
     </view>

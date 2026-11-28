@@ -71,7 +71,7 @@ const steps = [
   { name: '同编号交错与回执恢复（20 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-interleave.test.cjs'] },
   { name: '写入操作编号（15 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-token.test.cjs'] },
   { name: '页面行为（23 项）', command: ['node', '--test', 'tests/lost-found-phase2-pages.test.cjs'] },
-  { name: '页面事件与筛选（24 项）', command: ['node', '--test', 'tests/lost-found-phase2-events.test.cjs'] },
+  { name: '页面事件、筛选与 v2 界面', command: ['node', '--test', 'tests/lost-found-phase2-events.test.cjs', 'tests/lost-found-phase2-ui-v2.test.cjs'] },
   { name: '三处确认接入同一核对流程（17 项）', command: ['node', '--test', 'tests/lost-found-phase2-settlement-pages.test.cjs'] },
   { name: '写入与核对的持久化缺口（11 项）', command: ['node', '--test', 'tests/lost-found-phase2-write-durability.test.cjs'] },
   { name: '交接仲裁：先校验后对账（13 项）', command: ['node', '--test', 'tests/lost-found-phase2-handover-arbitration.test.cjs'] },

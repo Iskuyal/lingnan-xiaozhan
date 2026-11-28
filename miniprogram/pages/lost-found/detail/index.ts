@@ -19,6 +19,8 @@ import {
 } from '../../../services/lost-found/index';
 import { MatchView, PostView } from '../../../services/lost-found/types';
 
+import { formatPostTime } from '../../../services/lost-found/format';
+
 interface DatasetEvent {
   currentTarget: { dataset: { id?: string; matchId?: string } };
 }
@@ -32,6 +34,7 @@ Page({
     loading: true,
     error: '',
     statusLabel: '',
+    timeLabel: '',
     typeLabel: '',
     /** 能不能认领:只有拾获帖、且帖子还活跃、且不是本人发的。 */
     canClaim: false,
@@ -78,6 +81,7 @@ Page({
           gateBlocked: false,
           post,
           statusLabel: post === null ? '' : (POST_STATUS_LABEL[post.status] ?? post.status),
+          timeLabel: post === null ? '' : formatPostTime(post.timeRange, post.timeSlot, false),
           typeLabel: post === null ? '' : POST_TYPE_LABEL[post.type],
           canClaim: claimState.canClaim,
           claimBlockedReason: claimState.reason,

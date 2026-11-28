@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>04 发布 · 两段隐私表单</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="app screen-h">
+    <div class="status">
+      <span>9:41</span>
+      <div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div>
+    </div>
+    <div class="nav">
+      <a class="nav-back" href="01-列表-正常与快捷筛选.html" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">发布信息</span>
+      <div class="capsule" aria-hidden="true"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <main class="content with-dock-pad">
+      <div class="page-head" style="margin-bottom:14px">
+        <div class="page-head-main">
+          <div class="u2-kicker">公私分明 · 防冒领</div>
+          <h1 class="u2-h1">写清公开线索与核验特征。</h1>
+        </div>
+      </div>
+
+      <div class="card first">
+        <div class="card-top">
+          <span class="u2-section-title">公开信息</span>
+          <span class="tag">所有人可见</span>
+        </div>
+
+        <div class="field">
+          <div class="field-label">信息类型</div>
+          <div class="seg">
+            <span class="seg-item on">我捡到了</span>
+            <span class="seg-item">我丢了</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span class="req">*</span> 物品类别</div>
+          <div class="chip-row">
+            <span class="chip compact">校园卡</span>
+            <span class="chip compact">证件</span>
+            <span class="chip compact">电子设备</span>
+            <span class="chip compact on">钥匙</span>
+            <span class="chip compact">其他</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span class="req">*</span> 标题</div>
+          <div class="fieldbox">在一教捡到一串钥匙</div>
+          <div class="field-hint">最多 30 字，请勿写手机号或微信号</div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span class="req">*</span> 日期与时段</div>
+          <div class="date-pair">
+            <div class="date-box">
+              <small>开始日期</small>
+              <strong><span>2026-11-25</span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></strong>
+            </div>
+            <div class="date-box">
+              <small>结束日期</small>
+              <strong><span>2026-11-25</span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></strong>
+            </div>
+          </div>
+          <div class="chip-row" style="margin-top:10px">
+            <span class="chip compact">全部时段</span>
+            <span class="chip compact">上午</span>
+            <span class="chip compact">中午</span>
+            <span class="chip compact on">下午</span>
+            <span class="chip compact">晚上</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span class="req">*</span> 地点区域</div>
+          <div class="chip-row" style="margin-bottom:8px">
+            <span class="chip compact on">一教</span>
+            <span class="chip compact">图书馆</span>
+            <span class="chip compact">食堂</span>
+            <span class="chip compact">宿舍区</span>
+          </div>
+          <div class="fieldbox">一教</div>
+          <div class="field-hint">点选快捷片区或手动补充，只到楼宇或片区，不写具体教室与门牌</div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span class="req">*</span> 公开描述</div>
+          <div class="fieldbox textarea">蓝色挂绳，共三把，其中一把是车钥匙。</div>
+          <div class="field-hint">请勿填写手机号、微信号、精确宿舍；联系方式会在发布前被拦截</div>
+        </div>
+      </div>
+
+      <div class="card card-private">
+        <div class="lock-head">
+          <span class="lock-title">
+            <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <span>私密核验特征</span>
+          </span>
+          <span class="tag amber">仅你可见</span>
+        </div>
+        <div class="field">
+          <div class="fieldbox textarea-sm">挂绳内侧写着两个字</div>
+          <div class="field-hint">建议保留至少一个不公开的细节，用于人工核验认领人；不会回传认领人，也不进候选解释。</div>
+        </div>
+      </div>
+
+      <div class="notice info">图片上传在原型验证阶段暂未开放；当前发布仅提交文字信息。</div>
+
+      <div class="check-row" style="margin-top:10px">
+        <span class="check-box checked"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>
+        <span>我确认以上内容不含真实证件号、联系方式与精确位置，并同意仅用于失物匹配与按规则删除。</span>
+      </div>
+    </main>
+
+    <div class="dock">
+      <div class="dock-dual">
+        <a class="btn secondary" href="11-我的-发布列表与状态.html">存草稿</a>
+        <a id="lost-found-publish-submit" class="btn primary" href="07-详情-发布者视角与规则候选.html">发布信息</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

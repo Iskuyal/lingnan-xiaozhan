@@ -34,6 +34,7 @@ import {
   CLAIM_STATUS_LABEL,
   POST_STATUS_LABEL,
 } from '../../../services/lost-found/index';
+import { formatPostTime } from '../../../services/lost-found/format';
 import { ClaimView, LostFoundResult, PostView, handoverAction } from '../../../services/lost-found/types';
 
 interface DatasetEvent {
@@ -85,6 +86,7 @@ Page({
     claimId: '',
     role: '' as Role | '',
     post: null as PostView | null,
+    postTimeLabel: '',
     isOwner: false,
     claims: [] as ClaimView[],
     /** 本角色这条申请的当前状态(认领人视角就一条)。 */
@@ -187,6 +189,7 @@ Page({
           loading: false,
           gateBlocked: false,
           post,
+          postTimeLabel: post === null ? '' : formatPostTime(post.timeRange, post.timeSlot),
           isOwner,
           role: this.data.role === '' ? (isOwner ? 'owner' : 'claimant') : this.data.role,
           postStatusLabel: post === null ? '' : (POST_STATUS_LABEL[post.status] ?? post.status),

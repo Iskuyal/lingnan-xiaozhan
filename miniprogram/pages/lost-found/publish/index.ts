@@ -11,6 +11,7 @@
  * - 存草稿成功后要回填服务端版本,否则紧接着「发布」会撞乐观锁。
  */
 import {
+  LOCATION_AREAS,
   POST_CATEGORIES,
   TIME_SLOT_OPTIONS,
   checkWrite,
@@ -28,7 +29,7 @@ import {
 import { PostType, PostView, TimeSlot } from '../../../services/lost-found/types';
 
 interface DatasetEvent {
-  currentTarget: { dataset: { type?: string; category?: string; slot?: string } };
+  currentTarget: { dataset: { area?: string; type?: string; category?: string; slot?: string } };
 }
 
 interface InputEvent {
@@ -65,6 +66,7 @@ Page({
     timeEnd: '',
     today: todayString(),
     locationArea: '',
+    locationOptions: [...LOCATION_AREAS],
     timeSlot: 'all' as TimeSlot,
     timeSlotOptions: TIME_SLOT_OPTIONS,
     verificationTraits: '',
@@ -176,6 +178,11 @@ Page({
 
   onDescription(event: InputEvent) {
     this.setData({ description: typeof event.detail.value === 'string' ? event.detail.value : '' });
+  },
+
+  pickLocation(event: DatasetEvent) {
+    const area = this.data.locationOptions.find((option) => option === event.currentTarget.dataset.area);
+    if (area !== undefined && !this.data.gateBlocked) this.setData({ locationArea: area });
   },
 
   onLocation(event: InputEvent) {

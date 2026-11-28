@@ -1,96 +1,89 @@
 <view class="page">
-  <view wx:if="{{loading}}" class="empty"><view class="empty-text">正在读取…</view></view>
-
-  <view wx:elif="{{gateBlocked}}" class="page">
-    <view class="nav">
-      <view class="nav-title">失物招领 · 受控体验</view>
-      <view class="nav-sub">暂未开放</view>
-    </view>
-    <view class="gate-off">
-      <view class="gate-title">失物招领还在受控体验中</view>
-      <view class="gate-copy">{{gateMessage}}</view>
-      <view class="gate-copy">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</view>
-    </view>
-    <view class="btn-row"><button class="btn btn-plain" bindtap="goCampus">返回校园</button></view>
+  <view wx:if="{{gateBlocked}}" class="gate-off">
+    <view class="empty-icon-box warn"><image class="icon-lg" src="/assets/ui-v2/v2-lf-lock.svg" /></view>
+    <view class="gate-title">失物招领还在受控体验中</view>
+    <view class="gate-copy">{{gateMessage}}</view>
+    <view class="gate-copy">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</view>
+    <view class="actions"><button class="btn btn-plain" bindtap="goCampus">返回校园</button></view>
   </view>
-
+  <view wx:elif="{{loading}}" class="empty"><view class="empty-title">正在读取…</view></view>
   <view wx:elif="{{error !== ''}}" class="empty">
-    <view class="empty-icon">⚠️</view>
-    <view class="empty-text">{{error}}</view>
+    <view class="empty-icon-box warn"><image class="icon-lg" src="/assets/ui-v2/v2-lf-alert.svg" /></view>
+    <view class="empty-title">暂未能读取帖子</view><view class="empty-copy">{{error}}</view>
   </view>
-
   <block wx:elif="{{post !== null}}">
-    <view class="nav">
-      <view class="nav-title">帖子详情</view>
-      <view class="nav-sub">{{post.isOwner ? '这是我发布的' : '公开信息 · 归属以人工核验为准'}}</view>
+    <view class="detail-head">
+      <view class="card-tags">
+        <text class="tag {{post.type === 'lost' ? 'red' : 'gold'}}">{{typeLabel}}</text>
+        <text class="tag {{post.status === 'verifying' ? 'amber' : post.status === 'open' || post.status === 'resolved' ? 'green' : ''}}">{{post.status === 'open' && post.type === 'found' ? '待认领' : statusLabel}}</text>
+        <text wx:if="{{post.isOwner}}" class="tag">我发布的</text>
+      </view>
+      <view class="headline">{{post.title}}</view>
+      <view class="lead">{{post.isOwner ? '这是你发布的信息，可以管理核验特征与认领申请。' : '公开信息 · 归属由发布者人工核验'}}</view>
     </view>
 
     <view class="card">
-      <view class="card-head">
-        <text class="badge {{post.type === 'lost' ? 'badge-lost' : 'badge-found'}}">{{typeLabel}}</text>
-        <text class="badge">{{post.category}}</text>
-        <text class="badge badge-status">{{statusLabel}}</text>
-      </view>
-      <view class="card-title">{{post.title}}</view>
-      <view class="card-desc">{{post.description}}</view>
-      <view class="card-meta">
-        <text>{{post.timeRange.start}} ~ {{post.timeRange.end}}</text>
-        <text>{{post.locationArea}}</text>
-      </view>
+      <view class="kv"><text class="key">物品类别</text><text class="val">{{post.category}}</text></view>
+      <view class="kv"><text class="key">发现或遗失区域</text><text class="val">{{post.locationArea}}</text></view>
+      <view class="kv"><text class="key">时间范围</text><text class="val">{{timeLabel}}</text></view>
+      <view wx:if="{{!post.isOwner}}" class="kv"><text class="key">当前状态</text><text class="val">{{post.status === 'open' && post.type === 'found' ? '待认领' : statusLabel}}</text></view>
+      <view class="divider"></view>
+      <view class="field-label">公开描述</view>
+      <view class="body-copy">{{post.description}}</view>
       <view class="card-desc" wx:if="{{post.status === 'closed'}}">关闭原因：{{post.closeReason === '' ? '未填写' : post.closeReason}}</view>
       <view class="card-desc" wx:if="{{post.status === 'resolved'}}">双方已确认交接，帖子已结案，不再出现在可认领列表与候选里。</view>
     </view>
 
-    <view wx:if="{{post.isOwner}}" class="card">
-      <view class="card-head"><text class="badge badge-warn">仅你可见</text></view>
-      <view class="card-desc">核验特征：{{post.verificationTraits || '（未填写）'}}</view>
-      <view class="field-hint">只有你能读到这条特征；服务端另外读取它做受控比较与审计，不回传认领人。</view>
-    </view>
-
     <block wx:if="{{post.isOwner}}">
-      <view wx:if="{{post.status === 'open' || post.status === 'verifying' || post.status === 'matching'}}">
-        <view class="note-info" wx:if="{{matches.length === 0 && matchesError === ''}}">暂无候选线索；发布或完善类别/时间/地点可提高命中。</view>
-        <view class="note" wx:if="{{matchesError !== ''}}">{{matchesError}}</view>
+      <view class="card card-private">
+        <view class="card-top">
+          <view class="lock-title"><image class="icon" src="/assets/ui-v2/v2-lf-lock.svg" />私密核验特征</view>
+          <text class="tag amber">仅你可见</text>
+        </view>
+        <view class="quote-box warn">{{post.verificationTraits || '（未填写）'}}</view>
+        <view class="field-hint">认领人看不到这条特征。服务端仅用于受控比较与审计。</view>
+      </view>
+      <block wx:if="{{post.status === 'open' || post.status === 'verifying' || post.status === 'matching'}}">
+        <view class="section-head"><text class="section-title">可能匹配的线索</text><text class="muted">规则召回 · 未经 AI 比对</text></view>
+        <view class="note-info" wx:if="{{matches.length === 0 && matchesError === ''}}">暂无候选线索。完善类别、时间和地点有助于匹配。</view>
+        <view class="notice notice-error" wx:if="{{matchesError !== ''}}">{{matchesError}}</view>
         <view wx:for="{{matches}}" wx:key="matchId" class="card">
-          <view class="card-head">
-            <text class="badge badge-warn">候选 {{item.rank}}</text>
-            <text class="badge badge-status">{{item.modelVersion === '' ? '规则召回' : 'AI 比对'}}</text>
+          <view class="card-tags">
+            <text class="tag amber">候选 {{item.rank}}</text>
+            <text class="tag">{{item.modelVersion === '' ? '规则召回' : 'AI 比对'}}</text>
           </view>
           <view class="evidence">
-            <view wx:for="{{item.similarities}}" wx:key="*this" class="evidence-line"><text class="evidence-tag evidence-sim">相符</text>{{item}}</view>
-            <view wx:for="{{item.conflicts}}" wx:key="*this" class="evidence-line"><text class="evidence-tag evidence-con">冲突</text>{{item}}</view>
-            <view wx:for="{{item.uncertainties}}" wx:key="*this" class="evidence-line"><text class="evidence-tag evidence-unc">不确定</text>{{item}}</view>
+            <view wx:for="{{item.similarities}}" wx:key="*this" class="evidence-row"><text class="tag green">相符</text><text>{{item}}</text></view>
+            <view wx:for="{{item.conflicts}}" wx:key="*this" class="evidence-row"><text class="tag red">冲突</text><text>{{item}}</text></view>
+            <view wx:for="{{item.uncertainties}}" wx:key="*this" class="evidence-row"><text class="tag">不确定</text><text>{{item}}</text></view>
           </view>
-          <view class="btn-row" style="margin-top:20rpx">
-            <button class="btn btn-ghost" data-id="{{item.candidatePostId}}" bindtap="openCandidate">查看这条帖子</button>
-          </view>
+          <view class="card-actions"><button class="mini-btn mini-ghost grow" data-id="{{item.candidatePostId}}" bindtap="openCandidate">查看这条帖子</button></view>
         </view>
-      </view>
-      <view class="btn-row" wx:if="{{post.status === 'open' || post.status === 'verifying' || post.status === 'matching'}}">
-        <button class="btn btn-primary" bindtap="goClaim">处理申请</button>
-        <button class="btn btn-plain" bindtap="closeCurrent">关闭帖子</button>
-      </view>
-      <view class="btn-row">
+        <view class="actions"><button class="btn btn-primary" bindtap="goClaim">处理认领申请</button></view>
+      </block>
+      <view class="actions">
+        <button wx:if="{{post.status === 'open' || post.status === 'verifying' || post.status === 'matching'}}" class="btn btn-plain" bindtap="closeCurrent">关闭帖子</button>
         <button class="btn btn-plain" bindtap="goMine">返回我的发布</button>
-        <button class="btn btn-plain" bindtap="deleteCurrent">删除</button>
       </view>
+      <button class="text-danger delete-link" bindtap="deleteCurrent">删除这条帖子</button>
     </block>
 
     <block wx:else>
-      <view class="note-info">发布者未公开联系方式；请通过认领申请核验身份，由发布者确认后再交接。</view>
-      <!-- 认领入口只对拾获帖开放:丢失帖用于登记并等待拾获候选 -->
-      <view class="btn-row" wx:if="{{post.type === 'found' && canClaim}}">
-        <button id="lost-found-claim-entry" class="btn btn-primary" bindtap="goClaim">这是我的，去认领</button>
-        <button class="btn btn-plain" bindtap="goMine">去我的认领</button>
-      </view>
-      <view class="btn-row" wx:elif="{{post.type === 'found'}}">
-        <button class="btn btn-plain" bindtap="goMine">去我的认领</button>
+      <view wx:if="{{post.type === 'found'}}" class="note-info">
+        <view class="notice-title">核验与交接说明</view>
+        发布者未公开联系方式。请提供只有失主才知道的细节，核验通过后再线下交接。
       </view>
       <view class="note-info" wx:if="{{claimBlockedReason !== ''}}">{{claimBlockedReason}}</view>
-      <view class="btn-row" wx:if="{{post.status === 'draft'}}">
-        <button class="btn btn-plain" bindtap="goMine">返回我的发布</button>
-      </view>
-      <view class="note">贵重物品请在线下公共场所交接（团队约定的公共见面点）；本平台不承诺担保，也不自动判定归属。</view>
+      <view class="notice notice-pending">贵重物品请在线下公共场所交接。平台不担保，也不自动判定归属。</view>
+      <block wx:if="{{post.type === 'found' && canClaim}}">
+        <view class="dock-space"></view>
+        <view class="dock dock-dual">
+          <button class="btn btn-plain" bindtap="goMine">我的认领</button>
+          <button id="lost-found-claim-entry" class="btn btn-primary" bindtap="goClaim">这是我的，去认领</button>
+        </view>
+      </block>
+      <view class="actions" wx:elif="{{post.type === 'found'}}"><button class="btn btn-plain" bindtap="goMine">去我的认领</button></view>
+      <view class="actions" wx:if="{{post.status === 'draft'}}"><button class="btn btn-plain" bindtap="goMine">返回我的发布</button></view>
     </block>
   </block>
 </view>

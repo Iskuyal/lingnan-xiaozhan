@@ -1,0 +1,5 @@
+@import '../common.wxss';
+
+.detail-head .headline { margin-top: 8px; }
+.body-copy { font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
+.delete-link { width: 100%; margin-top: 8px; }

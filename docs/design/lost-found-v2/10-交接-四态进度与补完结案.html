@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>10 交接 · 四态进度与补完结案</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="board-banner">
+    <strong>10 交接确认进度四态 + 已结案（两方按钮按 ownerConfirmedAt / claimantConfirmedAt 独立投影）</strong>
+    <span>展示 22/23/24 屏语义：双方未确认、等你确认、待对方确认、半结案补完、已结案</span>
+  </div>
+
+  <div class="state-sep"><span>态 ① / ② · 待双方确认 / 等你确认</span><small>未确认一侧有主按钮，确认后进入只读</small></div>
+  <div class="app">
+    <div class="status"><span>9:41</span><div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div></div>
+    <div class="nav">
+      <a class="nav-back" href="12-我的-认领列表与卡片操作.html"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">交接确认</span>
+      <div class="capsule"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+    <main class="content">
+      <div class="card first">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag solid-red">等你确认</span>
+            <span class="tag green">核验已通过</span>
+          </div>
+          <span class="card-time">认领人视角</span>
+        </div>
+        <div class="card-title">在一教捡到一串钥匙</div>
+
+        <div class="timeline">
+          <div class="tl-item done">
+            <div class="tl-rail"><div class="tl-dot"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div></div>
+            <div class="tl-body"><div class="tl-title">核验已通过</div><div class="tl-sub">发布者已同意你的认领核验</div></div>
+          </div>
+          <div class="tl-item done">
+            <div class="tl-rail"><div class="tl-dot"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div></div>
+            <div class="tl-body"><div class="tl-title">发布者已确认交付</div><div class="tl-sub">对方已完成交付确认</div></div>
+          </div>
+          <div class="tl-item now">
+            <div class="tl-rail"><div class="tl-dot"></div></div>
+            <div class="tl-body"><div class="tl-title">认领人尚未确认接收</div><div class="tl-sub">当面收到物品后点击下方按钮即可结案</div></div>
+          </div>
+        </div>
+
+        <div class="notice info" style="margin-top:14px">交接地点：团队约定的公共见面点（受控期内由双方线下商定，平台不展示联系方式）。</div>
+      </div>
+
+      <div class="actions">
+        <a class="btn primary" href="#">我已接收</a>
+      </div>
+    </main>
+  </div>
+
+  <div class="state-sep"><span>态 ③ · 仅自己已确认（待对方确认）</span><small>本侧无确认按钮，仅展示只读提示</small></div>
+  <div class="app">
+    <main class="content">
+      <div class="card first">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag red">待对方确认</span>
+          </div>
+          <span class="card-time">发布者视角</span>
+        </div>
+        <div class="timeline">
+          <div class="tl-item done">
+            <div class="tl-rail"><div class="tl-dot"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div></div>
+            <div class="tl-body"><div class="tl-title">核验已通过</div></div>
+          </div>
+          <div class="tl-item done">
+            <div class="tl-rail"><div class="tl-dot"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div></div>
+            <div class="tl-body"><div class="tl-title">发布者已确认交付</div></div>
+          </div>
+          <div class="tl-item now">
+            <div class="tl-rail"><div class="tl-dot"></div></div>
+            <div class="tl-body"><div class="tl-title">认领人尚未确认接收</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="notice info">你已确认过，等待对方确认；重复点击不会再次推进流程。</div>
+    </main>
+  </div>
+
+  <div class="state-sep"><span>态 ④′ · 双方都已确认 · 结案未完成（半结案恢复）</span><small>带原操作编号重放补完，不重复记账</small></div>
+  <div class="app">
+    <main class="content">
+      <div class="notice amber-border first">
+        <div class="notice-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>双方都已确认 · 结案还没完成</span>
+        </div>
+        <div>双方确认记录都已落库，但帖子状态仍停在待核验。原操作编号已保留，点「补完结案」只收尾不重复记账。</div>
+        <div class="actions dual" style="margin-top:12px">
+          <a class="btn secondary" style="min-height:44px;font-size:13px" href="#">刷新核对结果</a>
+          <a class="btn primary" style="min-height:44px;font-size:13px" href="#">补完结案</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="state-sep"><span>态 ⑤ · 已结案（completed / resolved）</span><small>终态只读，不再出现在可认领列表</small></div>
+  <div class="app">
+    <main class="content">
+      <div class="card first">
+        <div class="card-top">
+          <div class="card-tags"><span class="tag green">已结案</span></div>
+          <span class="card-time">11-25 结案</span>
+        </div>
+        <div class="timeline">
+          <div class="tl-item done">
+            <div class="tl-rail"><div class="tl-dot"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div></div>
+            <div class="tl-body"><div class="tl-title">发布者已确认交付</div></div>
+          </div>
+          <div class="tl-item done">
+            <div class="tl-rail"><div class="tl-dot"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div></div>
+            <div class="tl-body"><div class="tl-title">认领人已确认接收</div></div>
+          </div>
+          <div class="tl-item done">
+            <div class="tl-rail"><div class="tl-dot"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div></div>
+            <div class="tl-body"><div class="tl-title">已完成结案</div><div class="tl-sub">帖子不再出现在公开列表中</div></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

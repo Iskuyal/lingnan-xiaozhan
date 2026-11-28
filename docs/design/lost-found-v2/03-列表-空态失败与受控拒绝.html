@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 列表 · 空态、读取失败与受控拒绝</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="board-banner">
+    <strong>03 列表页异常与门禁三态</strong>
+    <span>展示同一页面在无筛选结果、网络/服务端读取失败、受控门禁未开放时的表现</span>
+  </div>
+
+  <div class="state-sep"><span>状态 A · 筛选后无结果</span><small>保留有效筛选并给一键重置</small></div>
+  <div class="app">
+    <div class="status"><span>9:41</span><div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div></div>
+    <div class="nav">
+      <a class="nav-back" href="#"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">失物招领</span>
+      <div class="capsule"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+    <main class="content with-dock-pad">
+      <div class="seg"><span class="seg-item on">拾获招领</span><span class="seg-item">寻物启事</span></div>
+      <div class="filter-summary">
+        <span>已选：钥匙 · 宿舍区 · 近 7 天</span>
+        <a class="filter-reset-link" href="#">重置</a>
+      </div>
+      <div class="empty-card">
+        <div class="empty-icon-box">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </div>
+        <div class="empty-title">暂无匹配的拾获信息</div>
+        <p class="empty-copy">宿舍区 · 钥匙 · 近 7 天没有拾获信息，可以放宽筛选或直接发布寻物启事。</p>
+        <div class="actions">
+          <a class="btn secondary" href="#">重置全部筛选</a>
+        </div>
+      </div>
+    </main>
+    <div class="dock">
+      <a class="btn primary" href="04-发布-两段隐私表单.html">+ 发布失物 / 拾获信息</a>
+    </div>
+  </div>
+
+  <div class="state-sep"><span>状态 B · 读取失败</span><small>明确失败原因并提供重试</small></div>
+  <div class="app">
+    <main class="content">
+      <div class="empty-card" style="margin-top:0">
+        <div class="empty-icon-box warn">
+          <svg viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+        </div>
+        <div class="empty-title">暂未能读取列表</div>
+        <p class="empty-copy">失物招领服务暂时不可用，请检查网络后重试。当前筛选条件已保留。</p>
+        <div class="actions">
+          <a class="btn primary" href="#">重新加载</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="state-sep"><span>状态 C · 受控门禁未开放（gateBlocked）</span><small>不渲染列表、筛选与发布入口</small></div>
+  <div class="app">
+    <div class="nav">
+      <a class="nav-back" href="#"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">失物招领 · 受控体验</span>
+      <div class="capsule"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+    <main class="content">
+      <div class="gate-off">
+        <div class="empty-icon-box warn">
+          <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        </div>
+        <div class="gate-title">失物招领还在受控体验中</div>
+        <p class="gate-copy">当前账号暂未开放该功能。仅受邀测试账号可查看与发布，你可以在「校园」页继续使用其他工具。</p>
+        <div class="actions">
+          <a class="btn secondary" href="#">返回校园</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

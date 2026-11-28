@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>11 我的 · 发布列表与状态</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="app screen-h">
+    <div class="status">
+      <span>9:41</span>
+      <div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div>
+    </div>
+    <div class="nav">
+      <a class="nav-back" href="01-列表-正常与快捷筛选.html" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">我的失物招领</span>
+      <div class="capsule" aria-hidden="true"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <div class="tabs">
+      <a class="tab on" href="11-我的-发布列表与状态.html">我的发布 <span class="tab-badge">3</span></a>
+      <a class="tab" href="12-我的-认领列表与卡片操作.html">我的认领 <span class="tab-badge">3</span></a>
+    </div>
+
+    <main class="content with-dock-pad">
+      <div class="card first">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag gold">拾获</span>
+            <span class="tag amber">待核验</span>
+          </div>
+          <span class="card-time">11-25 下午</span>
+        </div>
+        <div class="card-title">在一教捡到一串钥匙</div>
+        <div class="card-desc">已有认领申请待处理 · 区域：一教</div>
+        <div class="card-actions">
+          <a class="mini-btn mini-secondary" href="07-详情-发布者视角与规则候选.html">查看详情</a>
+          <a class="mini-btn mini-primary grow" href="09-审核-发布者处理申请.html">处理申请</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag red">丢失</span>
+            <span class="tag">草稿</span>
+          </div>
+          <span class="card-time">仅自己可见</span>
+        </div>
+        <div class="card-title">图书馆二楼丢失黑色雨伞</div>
+        <div class="card-desc">草稿尚未公开，可继续补充核验特征后发布。</div>
+        <div class="card-actions">
+          <a class="mini-btn mini-secondary" href="07-详情-发布者视角与规则候选.html">查看详情</a>
+          <a class="mini-btn mini-soft grow" href="04-发布-两段隐私表单.html">继续编辑</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag gold">拾获</span>
+            <span class="tag green">已结案</span>
+          </div>
+          <span class="card-time">11-24 结案</span>
+        </div>
+        <div class="card-title">在图书馆捡到一张校园卡</div>
+        <div class="card-desc">双方已确认交接，帖子已收尾。</div>
+        <div class="card-actions">
+          <a class="mini-btn mini-secondary grow" href="07-详情-发布者视角与规则候选.html">查看详情</a>
+        </div>
+      </div>
+    </main>
+
+    <div class="dock">
+      <a id="lost-found-mine-publish" class="btn primary" href="04-发布-两段隐私表单.html">+ 发布信息</a>
+    </div>
+  </div>
+</body>
+</html>

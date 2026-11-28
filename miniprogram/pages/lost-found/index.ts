@@ -1,5 +1,5 @@
 /**
- * 失物招领首页:丢失/拾获切换、类别/区域/日期/时段四组筛选、公开列表(设计 14 屏)。
+ * 失物招领首页:丢失/拾获切换、类别/区域/日期/时段四组筛选、公开列表（v2 设计 01–03 屏）。
  *
  * 筛选全在服务端做:页面只把生效条件送上去,空态与「重置筛选」都以服务端结果为准。
  * 受控门禁(阶段二修订):任何一次读取被 `forbidden` 拒绝,整页换成说明,
@@ -9,6 +9,7 @@ import {
   DATE_RANGE_OPTIONS,
   LOCATION_AREAS,
   POST_CATEGORIES,
+  POST_STATUS_LABEL,
   TIME_SLOT_OPTIONS,
   listPosts,
   postsOf,
@@ -16,6 +17,7 @@ import {
   userMessage,
 } from '../../services/lost-found/index';
 import { PostType, PostView, TimeSlot } from '../../services/lost-found/types';
+import { formatPostTime } from '../../services/lost-found/format';
 
 interface DatasetEvent {
   currentTarget: { dataset: { type?: string; category?: string; area?: string; range?: string; slot?: string; id?: string } };
@@ -25,6 +27,8 @@ type DateRange = 'recent' | 'today' | 'earlier';
 
 const ALL_CATEGORY = '全部类别';
 const ALL_AREA = '全部区域';
+
+type ListPost = PostView & { timeLabel: string };
 
 Page({
   data: {
@@ -41,7 +45,11 @@ Page({
     dateRanges: DATE_RANGE_OPTIONS.map((option) => option.label),
     timeSlots: TIME_SLOT_OPTIONS.map((option) => option.label),
 
-    posts: [] as PostView[],
+    filtersExpanded: false,
+    filterCount: 0,
+    filterSummary: '',
+    posts: [] as ListPost[],
+    statusLabelOf: POST_STATUS_LABEL,
     loading: false,
     error: '',
     /** 受控门禁关闭或账号未受邀:整页换成「暂未开放」,不展示任何帖子。 */
@@ -91,8 +99,19 @@ Page({
     // 请求序号:快速切换筛选时,先发出的旧请求可能后回来。只让「最后一次发出的请求」
     // 的结果落地,否则用户看到的列表与选中的胶囊会对不上。
     const seq = (this.data.requestSeq ?? 0) + 1;
-    this.setData({ loading: true, error: '', requestSeq: seq });
-    return listPosts(this.queryOf())
+    const query = this.queryOf();
+    const { activeCategory, activeArea, activeDateRange, activeTimeSlot } = this.data;
+    const drawerFilters = [
+      query.locationArea ? activeArea : '',
+      query.dateRange !== 'recent' ? activeDateRange : '',
+      query.timeSlot !== 'all' ? activeTimeSlot : '',
+    ].filter(Boolean);
+    this.setData({
+      loading: true, error: '', requestSeq: seq,
+      filterCount: drawerFilters.length,
+      filterSummary: [query.category ? activeCategory : '', ...drawerFilters].filter(Boolean).join(' · '),
+    });
+    return listPosts(query)
       .then((result) => {
         if (seq !== this.data.requestSeq) return;
         if (!result.ok) {
@@ -110,7 +129,7 @@ Page({
         this.setData({
           loading: false,
           gateBlocked: false,
-          posts,
+          posts: posts.map((post) => ({ ...post, timeLabel: formatPostTime(post.timeRange, post.timeSlot) })),
           emptyHint: posts.length === 0 ? this.describeFilters() : '',
         });
       })
@@ -169,7 +188,11 @@ Page({
     return this.loadList();
   },
 
-  /** 空态的「重置筛选」:回到设计 14 屏状态 A 的默认四组条件。 */
+  toggleFilters() {
+    if (!this.data.gateBlocked) this.setData({ filtersExpanded: !this.data.filtersExpanded });
+  },
+
+  /** 清除四组筛选，保留当前分段。 */
   resetFilters() {
     this.setData({
       activeCategory: ALL_CATEGORY,

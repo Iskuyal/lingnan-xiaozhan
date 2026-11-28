@@ -1,32 +1,54 @@
 <view class="page">
-  <view class="nav">
-    <view class="nav-title">{{gateBlocked ? '失物招领 · 受控体验' : '发布信息'}}</view>
-    <view class="nav-sub">{{gateBlocked ? '暂未开放' : '丢失或拾获都从这里开始'}}</view>
+  <view wx:if="{{gateBlocked}}" class="gate-off">
+    <view class="empty-icon-box warn"><image class="icon-lg" src="/assets/ui-v2/v2-lf-lock.svg" /></view>
+    <view class="gate-title">失物招领还在受控体验中</view>
+    <view class="gate-copy">{{gateMessage}}</view>
+    <view class="gate-copy">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</view>
+    <view class="actions"><button class="btn btn-plain" bindtap="goCampus">返回校园</button></view>
   </view>
 
-  <!-- 受控门禁拒绝:整页说明 + 只留返回入口,连表单都不渲染 -->
-  <block wx:if="{{gateBlocked}}">
-    <view class="gate-off">
-      <view class="gate-title">失物招领还在受控体验中</view>
-      <view class="gate-copy">{{gateMessage}}</view>
-      <view class="gate-copy">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</view>
-    </view>
-    <view class="btn-row"><button class="btn btn-plain" bindtap="goCampus">返回校园</button></view>
-  </block>
-
   <block wx:else>
-    <view class="form">
+    <view class="page-head">
+      <view class="page-head-main">
+        <view class="kicker">公私分明 · 防冒领</view>
+        <view class="headline">写清公开线索与核验特征。</view>
+      </view>
+    </view>
+    <view class="notice notice-pending" wx:if="{{failure === 'pending'}}">
+      <view class="notice-title"><image class="icon" src="/assets/ui-v2/v2-lf-alert.svg" />结果待核实 · 这次提交还没确认</view>
+      <view>网络在提交过程中中断，暂时无法判断是否已经写入。</view>
+      <!--
+        服务端的说明必须看得见:它区分「这次还在处理中」与「回查读不通」两种未知,
+        也是「存草稿被拒」唯一的提示位置。少了它,用户只看到一句静态文案。
+      -->
+      <view class="field-hint" wx:if="{{error !== ''}}">{{error}}</view>
+      <view class="field-hint">请先核对「我的发布」；核对完成、确认没有这次内容之后，才能用同一份输入重试。</view>
+      <view class="actions stack">
+        <button class="btn btn-primary" bindtap="checkAfterPending">刷新查看我的发布</button>
+        <button class="btn btn-plain" disabled="{{retryLocked}}" bindtap="submit">{{editIsDraft ? '重新发布' : '重新提交'}}</button>
+      </view>
+    </view>
+    <view class="notice notice-error" wx:elif="{{failure === 'rejected'}}">
+      <view>未提交 · 需修改：{{error}}</view>
+      <view class="field-hint">这些内容确定没有写入。按提示修改后可以直接重新提交，不需要先刷新。</view>
+    </view>
+    <view class="notice notice-error" wx:elif="{{error !== ''}}">{{error}}</view>
+
+    <view class="card">
+      <view class="card-top">
+        <text class="section-title">公开信息</text><text class="tag">所有人可见</text>
+      </view>
       <view class="field">
         <view class="field-label">类型</view>
-        <view class="seg" style="margin:0">
-          <view class="seg-item {{type === 'found' ? 'on' : ''}}" data-type="found" bindtap="switchType">拾获</view>
-          <view class="seg-item {{type === 'lost' ? 'on' : ''}}" data-type="lost" bindtap="switchType">丢失</view>
+        <view class="seg">
+          <button class="seg-item {{type === 'found' ? 'on' : ''}}" data-type="found" bindtap="switchType">我捡到了</button>
+          <button class="seg-item {{type === 'lost' ? 'on' : ''}}" data-type="lost" bindtap="switchType">我丢了</button>
         </view>
       </view>
 
       <view class="field">
         <view class="field-label"><text class="req">*</text> 物品类别</view>
-        <view class="filters" style="margin:0">
+        <view class="chip-row">
           <button
             wx:for="{{categories}}"
             wx:key="*this"
@@ -45,16 +67,23 @@
 
       <view class="field">
         <view class="field-label"><text class="req">*</text> 日期与时段</view>
-        <view style="display:flex;gap:16rpx">
+        <view class="date-pair">
           <picker mode="date" value="{{timeStart}}" end="{{today}}" bindchange="onTimeStart">
-            <view class="input">{{timeStart || '开始日期'}}</view>
+            <view class="date-box {{timeStart > timeEnd ? 'invalid' : ''}}">
+              <text class="muted">开始日期</text>
+              <view class="date-value"><text>{{timeStart}}</text><image class="icon" src="/assets/ui-v2/v2-lf-calendar.svg" /></view>
+            </view>
           </picker>
           <picker mode="date" value="{{timeEnd}}" end="{{today}}" bindchange="onTimeEnd">
-            <view class="input">{{timeEnd || '结束日期'}}</view>
+            <view class="date-box {{timeStart > timeEnd ? 'invalid' : ''}}">
+              <text class="muted">结束日期</text>
+              <view class="date-value"><text>{{timeEnd}}</text><image class="icon" src="/assets/ui-v2/v2-lf-calendar.svg" /></view>
+            </view>
           </picker>
         </view>
+        <view wx:if="{{timeStart > timeEnd}}" class="field-error">结束日期不能早于开始日期</view>
         <!-- 时段只到半天:与列表页的「时段」胶囊同一取值域,筛选才对得上 -->
-        <view class="filters chip-row" style="margin-top:16rpx">
+        <view class="chip-row field-options">
           <button
             wx:for="{{timeSlotOptions}}"
             wx:key="value"
@@ -69,6 +98,9 @@
 
       <view class="field">
         <view class="field-label"><text class="req">*</text> 地点区域</view>
+        <view class="chip-row location-options">
+          <button wx:for="{{locationOptions}}" wx:key="*this" class="chip compact {{locationArea === item ? 'on' : ''}}" data-area="{{item}}" bindtap="pickLocation">{{item}}</button>
+        </view>
         <input class="input" value="{{locationArea}}" bindinput="onLocation" maxlength="60" placeholder="例如：一教 / 图书馆 / 食堂 / 宿舍区" />
         <view class="field-hint">只到楼宇或片区，不填具体教室与门牌</view>
       </view>
@@ -79,46 +111,26 @@
         <view class="field-hint">请勿填写手机号、微信号、精确宿舍；联系方式会在发布前被拦截</view>
       </view>
 
-      <view class="field">
-        <view class="field-label">私密核验特征（仅你可见，用于核验认领人）</view>
-        <textarea class="input textarea" style="min-height:112rpx" value="{{verificationTraits}}" bindinput="onTraits" maxlength="200" placeholder="例如：卡套背面有蓝色贴纸，编号后三位 217"></textarea>
-        <view class="field-hint">建议保留至少一个不公开的特征，避免被冒领</view>
-      </view>
-
-      <view class="note-info">图片上传在原型验证阶段暂未开放；当前发布仅文字信息。</view>
-
-      <view class="field" style="margin-top:24rpx">
-        <view style="display:flex;align-items:center;gap:12rpx" bindtap="onAgree">
-          <text style="font-size:40rpx;line-height:1">{{agree ? '☑' : '☐'}}</text>
-          <text style="font-size:23rpx;color:var(--text-2,#6b5d57);flex:1">我确认图片与文字仅用于失物匹配，并同意按平台规则处理与删除。</text>
-        </view>
-      </view>
     </view>
 
-    <!-- 两类失败各有固定外观,不混用(设计 25 屏):
-         pending = 结果待核实(琥珀);rejected = 未提交 · 需修改(品牌红描边)。 -->
-    <view class="note" wx:if="{{failure === 'pending'}}">
-      <view>这次操作的结果还没确认：网络在提交过程中中断，无法判断服务端是否已经写入。</view>
-      <!--
-        服务端的说明必须看得见:它区分「这次还在处理中」与「回查读不通」两种未知,
-        也是「存草稿被拒」唯一的提示位置。少了它,用户只看到一句静态文案。
-      -->
-      <view class="field-hint" wx:if="{{error !== ''}}">{{error}}</view>
-      <view class="field-hint">请先核对「我的发布」；核对完成、确认没有这次内容之后，才能用同一份输入重试。</view>
-      <view class="btn-row">
-        <button class="btn btn-plain" bindtap="checkAfterPending">刷新查看我的发布</button>
-        <button class="btn btn-plain {{retryLocked ? 'btn-disabled' : ''}}" disabled="{{retryLocked}}" bindtap="submit">{{editIsDraft ? '重新发布' : '重新提交'}}</button>
+    <view class="card card-private">
+      <view class="card-top">
+        <view class="lock-title"><image class="icon" src="/assets/ui-v2/v2-lf-lock.svg" />私密核验特征</view>
+        <text class="tag amber">仅你可见</text>
       </view>
+      <textarea class="input textarea textarea-sm private-field" value="{{verificationTraits}}" bindinput="onTraits" maxlength="200" placeholder="例如：挂绳内侧写着两个字"></textarea>
+      <view class="field-hint">建议保留至少一个不公开的细节，用于人工核验认领人。</view>
     </view>
-    <view class="note" wx:elif="{{failure === 'rejected'}}">
-      <view>未提交 · 需修改：{{error}}</view>
-      <view class="field-hint">这些内容确定没有写入。按提示修改后可以直接重新提交，不需要先刷新。</view>
+    <view class="note-info">图片上传在原型验证阶段暂未开放，当前发布仅支持文字。</view>
+    <view class="check-row" role="checkbox" aria-checked="{{agree}}" bindtap="onAgree">
+      <view class="check-box {{agree ? 'checked' : ''}}"></view>
+      <text>我确认以上内容不含真实证件号、联系方式与精确位置，并同意仅用于失物匹配及按规则删除。</text>
     </view>
-    <view class="note" wx:elif="{{error !== ''}}">{{error}}</view>
 
-    <view class="btn-row">
-      <button class="btn btn-plain" bindtap="saveDraft">存草稿</button>
-      <button id="lost-found-publish-submit" class="btn btn-primary {{submitting ? 'btn-disabled' : ''}}" bindtap="submit">{{editIsDraft ? '发布草稿' : '发布'}}</button>
+    <view class="dock-space"></view>
+    <view class="dock dock-dual">
+      <button class="btn btn-plain" disabled="{{submitting || retryLocked}}" bindtap="saveDraft">存草稿</button>
+      <button id="lost-found-publish-submit" class="btn btn-primary" disabled="{{submitting || retryLocked}}" bindtap="submit">{{failure === 'rejected' ? '修改后重新发布' : editIsDraft ? '发布草稿' : '发布信息'}}</button>
     </view>
   </block>
 </view>

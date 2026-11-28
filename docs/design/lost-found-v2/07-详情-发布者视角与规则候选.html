@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>07 详情 · 发布者视角与规则候选</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="app screen-h">
+    <div class="status">
+      <span>9:41</span>
+      <div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div>
+    </div>
+    <div class="nav">
+      <a class="nav-back" href="11-我的-发布列表与状态.html" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">我的帖子详情</span>
+      <div class="capsule" aria-hidden="true"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <main class="content">
+      <div style="margin-bottom:16px">
+        <div class="card-tags">
+          <span class="tag gold">拾获</span>
+          <span class="tag amber">待核验</span>
+          <span class="tag">我发布的</span>
+        </div>
+        <h1 class="u2-h1" style="margin-top:10px">在一教捡到一串钥匙</h1>
+        <p class="u2-lead">这是你发布的信息，可在下方管理核验特征与认领申请。</p>
+      </div>
+
+      <div class="card first">
+        <div class="kv"><span class="key">物品类别</span><span class="val">钥匙</span></div>
+        <div class="kv"><span class="key">发现区域</span><span class="val">一教</span></div>
+        <div class="kv"><span class="key">时间范围</span><span class="val">2026-11-25 下午</span></div>
+        <div class="divider"></div>
+        <div style="font-size:15px;line-height:1.75">蓝色挂绳，共三把，其中一把是车钥匙。</div>
+      </div>
+
+      <div class="card card-private">
+        <div class="lock-head">
+          <span class="lock-title">
+            <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <span>私密核验特征</span>
+          </span>
+          <span class="tag amber">仅你可见</span>
+        </div>
+        <div class="quote-box warn">挂绳内侧写着两个字</div>
+        <div class="field-hint">只有你能读到这条特征；服务端另外读取它做受控比较与审计，不回传认领人。</div>
+      </div>
+
+      <div class="u2-section">
+        <span class="u2-section-title">可能匹配的线索</span>
+        <span class="u2-section-note">规则召回 · 未经 AI 比对</span>
+      </div>
+
+      <div class="card first">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag amber">候选 1</span>
+            <span class="tag">规则召回</span>
+          </div>
+          <span class="card-time">丢失帖</span>
+        </div>
+        <div class="evidence">
+          <div class="evidence-row"><span class="ev-tag ev-sim">相符</span><span>物品类别（钥匙）与区域（一教）一致</span></div>
+          <div class="evidence-row"><span class="ev-tag ev-con">冲突</span><span>描述提及四把钥匙，本帖为三把</span></div>
+          <div class="evidence-row"><span class="ev-tag ev-unc">不确定</span><span>未描述挂绳内侧文字，需人工核对</span></div>
+        </div>
+        <div class="card-actions">
+          <a class="mini-btn mini-secondary grow" href="06-详情-他人视角拾获帖.html">查看这条帖子</a>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a class="btn primary" href="09-审核-发布者处理申请.html">处理认领申请</a>
+        <div class="actions dual" style="margin-top:0">
+          <a class="btn secondary" href="#">关闭帖子</a>
+          <a class="btn secondary" href="11-我的-发布列表与状态.html">返回我的发布</a>
+        </div>
+        <a class="btn-text-danger" href="#">删除这条帖子</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
