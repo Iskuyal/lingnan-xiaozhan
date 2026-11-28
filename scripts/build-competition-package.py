@@ -81,24 +81,27 @@ def build_package(source_zip, version, output, current_video):
     if validation.get('sourceCommit') != version['sourceCommit'] or not validation.get('passed'):
         raise ValueError('Source validation must pass for this exact source commit')
     items = {}
-    with zipfile.ZipFile(source_zip) as archive:
-        for name in archive.namelist(): items[name] = archive.read(name)
-    for filename in ['岭南小栈-作品说明.docx', '岭南小栈-作品说明.pdf', '岭南小栈-体验与运行说明.docx', '岭南小栈-体验与运行说明.pdf', '岭南小栈-提交核对清单.docx', '岭南小栈-提交核对清单.pdf', '作品说明.md', '体验说明.md', '提交核对清单.md']:
-        items[filename] = (DOCS / filename).read_bytes()
-    for filename in ['source-version.json', 'package-validation.json', 'document-validation.json', 'video-validation.json', 'repository-validation.json']:
-        items['版本与验证/' + filename] = (DOCS / filename).read_bytes()
-    judge = DOCS / 'inputs'
-    items['附件/评委测试课表/岭南小栈-评委测试课表.xlsx'] = (judge / '岭南小栈-评委测试课表.xlsx').read_bytes()
-    items['附件/评委测试课表/离线校验.json'] = (judge / 'validation.json').read_bytes()
-    items['附件/截图识别样例-虚构数据.png'] = (judge / '虚构课表截图.png').read_bytes()
-    items['附件/评委测试课表/导入说明.md'] = '13条虚构课程，仅供测试。确认导入会整份替换账号已有课表，含手工新增与修改，请使用空白或专用账号。截图只覆盖部分节次；核对后才能保存。离线解析不证明云端保存或识别准确率。'.encode('utf-8')
-    approval = json.loads((DOCS / 'video-validation.json').read_text(encoding='utf-8'))
-    items['演示视频/岭南小栈-功能演示.mp4'] = approved_video_bytes(current_video, approval)
-    items['README.md'] = '''# 岭南小栈最新提交包 2026年11月17日\n\n先阅读作品说明PDF或Word，再按体验与运行说明操作。演示视频为负责人提供并确认的最新文件，原样收录，未重新审查内容。旧预提交材料不随包。\n\n源代码根目录执行npm ci --ignore-scripts、npm run typecheck、npm run build，再导入dist。子包未附真实学生课表夹具与完整tests，完整仓库回归另见技术记录。\n\n虚构测试Excel含13条记录。确认导入会整份替换账号已有课表，含手工新增及修改，请使用空白或专用账号。\n\n版本与验证以及文件清单绑定实际源码、视频和文档。包准备完成不等于已提交赛事。没有生产密钥、通用账号、体验二维码或提交回执。\n'''.encode('utf-8')
+    items['01_岭南小栈作品介绍.pdf'] = (DOCS / '岭南小栈-作品介绍.pdf').read_bytes()
+    items['02_岭南小栈技术报告.pdf'] = (DOCS / '岭南小栈-技术报告.pdf').read_bytes()
+    items['03_岭南小栈演示视频.mp4'] = approved_video_bytes(current_video, json.loads((DOCS / 'video-validation.json').read_text(encoding='utf-8')))
+    items['04_岭南小栈完整源码.zip'] = source_zip.read_bytes()
+    items['05_运行与提交说明.md'] = (DOCS / '运行与提交说明.md').read_bytes()
+    items['06_评审意见落实说明.md'] = (DOCS / '评审意见落实说明.md').read_bytes()
+    items['08_岭南小栈作品说明书.pdf'] = (DOCS / '岭南小栈-作品说明.pdf').read_bytes()
     for name in items:
         if not safe_member(name): raise ValueError('Forbidden archive path ' + name)
     records = [{'path': n, 'bytes': len(d), 'sha256': sha(d)} for n, d in sorted(items.items())]
-    items['文件清单.json'] = json.dumps({'sourceCommit': version['sourceCommit'], 'files': records, 'scope': 'all payload members except this manifest'}, ensure_ascii=False, indent=2).encode('utf-8')
+    manifest = {
+        'kind': 'lingnan-xiaozhan-numbered-submission-package', 'date': '2026-11-17',
+        'sourceCommit': version['sourceCommit'], 'sourcePayloadSha256': version['sourcePayloadSha256'],
+        'sourceFiles': version['sourceFiles'], 'sourceValidation': validation,
+        'submissionFormUrl': 'https://f.kdocs.cn/ksform/w/write/7qIUciXT',
+        'officialTrackUrl': 'https://www.boxuegu.com/matchTrack/detail/?id=10038',
+        'files': records, 'manifestSelfHashExcluded': True,
+        'netdiskLink': None, 'publicVideoLink': None, 'submitted': False,
+        'newBusinessAiRequests': 0, 'videoContentReviewed': False,
+    }
+    items['07_文件校验.json'] = json.dumps(manifest, ensure_ascii=False, indent=2).encode('utf-8')
     target = output / '第九届传智杯-AI小程序赛道-岭南小栈.zip'
     if target.exists(): raise FileExistsError('Preserve checked packages; choose a new output directory')
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
@@ -107,7 +110,7 @@ def build_package(source_zip, version, output, current_video):
         if archive.testzip() is not None: raise ValueError('Package ZIP CRC failure')
         for record in records:
             if sha(archive.read(record['path'])) != record['sha256']: raise ValueError('Package hash mismatch')
-    check = {'file': target.name, 'bytes': target.stat().st_size, 'sha256': sha(target.read_bytes()), 'sourceCommit': version['sourceCommit'], 'sourcePayloadSha256': version['sourcePayloadSha256'], 'sourceFiles': version['sourceFiles'], 'payloadFiles': len(records), 'crcPassed': True, 'allPayloadHashesVerified': True, 'pathFilterPassed': True, 'sourceCredentialPatternScanPassed': True, 'under300MB': target.stat().st_size < 300 * 1024 * 1024, 'packagePrepared': True, 'submitted': False}
+    check = {'file': target.name, 'bytes': target.stat().st_size, 'sha256': sha(target.read_bytes()), 'sourceCommit': version['sourceCommit'], 'sourcePayloadSha256': version['sourcePayloadSha256'], 'sourceFiles': version['sourceFiles'], 'payloadFiles': len(items), 'hashedPayloadFiles': len(records), 'crcPassed': True, 'allPayloadHashesVerified': True, 'pathFilterPassed': True, 'sourceCredentialPatternScanPassed': True, 'under300MB': target.stat().st_size < 300 * 1024 * 1024, 'packagePrepared': True, 'submitted': False}
     write_json(DOCS / 'package-check.json', check); write_json(output / 'package-check.json', check)
     checksum = f"{check['sha256']}  {target.name}\n"
     (DOCS / 'SHA256.txt').write_text(checksum, encoding='utf-8'); (output / 'SHA256.txt').write_text(checksum, encoding='utf-8')

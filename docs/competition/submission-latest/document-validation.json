@@ -1,40 +1,246 @@
 {
   "date": "2026-11-17",
-  "renderer": "packaged render_docx.py with Windows Microsoft Word COM conversion adapter and bundled Poppler",
-  "initialRendererIssue": "LibreOffice executable unavailable; Windows native Word used instead",
+  "edition": "illustrated-20261117",
+  "builder": "scripts/build-competition-illustrated-pdfs.py",
+  "renderer": "PyMuPDF 1.28.2 at 1.7x (122.4 dpi), A4, embedded Microsoft YaHei fonts",
   "documents": [
     {
-      "docx": "岭南小栈-作品说明.docx",
-      "pdf": "岭南小栈-作品说明.pdf",
-      "pages": 9,
-      "docxSha256": "a3409b1791492f6fa3f4ab51f243d06d75fb81906fadea05782750bcc47596b2",
-      "pdfSha256": "cff1d1d7e29239200d92bac9666d5725891a6854c7e628befe22d55c3031c844",
-      "renderedPagesVisuallyReviewed": true
-    },
-    {
-      "docx": "岭南小栈-体验与运行说明.docx",
-      "pdf": "岭南小栈-体验与运行说明.pdf",
+      "pdf": "岭南小栈-作品介绍.pdf",
       "pages": 4,
-      "docxSha256": "61206e86bfa7732e0700ee11318da55431b1bd483021962652a9c1bf6aa2ddc6",
-      "pdfSha256": "163e8669f35474dd5d812c142bbafa7dd0fa4d162b92eecd0a3f93c77513d62c",
-      "renderedPagesVisuallyReviewed": true
+      "pdfSha256": "39babefdd42be80fec3d28de343ee23c2e21cf9f5cfa7d25fe8ddc49d158efaa",
+      "screenshotPlacements": 6,
+      "uniqueScreenshots": 6,
+      "mechanismDiagrams": 2,
+      "pageChecks": [
+        {
+          "page": 1,
+          "bodyCharacters": 462,
+          "screenshotPlacements": 1,
+          "mechanismDiagrams": 1,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 2,
+          "bodyCharacters": 325,
+          "screenshotPlacements": 2,
+          "mechanismDiagrams": 0,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 3,
+          "bodyCharacters": 307,
+          "screenshotPlacements": 2,
+          "mechanismDiagrams": 1,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 4,
+          "bodyCharacters": 548,
+          "screenshotPlacements": 1,
+          "mechanismDiagrams": 0,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        }
+      ],
+      "renderedPages": 4,
+      "renderedPagesVisuallyReviewed": true,
+      "delivery": "PDF only; older DOCX files are not the authoring source for these rebuilt PDFs"
     },
     {
-      "docx": "岭南小栈-提交核对清单.docx",
-      "pdf": "岭南小栈-提交核对清单.pdf",
-      "pages": 2,
-      "docxSha256": "2fe575d69d5231a6dcc03c4a4bda44a9d9002ef9cbd5d12b2ea902323ddc7de5",
-      "pdfSha256": "3de43d52ffe57cfa927f04b74562059c5bee1068547632b3e42e558e36e8e3f8",
-      "renderedPagesVisuallyReviewed": true
+      "pdf": "岭南小栈-技术报告.pdf",
+      "pages": 6,
+      "pdfSha256": "0348692d78994e0700613efa614d5ba86faa8c9d8e876df4e61fd867c6dfb21b",
+      "screenshotPlacements": 5,
+      "uniqueScreenshots": 4,
+      "mechanismDiagrams": 8,
+      "pageChecks": [
+        {
+          "page": 1,
+          "bodyCharacters": 414,
+          "screenshotPlacements": 0,
+          "mechanismDiagrams": 1,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 2,
+          "bodyCharacters": 379,
+          "screenshotPlacements": 2,
+          "mechanismDiagrams": 1,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 3,
+          "bodyCharacters": 397,
+          "screenshotPlacements": 1,
+          "mechanismDiagrams": 2,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 4,
+          "bodyCharacters": 394,
+          "screenshotPlacements": 1,
+          "mechanismDiagrams": 2,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 5,
+          "bodyCharacters": 455,
+          "screenshotPlacements": 1,
+          "mechanismDiagrams": 1,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 6,
+          "bodyCharacters": 730,
+          "screenshotPlacements": 0,
+          "mechanismDiagrams": 1,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        }
+      ],
+      "renderedPages": 6,
+      "renderedPagesVisuallyReviewed": true,
+      "delivery": "PDF only; older DOCX files are not the authoring source for these rebuilt PDFs"
+    },
+    {
+      "pdf": "岭南小栈-作品说明.pdf",
+      "pages": 8,
+      "pdfSha256": "f3a4ab17317e03d999b6d98589ca2d7c4f75ed6cb03fc339a72d38772f66430e",
+      "screenshotPlacements": 10,
+      "uniqueScreenshots": 10,
+      "mechanismDiagrams": 3,
+      "pageChecks": [
+        {
+          "page": 1,
+          "bodyCharacters": 343,
+          "screenshotPlacements": 1,
+          "mechanismDiagrams": 0,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 2,
+          "bodyCharacters": 309,
+          "screenshotPlacements": 2,
+          "mechanismDiagrams": 0,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 3,
+          "bodyCharacters": 268,
+          "screenshotPlacements": 2,
+          "mechanismDiagrams": 0,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 4,
+          "bodyCharacters": 254,
+          "screenshotPlacements": 2,
+          "mechanismDiagrams": 0,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 5,
+          "bodyCharacters": 279,
+          "screenshotPlacements": 1,
+          "mechanismDiagrams": 1,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 6,
+          "bodyCharacters": 342,
+          "screenshotPlacements": 2,
+          "mechanismDiagrams": 0,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 7,
+          "bodyCharacters": 604,
+          "screenshotPlacements": 0,
+          "mechanismDiagrams": 1,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        },
+        {
+          "page": 8,
+          "bodyCharacters": 645,
+          "screenshotPlacements": 0,
+          "mechanismDiagrams": 1,
+          "textImageCollisions": [],
+          "replacementCharacters": 0
+        }
+      ],
+      "renderedPages": 8,
+      "renderedPagesVisuallyReviewed": true,
+      "delivery": "PDF only; older DOCX files are not the authoring source for these rebuilt PDFs"
     }
   ],
-  "totalPages": 15,
-  "titleParagraphBordersRemoved": true,
-  "allPagesVisuallyReviewed": true,
-  "layoutFixes": [
-    "removed inherited blue title border",
-    "separated long source labels from paths",
-    "relaxed checklist body spacing"
+  "totalPages": 18,
+  "screenshotPlacements": 21,
+  "distinctScreenshotSources": 10,
+  "mechanismDiagrams": 13,
+  "screenshotSources": [
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/b-regression/05-notice-proposal.png",
+      "sha256": "5047d9fff533f50c7d7b0d23054ff19329290120ba034b953712b32631e16c64"
+    },
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/b-regression/08-undo-result.png",
+      "sha256": "83a7b4cb5f66d15fc941b8eb22453549be5fcc38bcfe996b99be531d197ee785"
+    },
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/b-regression/09-import-guide.png",
+      "sha256": "c9afcb4592b249539055d78a4cdcfe0dfe0338d9be3bb9ed0020cb2fc56e7e8d"
+    },
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/b-regression/10-import-review.png",
+      "sha256": "c160b3330560a9f198c3bcdecdddb5f01db93145f7e6e51c814622a1d35a8d3d"
+    },
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/c-regression/15-ai-draft.png",
+      "sha256": "490b389276d7d34e945cb698d93ff4ce1c71c17e4fcb3f9fe4722b919fe90efd"
+    },
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/c-regression/16-preview.png",
+      "sha256": "0eb6f32d3f799431bff7bbee700b327d1af3c9c04450ec5113ca39e4b4cce6f0"
+    },
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/c-regression/30-answer.png",
+      "sha256": "d7ccd95cc828ee4b4f57951238f3c41ded82f5e1e8a2010cc623e5d6554ba066"
+    },
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/c-regression/33-pending.png",
+      "sha256": "2d213445bbfb00c0c4ba9e2a5e0390368fcfe769b13dd7bd1196322084713bab"
+    },
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/c-regression/34-feedback.png",
+      "sha256": "83ca65f1475c789ce8089ec3adfec1b8ae28def907783b3cd58b0243a5815046"
+    },
+    {
+      "path": "docs/evidence/lingnan-ui-implementation/integration-2026-11-14/native/01-home.png",
+      "sha256": "e61f81bc549701e52f13101e72a0c520b7010720a9c0e5d45e0bf8eada838e4c"
+    }
   ],
+  "nativeScreenshotEvidenceDate": "2026-11-14",
+  "nativeScreenshotBoundary": "WeChat DevTools simulator, base library 3.17.2; synthetic data and fixed AI responses; zero real business AI and cloud writes in screenshot capture; not physical-device or real-model evaluation evidence",
+  "layoutChecksPassed": true,
+  "allPagesVisuallyReviewed": true,
+  "visualReviewScope": "All 18 pages inspected at full rendered size; changed pages rechecked after final improvements",
+  "newBusinessAiRequests": 0,
+  "videoContentReviewed": false,
+  "submitted": false,
   "passed": true
 }

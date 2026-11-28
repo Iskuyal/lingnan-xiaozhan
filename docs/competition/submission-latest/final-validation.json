@@ -1,16 +1,52 @@
 {
   "date": "2026-11-17",
-  "packageSha256": "8e9e05ea8c1ece574b9501198c4779343147740a8aaad6bab863e13ee0e792a2",
-  "packageBytes": 4866064,
+  "edition": "illustrated-20261117",
+  "packageSha256": "3a29082b9aa44be63efe76383431580d1c09a3bfbb67f6189fe61bbbf9dd29b2",
+  "packageBytes": 5461126,
   "sourceCommit": "0bc57424f149704131ed316e972df228e6c63900",
-  "singleLatestVideo": true,
+  "packageLayout": "eight numbered root files matching owner reference screenshot",
+  "rootEntries": [
+    "01_岭南小栈作品介绍.pdf",
+    "02_岭南小栈技术报告.pdf",
+    "03_岭南小栈演示视频.mp4",
+    "04_岭南小栈完整源码.zip",
+    "05_运行与提交说明.md",
+    "06_评审意见落实说明.md",
+    "07_文件校验.json",
+    "08_岭南小栈作品说明书.pdf"
+  ],
+  "exactlyEightRootFiles": true,
+  "docxFilesIncluded": 0,
+  "extraRootDirectories": 0,
+  "allPayloadHashesVerified": true,
+  "sourceManifestHashesVerified": true,
   "videoBytesMatchOwnerOriginal": true,
   "videoContentReviewed": false,
-  "sourceGitBytesMatched": true,
-  "allCurrentDocumentsMatched": true,
-  "allPayloadHashesVerified": true,
-  "noObsoleteDeliveryMembers": true,
-  "releaseAssetsVerified": 12,
+  "sourceAndVideoBytesMatchPreviousNumberedPackage": true,
+  "currentPdfsMatchArchive": true,
+  "allThreePdfsRebuilt": true,
+  "documentPages": [
+    4,
+    6,
+    8
+  ],
+  "all18PagesRenderedAndVisuallyReviewed": true,
+  "layoutChecksPassed": true,
+  "packageCrcPassed": true,
+  "sourceCrcPassed": true,
+  "newBusinessAiRequests": 0,
   "submitted": false,
-  "passed": true
+  "passed": true,
+  "thisRoundChecks": {
+    "submissionPackageUnitTests": {
+      "passed": 6,
+      "failed": 0
+    },
+    "documentation": {
+      "markdownFiles": 245,
+      "localReferences": 1638,
+      "errors": 0
+    },
+    "applicationRegressionRerun": false
+  }
 }

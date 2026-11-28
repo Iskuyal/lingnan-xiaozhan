@@ -1,4 +1,4 @@
-"""Build the three editable latest documents from their checked-in Markdown sources."""
+"""Build editable submission documents from their checked-in Markdown sources."""
 from pathlib import Path
 import re
 from datetime import datetime, timezone
@@ -11,6 +11,15 @@ from docx.oxml.ns import qn
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'docs/competition/submission-latest'
+EVIDENCE = ROOT / 'docs/evidence/lingnan-ui-implementation/integration-2026-11-14'
+NATIVE_GALLERY = [
+    ('native/01-home.png', '图1 今天页：下一节课、快捷入口与今日安排。'),
+    ('b-regression/10-import-review.png', '图2 Excel导入核对：逐项修正，确认前提示整表替换。'),
+    ('native/07-notice-saved.png', '图3 限定第11周调课：保存结果与整项撤销入口。'),
+    ('native/05-rule-preview.png', '图4 学习计划预览：已核对约束的规则排程，尚未保存。'),
+    ('c-regression/30-answer.png', '图5 升学问答：政策年份、适用范围、AI解释与原文依据。'),
+    ('c-regression/34-feedback.png', '图6 答辩练习：材料核对、待验证保留与追问反馈。'),
+]
 
 def font(run, size=11, bold=False, east='SimSun'):
     run.font.name = 'Arial'
@@ -132,9 +141,67 @@ def title(doc, name):
     for r in p.runs: font(r, 25, True, 'Microsoft YaHei')
     p.paragraph_format.space_after = Pt(12)
 
+def screenshot_gallery(doc, page_break=True):
+    """Place two readable native screenshots on each of three pages."""
+    for pair_index in range(0, len(NATIVE_GALLERY), 2):
+        if page_break or pair_index > 0:
+            doc.add_page_break()
+        if pair_index == 0:
+            heading(doc, '项目界面截图（原生验证）', 2)
+            paragraph(doc, '以下图片均来自2026年11月14日最终集成原生验证，使用微信开发者工具3.17.2基础库及iPhone模拟器，课程与练习数据为虚构内容，AI场景使用固定响应。它们不是手机真机、真实云端保存或真实模型效果证明。', 9.5, indent=False)
+        t = doc.add_table(rows=1, cols=2)
+        t.autofit = False
+        for cell, (relative, caption) in zip(t.rows[0].cells, NATIVE_GALLERY[pair_index:pair_index + 2]):
+            image = EVIDENCE / relative
+            if not image.is_file(): raise FileNotFoundError(image)
+            cell.width = Cm(8.2)
+            cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
+            p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.space_after = Pt(6)
+            p.add_run().add_picture(str(image), width=Cm(6.0))
+            cp = cell.add_paragraph()
+            cp.paragraph_format.space_after = Pt(2)
+            cp.paragraph_format.line_spacing = 1.1
+            font(cp.add_run(caption), 9.5)
+        doc.add_paragraph().paragraph_format.space_after = Pt(1)
+
+
+def introduction_document():
+    """Four-page form upload: project introduction, not the a-g specification."""
+    raw = (OUT / '作品介绍.md').read_text(encoding='utf-8')
+    chunks = re.split(r'^## (.+)$', raw, flags=re.M)
+    doc = base('作品介绍')
+    title(doc, '岭南小栈')
+    paragraph(doc, '让课表、通知与校园安排，\n回到微信里核对和使用。', 16, indent=False)
+    paragraph(doc, '第九届传智杯 AI微信小程序开发挑战赛｜作品介绍', 10.5, indent=False)
+    paragraph(doc, 'Inlux团队｜广东岭南职业技术学院｜C组｜2026年11月17日', 10, indent=False)
+    for i in range(1, len(chunks), 2):
+        key, body = chunks[i], chunks[i + 1]
+        if key.startswith(('2.', '5.', '6.')): doc.add_page_break()
+        heading(doc, key)
+        if key.startswith('5.'):
+            screenshot_gallery(doc, page_break=False)
+        blocks(doc, body)
+    doc.save(OUT / '岭南小栈-作品介绍.docx')
+
+
+def report_document():
+    intro, sec = sections('技术报告.md')
+    doc = base('技术报告'); title(doc, '岭南小栈技术报告')
+    paragraph(doc, '从AI理解到学生确认，\n让每一步课程变化都有范围、有依据、可回查。', 16, indent=False)
+    paragraph(doc, '微信原生小程序 · 云开发 · 限定周次事务 · 规则排程 · 有限资料问答', 10.5, indent=False)
+    paragraph(doc, 'Inlux团队｜广东岭南职业技术学院｜C组｜2026年11月17日', 10, indent=False)
+    table(doc, [['核心路径', '工程约束'], ['课表导入', '草稿校对后整表替换，不代登教务系统'], ['通知调课', '限定周次、事务写入、幂等重试与撤销保护'], ['学习计划', '模型提取约束，确定性规则处理日期与冲突'], ['校园问答', '有限资料、来源与年份、不足时明确缺失']])
+    paragraph(doc, '本报告聚焦技术实现与验证；面向表单上传的七方面内容另见《作品介绍》，赛题a–g完整说明另见《作品说明》。', 10, indent=False)
+    for key, body in sec.items():
+        doc.add_page_break(); heading(doc, key); blocks(doc, body)
+    doc.save(OUT / '岭南小栈-技术报告.docx')
+
+
 def main_document():
     intro, sec = sections('作品说明.md')
-    doc = base('作品说明'); title(doc, '岭南小栈作品说明')
+    doc = base('作品说明书'); title(doc, '岭南小栈作品说明书')
     paragraph(doc, '第九届传智杯 AI微信小程序开发挑战赛', 12, indent=False)
     paragraph(doc, 'Inlux团队  广东岭南职业技术学院  C组三人', 11, indent=False)
     paragraph(doc, '2026年11月17日  最新提交材料', 11, indent=False)
@@ -143,6 +210,7 @@ def main_document():
     table(doc, [['材料', '阅读用途'], ['作品说明', '项目场景、能力、技术与后续计划'], ['体验与运行说明', '安装构建、云资源和操作路径'], ['功能演示视频', '负责人提供并确认的最新文件'], ['版本与验证', '源码来源、文档渲染和包内哈希']])
     for key, body in sec.items():
         doc.add_page_break(); heading(doc, key); blocks(doc, body)
+        if key == 'e 成果与验证': screenshot_gallery(doc)
     doc.save(OUT / '岭南小栈-作品说明.docx')
 
 
@@ -168,7 +236,9 @@ def support_document(source, output, title_text):
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
+    introduction_document()
+    report_document()
     main_document()
     support_document('体验说明.md', '岭南小栈-体验与运行说明.docx', '岭南小栈体验与运行说明')
     support_document('提交核对清单.md', '岭南小栈-提交核对清单.docx', '岭南小栈提交核对清单')
-    print('Created 3 DOCX documents from checked-in Markdown sources')
+    print('Created 5 DOCX documents from checked-in Markdown sources')

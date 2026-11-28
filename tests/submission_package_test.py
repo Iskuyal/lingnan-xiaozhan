@@ -1,10 +1,44 @@
 """Packaging checks are separate from the application's Node test count."""
 from pathlib import Path
-import hashlib, importlib.util, tempfile, unittest
+import hashlib, importlib.util, json, tempfile, unittest, zipfile
+from unittest.mock import patch
 SPEC = importlib.util.spec_from_file_location('package_builder', Path(__file__).resolve().parents[1] / 'scripts/build-competition-package.py')
 builder = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(builder)
 
 class SubmissionPackageTests(unittest.TestCase):
+    def test_submission_contains_only_eight_numbered_root_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            docs = root / 'docs'; docs.mkdir()
+            output = root / 'output'; output.mkdir()
+            for source in builder.DOCS.iterdir():
+                if source.is_file(): (docs / source.name).write_bytes(b'fixture')
+            for name in ['作品介绍', '技术报告', '作品说明']:
+                (docs / f'岭南小栈-{name}.pdf').write_bytes(b'%PDF-fixture-' + name.encode())
+            (docs / '评审意见落实说明.md').write_text('已有反馈与实际改进', encoding='utf-8')
+            inputs = docs / 'inputs'; inputs.mkdir()
+            for name in ['岭南小栈-评委测试课表.xlsx', 'validation.json', '虚构课表截图.png']:
+                (inputs / name).write_bytes(b'fixture')
+            video = root / 'approved.mp4'; video.write_bytes(b'approved video')
+            (docs / 'video-validation.json').write_text(json.dumps({'ownerApproved': True, 'sha256': builder.sha(video.read_bytes())}), encoding='utf-8')
+            (docs / 'package-validation.json').write_text(json.dumps({'passed': True, 'sourceCommit': 'fixture-sha'}), encoding='utf-8')
+            version = {'sourceCommit': 'fixture-sha', 'sourcePayloadSha256': 'fixture-payload', 'sourceFiles': 1}
+            source_zip = root / 'source.zip'
+            with zipfile.ZipFile(source_zip, 'w') as archive: archive.writestr('源代码/README.md', 'test source')
+            with patch.object(builder, 'DOCS', docs):
+                builder.build_package(source_zip, version, output, video)
+            with zipfile.ZipFile(output / '第九届传智杯-AI小程序赛道-岭南小栈.zip') as archive:
+                self.assertEqual(set(archive.namelist()), {
+                    '01_岭南小栈作品介绍.pdf', '02_岭南小栈技术报告.pdf',
+                    '03_岭南小栈演示视频.mp4', '04_岭南小栈完整源码.zip',
+                    '05_运行与提交说明.md', '06_评审意见落实说明.md',
+                    '07_文件校验.json', '08_岭南小栈作品说明书.pdf',
+                })
+                self.assertIsNone(archive.testzip())
+                manifest = json.loads(archive.read('07_文件校验.json'))
+                self.assertEqual({f['path'] for f in manifest['files']}, set(archive.namelist()) - {'07_文件校验.json'})
+                for entry in manifest['files']:
+                    self.assertEqual(builder.sha(archive.read(entry['path'])), entry['sha256'])
     def test_video_must_match_owner_approved_bytes(self):
         with tempfile.TemporaryDirectory() as folder:
             video = Path(folder) / 'latest.mp4'
