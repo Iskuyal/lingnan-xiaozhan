@@ -1,5 +1,9 @@
 # 项目当前状态
 
+## 2026年11月28日 国赛AI升级定稿与执行规划落盘
+
+负责人已正式确认 [国赛 AI 升级 01–04 屏设计](design/national-ai-upgrade-2026-11/README.md) **定稿**，并明确三项实施前提：① 微信开发者工具安装路径已核实为 `D:\微信web开发者工具\cli.bat`，`WECHAT_DEVTOOLS_CLI_TOKEN` 由负责人临时注入环境变量使用，严禁入库或落日志；② 同意将本机 `E:\Downloads\2026-2027学年第一学期班级课表.xls` 脱敏后渲染成多形态截图用于阶段 2 `vision` 多模态评测（原表与生成图片均放 `artifacts/` 不入库）；③ 保持「无法进行多微信号真机测试」的边界。已落盘[国赛 AI 升级实施计划](planning/national-ai-upgrade-plan-2026-11-28.md)与[执行提示词](tasks/national-ai-upgrade-prompt.md)，按 Track A–D 与两批次交付推进。
+
 ## 2026年11月28日 失物招领合入主线与国赛AI升级设计
 
 按负责人确认将 `codex-lost-found-controlled-experience`（失物招领 v2 五页重构、阶段 1–3 设计与离线门禁）合入 `main`，并正式将失物招领纳入国赛主线（同步调整[国赛冲刺执行计划](planning/national-2026-12-17-plan.md)暂停清单）。`lost-found` 云函数已由负责人部署；受限于外部条件，**无法进行多微信号真机测试**，双账号真机并发交接保持未验状态。同步启动国赛 P1 增补能力设计：在 `docs/design/national-ai-upgrade-2026-11/` 绘制 4 屏评审图（失物 AI 拍照脱敏起草与本机课表轨迹回溯、失物 AI 可解释匹配与降级、AI 回复可信证据条、校园 AI 可信与成本看板），待定稿后编码实施。阶段 2 真实 AI 首评仍待 CLI 令牌与真实课表截图（负责人提供的 `2026-2027学年第一学期班级课表.xls` 为 Excel 文件，尚需截图样本）。

@@ -4,6 +4,7 @@
 
 | 入口 | 用途 |
 | --- | --- |
+| [国赛 AI 升级与阶段 2 首评执行提示词](national-ai-upgrade-prompt.md) | 01–04 屏定稿后分两批执行：Track A+B 离线 TDD 实现，Track C+D 云端部署回读、脱敏课表截图评测与阶段 2 首评 |
 | [失物招领受控体验执行提示词](lost-found-controlled-experience-prompt.md) | 先复跑与提交设计稿，按审查结论进入实现、双账号与真机验收 |
 | [岭南红UI三人并行实施交接](lingnan-ui-parallel/README.md) | 负责人已确认79图；共享基线、A/B/C文件归属、公共导航依赖和Codex最终审查交付要求 |
 | [2026-10-23参赛收尾执行卡](closeout-2026-10-23.md) | 固定候选源码、离线验证、七项材料、录屏及最终包；保留AI核账/人类验收/学校回执关口 |
