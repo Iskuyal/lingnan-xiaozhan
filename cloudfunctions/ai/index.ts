@@ -36,6 +36,7 @@ import {
   SafetyReport,
   SubCallRecord,
   TokenUsage,
+  TransparencySummary,
   UsageSummary,
 } from './types';
 import {
@@ -81,7 +82,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV as unknown as string });
 
 const db = cloud.database() as unknown as UsageDb;
 
-const ALLOWED_ACTIONS: ActionName[] = ['chat', 'vision', 'moderateText', 'moderateImage', 'usage', 'probe'];
+const ALLOWED_ACTIONS: ActionName[] = ['chat', 'vision', 'moderateText', 'moderateImage', 'usage', 'probe', 'transparency'];
 /** 一次请求最多带多少消息：防止调用方把整段历史塞进来把成本放大。 */
 const MAX_MESSAGES = 20;
 /** 单条消息最大长度（字符）：超出按参数错误处理，让调用方自己截断比默默截断可控。 */
@@ -1022,8 +1023,32 @@ function baseResponse(options: {
     citations: log === null ? [] : log.activityCitations.slice(),
     advancement: log === null ? null : log.advancementResult,
     probe: null,
+    transparency: null,
     timings: log === null ? {} : { ...log.timings },
     elapsedMs: Date.now() - options.startedAt,
+  };
+}
+
+/**
+ * `transparency` 的脱敏聚合块。
+ *
+ * 字段在这里一次性白名单化（而不是把 `UsageSummary` 直接摊给客户端）：摘要里
+ * 还有 `priceInputPerMillion` / `warnRatio` / `promptTokens` 这类只对维护者
+ * 有意义的字段，直接返回等于把「价格配置」也画到学生页面上。白名单写在这里，
+ * 加字段就必须改这段代码——那正是我们想要的摩擦。
+ */
+function transparencyOf(summary: UsageSummary, config: Config): TransparencySummary {
+  return {
+    month: summary.month,
+    calls: summary.calls,
+    failures: summary.failures,
+    costYuan: summary.costYuan,
+    capYuan: summary.capYuan,
+    warnThresholdYuan: summary.warnThresholdYuan,
+    warn: summary.warn,
+    exceeded: summary.exceeded,
+    safetyProvider: config.safety.provider,
+    safetyFailMode: config.safety.failMode,
   };
 }
 
@@ -1090,6 +1115,7 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
         citations: [],
         advancement: null,
         probe: result.record,
+        transparency: null,
         elapsedMs: Date.now() - startedAt,
       };
     } catch (error) {
@@ -1104,6 +1130,10 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
     if (action === null) fail('invalid_request', `未知动作「${safeString(event.action)}」，可用动作：${ALLOWED_ACTIONS.join('、')}`);
     if (action === 'usage' || action === 'moderateText' || action === 'moderateImage') {
       assertAdmin(openid);
+    } else if (action === 'transparency') {
+      // 只读聚合看板：免管理员校验，但仍要真实身份（避免无身份也能读成本数字）。
+      // **不调 consumeUserLimits**：这是只读动作，不该消耗用户的问答额度。
+      requireOpenid(openid);
     } else {
       requireOpenid(openid);
       await consumeUserLimits(db, openid, now);
@@ -1111,7 +1141,8 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
     const config = loadConfig();
     secrets.push(...secretsOf(config));
     // 成本读取与上限判断也必须串行；否则等闸门时拿着旧汇总的请求会越过上限。
-    if (action !== 'usage') {
+    // `transparency` 同样不占闸门：只读动作排队等闸门会让看板在高峰期打不开。
+    if (action !== 'usage' && action !== 'transparency') {
       gateMonth = shanghaiMonth(now);
       await acquireAccountingGate(db, gateMonth, requestId, now);
       gateHeld = true;
@@ -1143,6 +1174,15 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
       // `message` 的契约是「成功时为空串」；上限告警走专门的 capWarning 字段（baseResponse 已填）。
       response.detail = `当月累计 ${summary.calls} 次调用、${summary.totalTokens} token、${summary.costYuan} 元`
         + `（上限 ${summary.capYuan} 元，告警线 ${summary.warnThresholdYuan} 元）`;
+      return response;
+    }
+
+    // 只读聚合看板：同样先于上限判定（超支时更需要让人看见「已熔断」）。
+    if (action === 'transparency') {
+      const response = successResponse(log, action, startedAt);
+      response.transparency = transparencyOf(summary, log.config);
+      response.detail = `当月 ${summary.calls} 次调用、${summary.failures} 次失败、${summary.costYuan} 元`
+        + `（上限 ${summary.capYuan} 元）；内容安全 ${log.config.safety.provider} / fail-${log.config.safety.failMode}`;
       return response;
     }
 

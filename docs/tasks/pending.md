@@ -1,5 +1,19 @@
 # 待办总表
 
+## 2026年11月28日 国赛AI升级批次1（Track A+B）离线完成，批次2待启动
+
+批次 1 的 TDD 实现与离线门禁已完成（详见[状态](../status.md)）：A1 内容安全、A2 AI 拍照脱敏起草、A3 跨帖可解释匹配、A4 本机课表轨迹、B1 可信证据条、B2 只读成本看板。`npm test` 1541 项、phase2 37 项、phase3 离线 23 项、静态预检与文档检查全部通过。
+
+**批次 1 遗留（离线证据的边界，不因本轮而消失）**：
+
+- **部署尚未发生**：`lost-found` 新增 `prepareDraftPhoto` / `discardDraftPhoto` / `persistMatchRerank`，`ai` 新增 `transparency` 动作与 `elapsedMs` / `transparency` 响应字段，`config.json` 新增 `security.msgSecCheck` 声明。按「先后端后前端」部署并回读哈希；旧前端在旧后端下会因缺字段走保守分支（不显示证据条 / 不显示看板），不会显示假数据。
+- **云调用必须由小程序端触发**：`msgSecCheck` 在控制台/CLI/云函数互调下只会返回 -501001。本轮 18 项内容安全用例全部是桩，「线上真能检」需要批次 2 从小程序端实测一次。
+- **真实 AI 效果与成本未测**：拍照起草（`vision` + `lost-found-draft`）与跨帖重排（`chat` + `lost-found-match`）本轮**零付费调用**；04 屏看板的数字是服务端聚合的真实结构，但没有本轮的调用量支撑。
+- **候选正文的读放大**：`rerankWithAi` 对前 5 条候选各读一次 `getPost`，真实云未建索引时的读延迟未测。
+- 双微信号真机并发交接、320px 真机渲染与键盘/安全区仍为受限未验。
+
+**批次 2（Track C+D）仍待**：`WECHAT_DEVTOOLS_CLI_TOKEN` 临时注入 → 云端回读与部署 → `.xls` 脱敏渲染多模态评测（≥90%）→ 三套冻结题集真实首评（部门 14 / 升学 10 事实 + 4 守门 / 课表 12）→ 单账号与 320px 回归。多微信号真机继续标为受限未验。
+
 ## 2026年11月28日 国赛AI升级定稿与执行分批启动
 
 负责人已确认 [01–04 屏设计](../design/national-ai-upgrade-2026-11/README.md) 定稿，[实施计划](../planning/national-ai-upgrade-plan-2026-11-28.md) 与 [执行提示词](national-ai-upgrade-prompt.md) 已落盘。已核实开发者工具 CLI 路径为 `D:\微信web开发者工具\cli.bat`，并确定将本机 `E:\Downloads\2026-2027学年第一学期班级课表.xls` 脱敏渲染为 ≥3 张课表截图用于 `vision` 多模态评测（原表与截图不入库）。执行分两批：批次 1（Track A+B）完成失物招领 UGC 内容安全、AI 拍照脱敏/可解释匹配/课表轨迹回溯及可信证据条与成本看板的 TDD 实现；批次 2（Track C+D）使用临时环境变量注入的 `WECHAT_DEVTOOLS_CLI_TOKEN` 完成云端回读与部署、脱敏课表截图评测、三套冻结题集首评与 320px/单账号回归，多微信号真机仍标为受限未验。

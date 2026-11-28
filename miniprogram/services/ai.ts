@@ -130,6 +130,36 @@ export interface AiCallResult {
    * 页面要降级为本地原文摘录（见 `services/advancement/model.ts` 的 modelOutcome）。
    */
   advancement: AdvancementCallReport | null;
+  /**
+   * 服务端测得的端到端耗时（毫秒）。
+   *
+   * 这是**服务端自己量的**那一段（`cloudfunctions/ai` 的 `elapsedMs`），不含客户端与
+   * 平台网络的往返；可信证据条上显示的「2.4s」就是它。缺失或非法一律收敛为 0，
+   * 页面据此显示「—」——不猜一个看起来正常的耗时（那会让「实测时延」变成编的）。
+   */
+  elapsedMs: number;
+  /**
+   * 月度脱敏聚合（仅 `transparency` 动作有值，其余为 null）。
+   *
+   * 形状与云函数 `cloudfunctions/ai/types.ts` 的 `TransparencySummary` 一致；
+   * 小程序不引用云函数目录，这里同步一份。字段白名单在**服务端**维护：
+   * 客户端只做形状收敛，不新增字段。
+   */
+  transparency: TransparencyPayload | null;
+}
+
+/** 月度脱敏聚合（04 屏看板的数据源；不含 userKey / 明细 / 个人日限额 / 密钥）。 */
+export interface TransparencyPayload {
+  month: string;
+  calls: number;
+  failures: number;
+  costYuan: number;
+  capYuan: number;
+  warnThresholdYuan: number;
+  warn: boolean;
+  exceeded: boolean;
+  safetyProvider: string;
+  safetyFailMode: string;
 }
 
 /** 一条可信段落（服务端从它自己的语料里取出，形状与 cloudfunctions/ai/advancement.ts 一致）。 */
@@ -430,6 +460,8 @@ export function timedOutResult(detail = ''): AiCallResult {
     warnings: [CLIENT_TIMEOUT_WARNING],
     citations: [],
     advancement: null,
+    elapsedMs: 0,
+    transparency: null,
   };
 }
 
@@ -480,6 +512,36 @@ export function aiResultOf(result: unknown): AiCallResult {
       : [],
     citations: citationsOf(source.citations),
     advancement: advancementOf(source.advancement),
+    // 只接受有限非负数：缺失、负数、NaN、字符串一律收敛为 0（页面显示「—」）。
+    elapsedMs: typeof source.elapsedMs === 'number' && Number.isFinite(source.elapsedMs) && source.elapsedMs >= 0
+      ? source.elapsedMs
+      : 0,
+    transparency: transparencyOf(source.transparency),
+  };
+}
+
+/**
+ * 收敛 `transparency` 块：`month` 缺失即当作没有（那说明服务端没给聚合）。
+ *
+ * 直接把 `Record<string, unknown>` 摊给页面会让「服务端多返回一个字段」立刻
+ * 出现在学生页面上；这里逐字段挑，服务端加字段不会自动上屏。
+ */
+export function transparencyOf(value: unknown): TransparencyPayload | null {
+  if (value === null || value === undefined || typeof value !== 'object') return null;
+  const source = value as Record<string, unknown>;
+  if (typeof source.month !== 'string' || source.month === '') return null;
+  const count = (raw: unknown): number => (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : 0);
+  return {
+    month: source.month,
+    calls: count(source.calls),
+    failures: count(source.failures),
+    costYuan: count(source.costYuan),
+    capYuan: count(source.capYuan),
+    warnThresholdYuan: count(source.warnThresholdYuan),
+    warn: source.warn === true,
+    exceeded: source.exceeded === true,
+    safetyProvider: typeof source.safetyProvider === 'string' ? source.safetyProvider : '',
+    safetyFailMode: typeof source.safetyFailMode === 'string' ? source.safetyFailMode : '',
   };
 }
 

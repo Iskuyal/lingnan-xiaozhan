@@ -20,6 +20,7 @@ import {
 import { validTimeRange, validateList, validatePost } from './validate';
 import { canTransitionPost, isPostActive, settlementView } from './state';
 import { hasContactToken, ownerHashOf } from './security';
+import { ModerationGate, gateTexts } from './moderation';
 import { record } from './audit';
 import { WriteHandoff, WriteIntent, abandonWrite, abortWrite, backfillReceipt, beginWrite, completeWrite, unknownFailure } from './writes';
 
@@ -135,7 +136,7 @@ export async function createPost(
   input: PostInput,
   ctx: { now: number },
   status: 'open' | 'draft' = 'open',
-  options: { clientToken?: string } = {},
+  options: { clientToken?: string; moderation?: ModerationGate } = {},
 ): Promise<LostFoundResponse> {
   if (status !== 'open' && status !== 'draft') return fail('invalid_request', '状态非法');
 
@@ -146,6 +147,13 @@ export async function createPost(
   }
   const check = validatePost(input, ownerHashOf(openid));
   if (!check.ok) return fail('invalid_request', check.reason);
+  // 内容安全在字段校验之后:联系方式这类「格式问题」先由正则给出可直接修改的提示,
+  // 违规内容才走 `content_rejected`。两者都成立才放行,不是二选一。
+  const unsafe = await gateTexts(options.moderation, openid, [
+    (input.title as string).trim(),
+    (input.description as string).trim(),
+  ]);
+  if (unsafe !== null) return fail(unsafe.failureClass as LostFoundResponse['failureClass'], unsafe.message, { moderationChecked: unsafe.checked });
   const postId = newId('post', ctx.now);
   const now = ctx.now;
 
@@ -265,7 +273,7 @@ export async function updatePost(
     status?: 'open';
   },
   ctx: { now: number },
-  options: { clientToken?: string } = {},
+  options: { clientToken?: string; moderation?: ModerationGate } = {},
 ): Promise<LostFoundResponse> {
   const clientToken = typeof options.clientToken === 'string' ? options.clientToken.trim().slice(0, 80) : '';
 
@@ -315,6 +323,17 @@ export async function updatePost(
   if (typeof input.version !== 'number' || input.version !== post.version) {
     await release();
     return fail('conflict', '帖子已被修改,请刷新后重试');
+  }
+  // 内容安全同样在占位之后、写库之前:被拒的编辑不该留下占位,而「改完再交」是正常路径。
+  const editTexts: string[] = [];
+  if (input.title !== undefined) editTexts.push(String(input.title).trim());
+  if (input.description !== undefined) editTexts.push(String(input.description).trim());
+  if (editTexts.length > 0) {
+    const unsafe = await gateTexts(options.moderation, openid, editTexts);
+    if (unsafe !== null) {
+      await release();
+      return fail(unsafe.failureClass as LostFoundResponse['failureClass'], unsafe.message, { moderationChecked: unsafe.checked });
+    }
   }
   if (input.title !== undefined) {
     if (typeof input.title !== 'string' || input.title.trim() === '' || input.title.trim().length > 30) {
@@ -400,6 +419,7 @@ export async function closePost(
   postId: string,
   reason: string,
   ctx: { now: number },
+  options: { moderation?: ModerationGate } = {},
 ): Promise<LostFoundResponse> {
   const post = await readPost(db, postId);
   if (post === null || post.deleted) return fail('not_found', '帖子不存在或已删除');
@@ -410,6 +430,13 @@ export async function closePost(
   // 拒绝时不回显用户写的号码——那等于把敏感串又抄进响应与日志。
   if (trimmed !== '' && hasContactToken(trimmed)) {
     return fail('invalid_request', '关闭原因里包含联系方式，请改成不含联系方式的说法');
+  }
+  // 关闭原因同样公开,因此同样过内容安全;空原因（未填写）没有可检内容。
+  if (trimmed !== '') {
+    const unsafe = await gateTexts(options.moderation, openid, [trimmed]);
+    if (unsafe !== null) {
+      return fail(unsafe.failureClass as LostFoundResponse['failureClass'], unsafe.message, { moderationChecked: unsafe.checked });
+    }
   }
   // 条件更新:以读到的 version 为条件,别人先改了(例如并发确认结案)就不覆盖。
   const updated = await db.collection(POSTS).where({ postId, version: post.version, status: post.status }).update({

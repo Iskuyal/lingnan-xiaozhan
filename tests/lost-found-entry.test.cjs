@@ -16,15 +16,35 @@ const { createDb, allRows } = require('./lost-found-db-stub.cjs');
 
 const OPEN_GATE = { enabled: true, allowlist: ['owner-test', 'other-test', 'unrelated-test'] };
 
+/**
+ * 微信云调用桩。
+ *
+ * 内容安全（`security.msgSecCheck`）是写路径的先决条件，而云调用必须由小程序端触发；
+ * 这些用例模拟的正是小程序端路径，所以桩里给出「通过」的检测结果。
+ * **不提供 `openapi` 的装载**（见 `loadEntry` 的 `withSecurity` 参数）用来验证
+ * 「没有检测能力时必须拒绝」这一条 fail-closed 口径。
+ */
+function securityStub() {
+  return {
+    async msgSecCheck() {
+      return { errCode: 0, errMsg: 'ok', result: { suggest: 'pass', label: 100 } };
+    },
+  };
+}
+
 /** 装载入口。`gate` 传 null 表示不开闸,走「只读服务端配置」的生产路径。 */
-function loadEntry(db, openid, gate = OPEN_GATE) {
+function loadEntry(db, openid, gate = OPEN_GATE, withSecurity = true) {
   const filename = path.resolve('dist/cloudfunctions/lost-found/index.js');
   const moduleExports = {};
   const localRequire = createRequire(filename);
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
     exports: moduleExports, console,
     require(name) {
-      if (name === 'wx-server-sdk') return { init() {}, DYNAMIC_CURRENT_ENV: 'test', database: () => db, getWXContext: () => ({ OPENID: openid }) };
+      if (name === 'wx-server-sdk') {
+        const stub = { init() {}, DYNAMIC_CURRENT_ENV: 'test', database: () => db, getWXContext: () => ({ OPENID: openid }) };
+        if (withSecurity) stub.openapi = { security: securityStub() };
+        return stub;
+      }
       return localRequire(name);
     },
   }, { filename });

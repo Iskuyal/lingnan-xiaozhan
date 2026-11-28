@@ -31,11 +31,24 @@ export function assertAdmin(openid: string, env: NodeJS.ProcessEnv = process.env
 /**
  * 云函数以管理端权限下载文件，客户端存储规则不会限制它。
  * 因此必须在 downloadFile 前验证当前调用者、路径和由 preparePhotoUpload 生成的文件名。
+ *
+ * 两条受控前缀（各自的生成方不同，形状也不同，因此分开匹配，不合并成一条宽松正则）：
+ * - `timetable-imports/{16hex}/{id}-{8hex}.{ext}`：课表截图识别（`timetable` 云函数生成）；
+ * - `lost-found-drafts/{16hex}/{id}-{hash}.{ext}`：失物招领的临时起草图
+ *   （`lost-found` 云函数的 `prepareDraftPhoto` 生成，用后由 `discardDraftPhoto` 删除）。
+ *
+ * 合并写法（例如把两段路径做成 `(?:a|b)` 的同一个捕获组）会让 `ownerHash` 的比对位置
+ * 依赖分组序号，改动一处就可能把别人的前缀判成自己的——所以这里坚持逐条匹配。
  */
 export function assertOwnPhotoFile(fileID: string, openid: string): void {
   if (openid === '') fail('invalid_request', '无法确认当前微信身份，已拒绝读取图片');
-  const matched = /^cloud:\/\/[^/?#\\\s]+\/timetable-imports\/([a-f0-9]{16})\/[a-z0-9]+-[a-f0-9]{8}\.(?:png|jpg|jpeg)$/u.exec(fileID);
-  if (matched === null || matched[1] !== photoOwnerPrefix(openid)) {
+  const own = photoOwnerPrefix(openid);
+  const patterns: RegExp[] = [
+    /^cloud:\/\/[^/?#\\\s]+\/timetable-imports\/([a-f0-9]{16})\/[a-z0-9]+-[a-f0-9]{8}\.(?:png|jpg|jpeg)$/u,
+    /^cloud:\/\/[^/?#\\\s]+\/lost-found-drafts\/([a-f0-9]{16})\/[a-z0-9]+-[a-f0-9]{8}\.(?:png|jpg|jpeg)$/u,
+  ];
+  const matched = patterns.map((pattern) => pattern.exec(fileID)).find((hit) => hit !== null) ?? null;
+  if (matched === null || matched[1] !== own) {
     fail('invalid_request', '图片文件不属于当前微信身份，已拒绝读取');
   }
 }

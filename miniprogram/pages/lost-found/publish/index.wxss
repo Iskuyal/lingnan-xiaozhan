@@ -18,6 +18,66 @@
 .field-options, .private-field { margin-top: 10px; }
 .location-options { margin-bottom: 8px; }
 
+/* 01 屏 · AI 拍照脱敏起草卡片（对齐设计图 national-ai-upgrade-2026-11/01） */
+.ai-draft-card {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: var(--r-card, 24rpx);
+  background: #fffdf8;
+  border: 1px solid var(--ai-line, #e7d3a0);
+}
+.ai-draft-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ai-draft-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ai, #a67f1c);
+}
+.ai-draft-title .icon { width: 17px; height: 17px; }
+.ai-draft-intro { margin-top: 8px; font-size: 12.5px; line-height: 1.65; color: var(--text-2, #6b5d57); }
+.ai-draft-card .photo-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.ai-draft-card .photo-thumb {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--ai-line, #e7d3a0);
+  background: #f8f1dc;
+}
+.photo-thumb-img { width: 100%; height: 100%; }
+.ai-draft-card .photo-meta { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.6; color: var(--text-2, #6b5d57); }
+.ai-draft-hint { font-size: 12.5px; line-height: 1.7; }
+.ai-draft-hint + .ai-draft-hint { margin-top: 6px; }
+.ai-draft-hint-title { font-weight: 700; }
+.ai-draft-fallback { margin-top: 10px; font-size: 12px; line-height: 1.65; }
+
+/* 01 屏 · 本机课表轨迹回溯（纯端侧，只填地点与时段） */
+.trace-card {
+  margin-top: 12px;
+  padding: 14px 15px;
+  border-radius: var(--r-control, 20rpx);
+  background: #f8f9fb;
+  border: 1px solid #e1e4ec;
+}
+.trace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text, #2b2422);
+}
+.trace-head .tag { flex: none; }
+.trace-hint { margin-top: 4px; margin-bottom: 8px; }
+.trace-error { color: var(--warn, #9a5b1e); }
+.trace-chips { margin-top: 2px; }
+.trace-chips .chip { font-size: 12px; }
+
 @media (max-width: 350px) {
   .date-pair { flex-direction: column; }
+  .trace-card { padding: 12px; }
 }

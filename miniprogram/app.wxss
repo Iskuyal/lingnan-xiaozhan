@@ -80,3 +80,54 @@ button { margin:0; padding:0; font:inherit; color:inherit; background:transparen
 button::after { border:0; }
 .status-icon { width:52px; height:52px; display:flex; align-items:center; justify-content:center; margin-bottom:18px; background:#faeee9; border-radius:8px; }
 .status-icon image { width:28px; height:28px; }
+
+/*
+  可信 AI 证据条（设计 03 屏，三个 AI 页面共用）。
+  放在 app.wxss：qa.wxml 是模板、advancement 与 timetable 是独立页面，
+  三处同一组类名，各写一份必然漂移；而漂移的后果是「同样一句话在三个页面
+  长得不一样」，那会让诚实标记本身失去可信度。
+
+  两态用**同一套结构、不同的颜色与文案**：色弱与截图评审读不出颜色，
+  所以文案必须在 `services/ai-trust.ts` 里就已经分开（不是靠这里换颜色）。
+*/
+.trust-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: var(--r-control, 20rpx);
+  background: var(--ai-soft, #fbf4e2);
+  border: 1px solid var(--ai-line, #e7d3a0);
+  color: #61490f;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.trust-bar.warn {
+  background: #fff5e8;
+  border-color: var(--warn-line, rgba(214,160,90,0.55));
+  color: #7c4918;
+}
+.trust-bar-left { display: flex; align-items: flex-start; gap: 6px; flex: 1; min-width: 0; }
+.trust-icon { flex: none; margin-top: 1px; }
+.trust-toggle { flex: none; white-space: nowrap; text-decoration: underline; }
+.trust-drawer {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: var(--r-control, 20rpx);
+  background: #f8f9fb;
+  border: 1px solid var(--line-soft, #ececef);
+}
+.source-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line-soft, #ececef);
+}
+.source-item + .source-item { margin-top: 8px; }
+.source-title { font-size: 12.5px; font-weight: 700; color: var(--text, #2b2422); }
+.source-meta { margin-top: 3px; font-size: 11px; color: var(--text-3, #746760); line-height: 1.55; }
+.source-quote { margin-top: 6px; font-size: 12px; line-height: 1.6; color: var(--text-2, #6b5d57); }

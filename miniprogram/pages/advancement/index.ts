@@ -32,6 +32,7 @@ import {
 } from '../../services/advancement/index';
 import { canAskModel, advancementChatEvent, modelOutcome, sourceLabel } from '../../services/advancement/model';
 import { callAi, transportMessage } from '../../services/ai';
+import { TrustBar, toggleTrustBar, trustBarOf } from '../../services/ai-trust';
 import { openUiTab } from '../../ui/navigation';
 
 interface InputEvent {
@@ -214,6 +215,11 @@ Page({
     scopeRows: [] as ToolsScopeRow[],
     /** 当前被选中的出处编号：正文与原文区块共用，点一侧亮另一侧。 */
     activeRef: '',
+    /**
+     * 03 屏 · 可信证据条。`ready` 是模型解释成功上屏的那次调用算出来的；
+     * 降级为原文摘录时同样给一条（琥珀态），因为用户更需要知道「这次没核对上」。
+     */
+    trust: null as TrustBar | null,
   },
   scope: {} as AskScope,
   /**
@@ -364,6 +370,9 @@ Page({
         // 过期回答（用户已换问题或已取消）：不上屏，也不留痕。
         if (this.requestToken !== token) return;
         const outcome = modelOutcome({ call, transportNote: '', result });
+        // 证据条跟着「这次到底有没有核对上」走：解释成功才可能是绿标；
+        // 降级为原文摘录时必须走琥珀态（`degradedReason: 'reference'`）。
+        const trust = trustBarOf(call, outcome.kind === 'model' ? {} : { degradedReason: 'reference' });
         this.setData({
           modelPhase: outcome.kind === 'model' ? 'ready' : 'fallback',
           modelLabel: outcome.kind === 'model'
@@ -373,6 +382,7 @@ Page({
           modelNote: outcome.note,
           modelRefused: outcome.kind === 'refused',
           segments: answerSegments(outcome.text, result.citations),
+          trust,
         });
       })
       .catch((error) => {
@@ -385,8 +395,16 @@ Page({
           modelNote: outcome.note,
           modelRefused: false,
           segments: answerSegments(outcome.text, result.citations),
+          // 没能调用模型：没有耗时也没有安全结论，这一条只能是琥珀态。
+          trust: null,
         });
       });
+  },
+  /** 展开/收起证据条的出处（03 屏）。 */
+  onToggleTrust() {
+    const bar = this.data.trust;
+    if (bar === null) return;
+    this.setData({ trust: toggleTrustBar(bar, !bar.expanded) });
   },
   onCopySource(event: TapEvent) {
     const url = event.currentTarget.dataset.url;

@@ -80,11 +80,12 @@ test('tab 图标是本地 81×81 PNG，普通态与选中态各一份', () => {
   }
 });
 
-test('22 个旧路由一个不少，新增的只有学习与校园两个聚合入口', () => {
+test('22 个旧路由一个不少，新增的只有学习/校园两个聚合入口与 AI 透明度看板', () => {
   for (const route of ORIGINAL_ROUTES) {
     assert.ok(app.pages.includes(route), `${route} 不应被移除`);
   }
   assert.deepEqual(app.pages.filter((route) => !ORIGINAL_ROUTES.includes(route)).sort(), [
+    'pages/campus/ai-trust/index',
     'pages/campus/index',
     'pages/study/index',
   ]);

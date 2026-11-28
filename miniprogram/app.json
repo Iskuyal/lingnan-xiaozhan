@@ -4,6 +4,7 @@
     "pages/timetable/index",
     "pages/study/index",
     "pages/campus/index",
+    "pages/campus/ai-trust/index",
     "pages/departments/index",
     "pages/departments/detail/index",
     "pages/timetable/import/index",

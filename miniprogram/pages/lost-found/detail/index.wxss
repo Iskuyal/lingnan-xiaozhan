@@ -3,3 +3,33 @@
 .detail-head .headline { margin-top: 8px; }
 .body-copy { font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
 .delete-link { width: 100%; margin-top: 8px; }
+
+/* 02 屏 · AI 证据重排卡片（对齐设计图 national-ai-upgrade-2026-11/02） */
+.card-ai {
+  background: #fffdf8;
+  border: 1px solid var(--ai-line, #e7d3a0);
+}
+.card-ai .evidence { border-top-color: var(--ai-line, #e7d3a0); }
+.card .evidence { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 10px; }
+.card .evidence-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ai-box {
+  margin-top: 12px;
+  padding: 12px 13px;
+  border-radius: var(--r-control, 20rpx);
+  background: var(--ai-soft, #fbf4e2);
+  border: 1px solid var(--ai-line, #e7d3a0);
+  color: #61490f;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.ai-box .notice-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+
+@media (max-width: 350px) {
+  .card .evidence-row { font-size: 12.5px; }
+}

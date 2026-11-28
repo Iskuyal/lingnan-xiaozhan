@@ -70,6 +70,16 @@ function loadEntry(db, openid, gate = OPEN_GATE) {
           init() {}, DYNAMIC_CURRENT_ENV: 'test',
           database: () => db,
           getWXContext: () => ({ OPENID: openid }),
+          // 内容安全是写路径的先决条件（Track A1）。这些用例模拟小程序端调用，
+          // 因此桩里给出「通过」；「没有检测能力必须拒绝」由
+          // tests/lost-found-moderation.test.cjs 锁定。
+          openapi: {
+            security: {
+              async msgSecCheck() {
+                return { errCode: 0, errMsg: 'ok', result: { suggest: 'pass', label: 100 } };
+              },
+            },
+          },
         };
       }
       return localRequire(name);

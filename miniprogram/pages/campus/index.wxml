@@ -93,4 +93,24 @@
     </view>
     <button id="copy-school-source" class="u2-btn u2-btn-secondary campus-copy" hover-class="pressed" bindtap="copySource">复制学校官网链接</button>
   </view>
+
+  <!--
+    只读聚合看板入口（04 屏的轻量入口）：放在校园页最底部，不与三个工具卡抢位置。
+    只读页，不消耗 AI 额度，也不含任何个人数据。
+  -->
+  <view class="u2-section"><view class="u2-section-title">关于这个应用</view></view>
+  <view
+    id="ai-trust-entry"
+    class="u2-row campus-news-row"
+    hover-class="pressed"
+    data-route="/pages/campus/ai-trust/index"
+    bindtap="openRoute"
+    aria-label="AI 服务透明度与用量"
+  >
+    <view class="u2-row-main">
+      <view class="u2-row-title">AI 服务透明度与用量</view>
+      <view class="u2-row-sub">只读聚合看板 · 月度成本熔断与降级路径</view>
+    </view>
+    <text class="u2-chev">›</text>
+  </view>
 </view>

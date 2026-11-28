@@ -326,6 +326,19 @@ export async function listMatches(postId: string): Promise<LostFoundResult> {
   return call('listMatches', { postId });
 }
 
+/**
+ * 写入客户端发起的 AI 重排结果（Track A3）。
+ *
+ * 服务端只做鉴权、校验与零泄漏检查后落库——模型调用在客户端完成，
+ * 因为 `lost-found` 云函数内部互调 `ai` 会丢掉云调用票据（-501001）。
+ */
+export async function persistMatchRerank(
+  postId: string,
+  rerank: { modelVersion: string; promptVersion: string; explanations: unknown[] },
+): Promise<LostFoundResult> {
+  return call('persistMatchRerank', { postId, rerank: { ...rerank } });
+}
+
 export async function listClaimsForPost(postId: string): Promise<LostFoundResult> {
   return call('listClaimsForPost', { postId });
 }
@@ -347,6 +360,48 @@ export async function pendingRecovery(): Promise<LostFoundResult> {
 
 export async function deletePost(postId: string): Promise<LostFoundResult> {
   return call('deletePost', { postId });
+}
+
+/** AI 拍照脱敏起草：申请本人临时起草图的上传路径（形状由服务端定）。 */
+export async function prepareDraftPhoto(fileName: string): Promise<LostFoundResult> {
+  return call('prepareDraftPhoto', { fileName });
+}
+
+/**
+ * 删除本次起草用的临时云图。
+ *
+ * **永不抛错**：清理是收尾动作，失败只影响「云存储里多一张临时图」，
+ * 不该把一次成功的起草变成失败。真正的删除判据在服务端（只认本人前缀）。
+ */
+export async function discardDraftPhoto(fileID: string): Promise<LostFoundResult> {
+  if (typeof fileID !== 'string' || fileID === '') {
+    return { ok: false, failureClass: 'invalid_request', message: '缺少临时图片标识', data: {} };
+  }
+  try {
+    return await call('discardDraftPhoto', { fileID });
+  } catch (error) {
+    return { ok: false, failureClass: 'internal', message: transportMessage(error), data: {} };
+  }
+}
+
+/** 上传起草照片到服务端给的相对路径；成功后回传 fileID。 */
+export function uploadDraftPhoto(cloudPath: string, filePath: string): Promise<string> {
+  requireCloud();
+  return new Promise((resolve, reject) => {
+    wx.cloud.uploadFile({
+      cloudPath,
+      filePath,
+      success: (result) => {
+        const fileID = result === null || result === undefined ? '' : result.fileID;
+        if (typeof fileID !== 'string' || fileID === '') {
+          reject(new Error('上传完成但没有拿到云存储 fileID，请重试'));
+          return;
+        }
+        resolve(fileID);
+      },
+      fail: (error) => reject(error),
+    });
+  });
 }
 
 /** 取 data.posts(列表接口)。 */

@@ -185,10 +185,16 @@ export type LostFoundAction =
   | 'listPendingRecoveries'
   | 'listMatches'
   | 'feedbackMatch'
+  /** 写入客户端发起的 AI 重排结果（服务端只校验与落库，不自己调模型）。 */
+  | 'persistMatchRerank'
   | 'reportPost'
   | 'deletePost'
   /** 按原操作编号核对写入结果(占位/回执分离后的唯一可信路径)。 */
-  | 'checkWrite';
+  | 'checkWrite'
+  /** AI 拍照脱敏起草：申请本人临时起草图的云存储路径（不写任何集合）。 */
+  | 'prepareDraftPhoto'
+  /** AI 拍照脱敏起草：用后删除临时起草图（只认本人的 lost-found-drafts 路径）。 */
+  | 'discardDraftPhoto';
 
 /** 统一返回值:不抛裸异常,失败带分类与文案(与 ai/timetable 云函数约定一致)。 */
 export interface LostFoundResponse {

@@ -21,15 +21,19 @@ import {
   isUnknownFailure,
   newClientToken,
   postOf,
+  prepareDraftPhoto,
   transportMessage,
   updatePost,
+  uploadDraftPhoto,
   userMessage,
   writeStateOf,
 } from '../../../services/lost-found/index';
+import { DraftSuggestion, adoptPatch, draftFromPhoto } from '../../../services/lost-found/ai';
+import { TraceSuggestion, loadTraceSuggestions } from '../../../services/lost-found/trace';
 import { PostType, PostView, TimeSlot } from '../../../services/lost-found/types';
 
 interface DatasetEvent {
-  currentTarget: { dataset: { area?: string; type?: string; category?: string; slot?: string } };
+  currentTarget: { dataset: { area?: string; type?: string; category?: string; slot?: string; label?: string } };
 }
 
 interface InputEvent {
@@ -84,6 +88,22 @@ Page({
     /** 受控门禁:发布页读不到业务访问时整页说明,连表单都不渲染。 */
     gateBlocked: false,
     gateMessage: '',
+    /** AI 拍照脱敏起草（01 屏）：本机照片路径、识别中标记、建议与错误。 */
+    draftPhotoPath: '',
+    draftBusy: false,
+    draftError: '',
+    draftSuggestion: null as DraftSuggestion | null,
+    /** 这次的图片是否真的过了内容安全（决定金色 tag 还是琥珀警告）。 */
+    draftChecked: false,
+    /** 已经出过图（用于区分「还没拍」与「拍过但没过检」两种 tag 条件）。 */
+    draftCovered: false,
+    /** 私密特征建议的预览串（WXML 里不做 join）。 */
+    draftTraitsPreview: '',
+    /** 本机课表轨迹回溯（01 屏）：胶囊、加载态、错误与当前选中的那枚。 */
+    traceSuggestions: [] as TraceSuggestion[],
+    traceLoading: false,
+    traceError: '',
+    tracePicked: '',
   },
 
   onLoad(options: Record<string, string | undefined>) {
@@ -157,6 +177,46 @@ Page({
     const type = event.currentTarget.dataset.type;
     if (type !== 'lost' && type !== 'found') return;
     this.setData({ type });
+    // 轨迹只在寻物态有意义：切过去时按需读一次本机课表，读失败不影响手填。
+    if (type === 'lost' && this.data.traceSuggestions.length === 0 && this.data.traceError === '') {
+      this.loadTrace();
+    }
+  },
+
+  /**
+   * 01 屏 · 从昨天课表回填地点与时段（寻物态）。
+   *
+   * **纯端侧**：只调本机的 `listCourses()` / `readSettings()`，不上传课表、不写云数据库。
+   * 产物只有两枚枚举字段（locationArea / timeSlot），课程名与教室号留在手机里。
+   */
+  loadTrace() {
+    if (this.data.traceLoading) return undefined;
+    this.setData({ traceLoading: true, traceError: '' });
+    return loadTraceSuggestions()
+      .then((outcome) => {
+        this.setData({
+          traceLoading: false,
+          traceSuggestions: outcome.suggestions,
+          traceError: outcome.error,
+        });
+      })
+      .catch(() => {
+        this.setData({ traceLoading: false, traceSuggestions: [], traceError: '暂时读不到本机课表，可以先手工填写' });
+      });
+  },
+
+  /** 点一枚胶囊：只填地点与时段，不改标题、描述与私密特征。 */
+  applyTrace(event: DatasetEvent) {
+    const area = event.currentTarget.dataset.area;
+    const slot = event.currentTarget.dataset.slot;
+    const label = event.currentTarget.dataset.label;
+    if (typeof area !== 'string' || area === '') return;
+    const patch: Record<string, unknown> = { locationArea: area };
+    if (slot === 'morning' || slot === 'noon' || slot === 'afternoon' || slot === 'evening' || slot === 'all') {
+      patch.timeSlot = slot;
+    }
+    if (typeof label === 'string') patch.tracePicked = label;
+    this.setData(patch);
   },
 
   pickCategory(event: DatasetEvent) {
@@ -204,6 +264,110 @@ Page({
 
   onAgree() {
     this.setData({ agree: !this.data.agree });
+  },
+
+  /**
+   * 01 屏 · 拍一张物品照片做 AI 脱敏起草。
+   *
+   * 全链路都是**尽力而为**：拿路径、上传、识别、内容安全任一环失败都只写 `draftError`，
+   * 不动手工表单的可用性，也不清用户已经填好的内容。临时云图由服务层在用后删除。
+   */
+  takeDraftPhoto() {
+    if (this.data.gateBlocked || this.data.draftBusy) return undefined;
+    return new Promise<string>((resolve, reject) => {
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        sourceType: ['camera', 'album'],
+        success: (result) => {
+          const files = result.tempFiles ?? [];
+          const first = files.length > 0 ? files[0].tempFilePath : '';
+          if (typeof first !== 'string' || first === '') {
+            reject(new Error('没有拿到照片'));
+            return;
+          }
+          resolve(first);
+        },
+        fail: reject,
+      });
+    })
+      .then((tempPath) => this.runDraft(tempPath))
+      .catch((error) => {
+        // 用户取消选图不是错误：只关闭忙碌态，不弹提示。
+        const text = transportMessage(error);
+        const cancelled = /cancel/i.test(text);
+        this.setData({ draftBusy: false, draftError: cancelled ? '' : text });
+      });
+  },
+
+  /** 上传临时图 → 让 AI 起草 → 落地建议；失败只提示，不阻断。 */
+  runDraft(tempPath: string) {
+    this.setData({
+      draftBusy: true, draftError: '', draftSuggestion: null, draftPhotoPath: tempPath, draftChecked: false, draftCovered: false,
+    });
+    const extension = /\.[A-Za-z0-9]+$/u.exec(tempPath);
+    const fileName = `draft${extension === null ? '.jpg' : extension[0].toLowerCase()}`;
+    return prepareDraftPhoto(fileName)
+      .then((prepared) => {
+        if (!prepared.ok) {
+          this.setData({ draftBusy: false, draftError: userMessage(prepared) });
+          return null;
+        }
+        const cloudPath = prepared.data.cloudPath;
+        if (typeof cloudPath !== 'string' || cloudPath === '') {
+          this.setData({ draftBusy: false, draftError: '这次没能申请到上传路径，可以先手工填写' });
+          return null;
+        }
+        return uploadDraftPhoto(cloudPath, tempPath)
+          .catch((error) => {
+            this.setData({ draftBusy: false, draftError: transportMessage(error) });
+            return '';
+          });
+      })
+      .then((fileID) => {
+        if (typeof fileID !== 'string' || fileID === '') return null;
+        return draftFromPhoto(fileID, { type: this.data.type }).then((outcome) => {
+          if (outcome.kind === 'unavailable') {
+            this.setData({ draftBusy: false, draftError: outcome.message, draftCovered: false });
+            return null;
+          }
+          this.setData({
+            draftBusy: false,
+            draftError: outcome.note,
+            draftSuggestion: outcome.suggestion,
+            draftChecked: outcome.checked,
+            draftCovered: true,
+            draftTraitsPreview: outcome.suggestion.privateTraits.join('；'),
+          });
+          return null;
+        });
+      });
+  },
+
+  /**
+   * 采纳建议：只填**类别 / 标题 / 公开描述 / 私密核验特征**，不发布、不动时间与地点。
+   *
+   * 只填空字段还是覆盖？覆盖。设计 01 屏的「一键采纳」语义是「按 AI 的起草重写这一版」，
+   * 而用户在点之前已经看到了建议原文；保留旧值会拼出一段谁都没写过的文案。
+   */
+  adoptDraft() {
+    const suggestion = this.data.draftSuggestion;
+    if (suggestion === null) return;
+    const patch = adoptPatch(suggestion);
+    this.setData({
+      category: patch.category === '' ? this.data.category : patch.category,
+      title: patch.title === '' ? this.data.title : patch.title,
+      description: patch.description === '' ? this.data.description : patch.description,
+      verificationTraits: patch.verificationTraits === '' ? this.data.verificationTraits : patch.verificationTraits,
+      draftSuggestion: null,
+      draftError: '',
+    });
+    wx.showToast({ title: '已采纳 AI 草稿', icon: 'none' });
+  },
+
+  /** 忽略建议：清掉卡片，保留已填内容，也保留已选的图（用户可能只是想重拍）。 */
+  ignoreDraft() {
+    this.setData({ draftSuggestion: null, draftError: '', draftTraitsPreview: '' });
   },
 
   /** 表单最小校验(服务端仍会全量校验)。 */

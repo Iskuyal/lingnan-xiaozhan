@@ -29,6 +29,7 @@ import {
   departmentsSource,
   findDepartmentById,
 } from '../../services/departments';
+import { TrustBar, toggleTrustBar, trustBarForChat } from '../../services/ai-trust';
 
 // 对话历史裁剪、消息形状与「未检测」提示行统一放在 services/ai.ts（05/06/07 共用一份），
 // 这里原样转出，页面与既有测试的引用路径不变。
@@ -103,6 +104,13 @@ export type ChatTurn = ChatMessage & {
   replaced?: boolean;
   /** 这条回答检索注入的动态来源清单（服务端命中部门动态时才有，页面据此渲染来源条）。 */
   citations?: DepartmentActivityCitation[];
+  /**
+   * 03 屏的可信证据条（来源条数 / 内容安全是否真跑 / 耗时）。
+   *
+   * 由 `trustBarOf` 算出后挂在轮次上，随 `qaMessages` 一起进 setData：
+   * 页面不在 WXML 里做函数调用，展开/收起也只改这一个字段。
+   */
+  trust?: TrustBar;
 };
 
 /** 单个组织的语料段落：缺失字段如实标注「官网未公布」，不写任何推测值。 */
@@ -616,6 +624,9 @@ function warn(message: string, detail: string): void {
  * 把模型回答变成上屏的一条助手轮次：过一遍守卫，命中就整条替换并带上提示行。
  *
  * 替换只改 `text`（学生看到的回答）：模型原话留在 `modelText`，供下一轮历史使用。
+ *
+ * `trust` 由调用方用 `trustBarOf` 单独挂上（它需要整份 `AiCallResult`，包括耗时与
+ * 内容安全结论，而守卫只看文本）。`guardTurn` 保留原签名，避免既有调用点大改。
  */
 export function guardTurn(answer: string, departmentId: string, question = '', citations: DepartmentActivityCitation[] = []): ChatTurn {
   if (citations.length > 0) {
@@ -654,6 +665,41 @@ export function guardTurn(answer: string, departmentId: string, question = '', c
     warn('部门问答命中防幻觉守卫：', guard.reasons.join('、'));
   }
   return turn;
+}
+
+/**
+ * 给一条助手轮次挂上 03 屏的可信证据条。
+ *
+ * 单独成函数而不是塞进 `guardTurn`：证据条要的是**整份 `AiCallResult`**
+ * （耗时、内容安全结论、来源清单），而守卫只看文本。两个关注点混一起会让
+ * 「守卫替换过」与「这次到底检没检」互相牵连。
+ */
+export function withTrust(
+  turn: ChatTurn,
+  call: Parameters<typeof trustBarForChat>[0],
+  options: { degradedReason?: 'reference' } = {},
+): ChatTurn {
+  const bar = trustBarForChat(call, options);
+  if (bar === null) return turn;
+  return { ...turn, trust: bar };
+}
+
+/**
+ * 展开/收起某一条轮次的出处。
+ *
+ * 按 `index` 定位（而不是按引用）：`setData` 之后页面拿到的是同一个数组的新副本，
+ * 按引用比较会因为序列化而失效。纯函数只负责算出新的轮次，写回交给页面。
+ */
+export function toggledTrustTurn(history: ChatTurn[], index: number): ChatTurn[] {
+  return history.map((turn, position) => {
+    if (position !== index || turn.trust === undefined) return turn;
+    return { ...turn, trust: toggleTrustBar(turn.trust, !turn.trust.expanded) };
+  });
+}
+
+/** 用新的一组轮次替换共享会话（展开态要能跨页面保住）。 */
+export function replaceConversation(departmentId: string, turns: ChatTurn[]): void {
+  conversations.set(departmentId, turns.slice());
 }
 
 /**

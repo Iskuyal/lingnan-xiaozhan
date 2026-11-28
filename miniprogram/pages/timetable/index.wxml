@@ -299,6 +299,30 @@
         <view class="tt2-messages">
           <view wx:for="{{assistantMessages}}" wx:key="index" class="tt2-message {{item.role === 'user' ? 'user' : 'ai'}} {{item.role === 'assistant' ? 'qa-answer' : ''}}">{{item.text}}</view>
         </view>
+        <!--
+          03 屏 · 可信证据条（课表助手）。挂在助手气泡下方而不是另起一块全局区：
+          「这条回答的依据与检测状态」是这条回答的属性，脱离回答就不成立了。
+        -->
+        <view wx:if="{{assistantTrust !== null}}" class="trust-bar {{assistantTrust.tone === 'warn' ? 'warn' : ''}}" aria-label="可信证据摘要">
+          <view class="trust-bar-left">
+            <text class="trust-icon">{{assistantTrust.tone === 'warn' ? '⚠' : '✓'}}</text>
+            <text>{{assistantTrust.summary}}</text>
+          </view>
+          <view
+            wx:if="{{assistantTrust.expandable}}"
+            class="trust-toggle"
+            hover-class="pressed"
+            id="assistant-trust-toggle"
+            bindtap="toggleAssistantTrust"
+          >{{assistantTrust.toggleLabel}}</view>
+        </view>
+        <view wx:if="{{assistantTrust !== null && assistantTrust.expanded}}" class="trust-drawer">
+          <view wx:for="{{assistantTrust.sources}}" wx:key="sourceUrl" wx:for-item="source" class="source-item">
+            <view class="source-title">{{source.title}}</view>
+            <view class="source-meta">{{source.meta}}</view>
+            <view wx:if="{{source.quote !== ''}}" class="source-quote">原文摘录：“{{source.quote}}”</view>
+          </view>
+        </view>
         <view wx:if="{{assistantError !== ''}}" class="tt2-warn">{{assistantError}}</view>
         <view id="assistant-safety-note" class="tt2-warn" wx:if="{{assistantSafetyNote !== ''}}">{{assistantSafetyNote}}</view>
         <view class="tt2-cap" wx:if="{{assistantCapWarning !== ''}}">{{assistantCapWarning}}</view>

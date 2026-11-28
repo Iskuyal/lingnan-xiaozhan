@@ -44,6 +44,7 @@ import {
 import { TodayItem, TodaySummary, hasSectionTimes, summarizeToday } from '../../services/timetable/now';
 import { formatWeekRange, weekDateFullLabels, weekDateLabels, weekIndexOf, weekSpanWithSemester, weekdayOf } from '../../services/timetable/semester';
 import { ChatMessage, callAi, chatEvent, chatMessages, safetyNoteFor, transportMessage, userMessage } from '../../services/ai';
+import { TrustBar, toggleTrustBar, trustBarForChat } from '../../services/ai-trust';
 import {
   AssistantReply,
   ProposedCourse,
@@ -437,6 +438,8 @@ Page({
     assistantCapWarning: '',
     assistantSafetyNote: '',
     assistantNote: ASSISTANT_NOTE,
+    /** 03 屏：这一条助手回答的可信证据条（失败时为 null，不渲染空壳）。 */
+    assistantTrust: null as TrustBar | null,
     pendingChange: null as PendingChange | null,
     changeApplying: false,
     noticeOpen: false,
@@ -901,11 +904,19 @@ Page({
           assistantCapWarning: result.capWarning,
           assistantSafetyNote: safetyNote,
           assistantMessages: history.concat([{ role: 'assistant', text: reply.message }]),
+          // 03 屏：普通回答才有可展开的出处；改动提案走确认流程，不挂证据条。
+          assistantTrust: trustBarForChat(result),
         });
       })
       .catch((error) => {
         this.setData({ assistantSending: false, assistantError: transportMessage(error) });
       });
+  },
+  /** 展开/收起课表助手证据条。 */
+  toggleAssistantTrust() {
+    const bar = this.data.assistantTrust;
+    if (bar === null) return;
+    this.setData({ assistantTrust: toggleTrustBar(bar, !bar.expanded) });
   },
   confirmChange() {
     if (this.data.changeApplying) return;

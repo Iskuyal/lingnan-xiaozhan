@@ -34,6 +34,78 @@
     </view>
     <view class="notice notice-error" wx:elif="{{error !== ''}}">{{error}}</view>
 
+    <!--
+      01 屏 · AI 拍照脱敏起草。
+      顺序刻意如此：AI 卡片在「公开信息」之前，但它**不是**发布的必经步骤——
+      拍照/识别/内容安全任一环节失败都只提示，手工表单照常可用（见卡片下方的降级说明）。
+    -->
+    <view class="card card-ai ai-draft-card">
+      <view class="card-top ai-draft-head">
+        <view class="ai-draft-title">
+          <image class="icon" src="/assets/ui-v2/v2-lf-camera.svg" />
+          <text>AI 拍照脱敏起草</text>
+        </view>
+        <text wx:if="{{draftChecked}}" class="tag gold">图片已过安全检测</text>
+        <text wx:elif="{{draftCovered}}" class="tag amber">图片未完成安全检测</text>
+      </view>
+
+      <view wx:if="{{draftPhotoPath === ''}}" class="field-hint ai-draft-intro">
+        拍一张物品照片，AI 会起草类别、标题与公开描述，并提醒哪些细节更适合留作私密核验特征。
+      </view>
+
+      <view wx:if="{{draftPhotoPath !== ''}}" class="photo-row">
+        <view class="photo-thumb">
+          <image class="photo-thumb-img" src="{{draftPhotoPath}}" mode="aspectFill" />
+        </view>
+        <view class="photo-meta">
+          <view wx:if="{{draftBusy}}">正在识别照片…</view>
+          <view wx:elif="{{draftError !== ''}}">{{draftError}}</view>
+          <view wx:else>已生成草稿建议，确认后再决定是否采纳。</view>
+          <view class="field-hint">照片只在本次起草中使用，识别完成即删除临时云图。</view>
+        </view>
+      </view>
+
+      <view wx:if="{{draftSuggestion !== null}}" class="quote-box ai">
+        <view wx:if="{{draftSuggestion.sensitiveHints.length > 0}}" class="ai-draft-hint">
+          <text class="ai-draft-hint-title">AI 脱敏建议：</text>
+          <text wx:for="{{draftSuggestion.sensitiveHints}}" wx:key="*this">{{item}}；</text>
+        </view>
+        <view wx:if="{{draftSuggestion.privateTraits.length > 0}}" class="ai-draft-hint">
+          <text class="ai-draft-hint-title">建议留作私密核验特征：</text>
+          <text>{{draftTraitsPreview}}</text>
+        </view>
+        <view class="field-hint">采纳只填类别、标题、公开描述与私密核验特征，不会自动发布。</view>
+      </view>
+
+      <view class="card-actions">
+        <button
+          id="lost-found-draft-photo"
+          class="mini-btn mini-ai grow"
+          hover-class="pressed"
+          disabled="{{draftBusy || gateBlocked}}"
+          bindtap="takeDraftPhoto"
+        >{{draftPhotoPath === '' ? '拍照 / 选图起草' : '重拍'}}</button>
+        <button
+          wx:if="{{draftSuggestion !== null}}"
+          id="lost-found-draft-adopt"
+          class="mini-btn mini-primary grow"
+          hover-class="pressed"
+          bindtap="adoptDraft"
+        >采纳到表单</button>
+        <button
+          wx:if="{{draftSuggestion !== null}}"
+          id="lost-found-draft-ignore"
+          class="mini-btn mini-secondary"
+          hover-class="pressed"
+          bindtap="ignoreDraft"
+        >忽略</button>
+      </view>
+
+      <view class="notice info ai-draft-fallback">
+        降级约定：拍照识别或图片安全服务不可用时，仍可直接用下方手工表单完成文字发布。
+      </view>
+    </view>
+
     <view class="card">
       <view class="card-top">
         <text class="section-title">公开信息</text><text class="tag">所有人可见</text>
@@ -43,6 +115,36 @@
         <view class="seg">
           <button class="seg-item {{type === 'found' ? 'on' : ''}}" data-type="found" bindtap="switchType">我捡到了</button>
           <button class="seg-item {{type === 'lost' ? 'on' : ''}}" data-type="lost" bindtap="switchType">我丢了</button>
+        </view>
+      </view>
+
+      <!--
+        01 屏 · 从昨天课表回填地点与时段。
+        只在寻物态（type === 'lost'）出现：拾获时「我昨天去过哪」没有解释力。
+        纯端侧读取本机课表，只填 locationArea 与 timeSlot 两个枚举字段。
+      -->
+      <view wx:if="{{type === 'lost'}}" class="trace-card">
+        <view class="trace-head">
+          <text>从昨天课表回填地点与时段</text>
+          <text class="tag green">纯本机读取 · 不上传</text>
+        </view>
+        <view class="field-hint trace-hint">只读取本人手机上的课表记录，帮助回忆去过的教学楼；不会公开课程名与教室。</view>
+        <view wx:if="{{traceLoading}}" class="field-hint">正在读取本机课表…</view>
+        <view wx:elif="{{traceError !== ''}}" class="field-hint trace-error">{{traceError}}</view>
+        <view wx:elif="{{traceSuggestions.length === 0}}" class="field-hint">
+          本机课表里没有昨天上过的课，可以直接手填地点与时段。
+        </view>
+        <view wx:else class="chip-row trace-chips">
+          <button
+            wx:for="{{traceSuggestions}}"
+            wx:key="label"
+            class="chip {{tracePicked === item.label ? 'on' : ''}}"
+            hover-class="pressed"
+            data-label="{{item.label}}"
+            data-area="{{item.locationArea}}"
+            data-slot="{{item.timeSlot}}"
+            bindtap="applyTrace"
+          >{{item.label}}</button>
         </view>
       </view>
 

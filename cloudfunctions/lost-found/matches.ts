@@ -6,11 +6,13 @@
  */
 import { MatchRecord, PostRecord, LostFoundResponse } from './types';
 import { isPostActive } from './state';
+import { explanationsLeakPrivate } from './security';
 import { record } from './audit';
 import { fail, ok } from './posts';
 
 const POSTS = 'lost_found_posts';
 const MATCHES = 'lost_found_matches';
+const PRIVATE = 'lost_found_post_private';
 
 export const RULE_VERSION = 'rules-v1';
 
@@ -175,4 +177,178 @@ export async function feedbackMatch(
   await db.collection(MATCHES).doc(matchId).update({ data: { feedback } });
   await record(db, { actorOpenId: openid, action: 'feedbackMatch', postId: match.sourcePostId, summary: '候选反馈:' + feedback });
   return ok({ matchId, feedback });
+}
+
+/** 模型给出的一条候选解释（只谈公开字段）。 */
+export interface RerankExplanation {
+  matchId: string;
+  similarities: string[];
+  conflicts: string[];
+  uncertainties: string[];
+  confidenceBand: 'low' | 'medium' | 'high';
+}
+
+/** 客户端排版好的重排结果（`ai` 的 chat 返回后被收敛成这样）。 */
+export interface RerankInput {
+  modelVersion?: unknown;
+  promptVersion?: unknown;
+  /** 可选的显式排序（matchId 顺序）；缺省时按解释给出的顺序。 */
+  rankOrder?: unknown;
+  explanations?: unknown;
+}
+
+const CONFIDENCE_BANDS: RerankExplanation['confidenceBand'][] = ['low', 'medium', 'high'];
+const MAX_EXPLANATION_LINES = 4;
+const MAX_LINE_CHARS = 160;
+
+function stringsOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const rows: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const text = item.trim();
+    if (text === '') continue;
+    rows.push(text.slice(0, MAX_LINE_CHARS));
+    if (rows.length >= MAX_EXPLANATION_LINES) break;
+  }
+  return rows;
+}
+
+/** 收敛一条解释；`matchId` 缺失即返回 null（那一条没有可落的对象）。 */
+function explanationOf(value: unknown): RerankExplanation | null {
+  if (value === null || typeof value !== 'object') return null;
+  const source = value as Record<string, unknown>;
+  const matchId = typeof source.matchId === 'string' ? source.matchId.trim() : '';
+  if (matchId === '') return null;
+  const band = typeof source.confidenceBand === 'string' ? source.confidenceBand : '';
+  return {
+    matchId,
+    similarities: stringsOf(source.similarities),
+    conflicts: stringsOf(source.conflicts),
+    uncertainties: stringsOf(source.uncertainties),
+    confidenceBand: (CONFIDENCE_BANDS as string[]).includes(band) ? band as RerankExplanation['confidenceBand'] : 'low',
+  };
+}
+
+/** 读发布者的私密核验特征；读不到时返回空串（读失败与「没填」同解，只影响泄漏检查的严格度）。 */
+async function privateTraitsOf(db: Db, postId: string): Promise<string> {
+  try {
+    const doc = await db.collection(PRIVATE).doc(postId).get();
+    const value = (doc.data as Record<string, unknown> | undefined)?.verificationTraits;
+    return typeof value === 'string' ? value : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 把 AI 重排结果落库（Track A3 的可插拔持久化入口）。
+ *
+ * 为什么由客户端发起、服务端只落库：`lost-found` 云函数内部 `cloud.callFunction({name:'ai'})`
+ * 会丢掉小程序侧的云调用票据，内容安全随即返回 -501001。所以模型调用在客户端完成
+ * （`ai` 的 chat，feature `lost-found-match`），服务端只做三件事——**鉴权、校验、
+ * 零泄漏检查**——然后把结果写回 `lost_found_matches`。
+ *
+ * 三条降级判据，任一成立即整批退回 `rules-v1`（不写 modelVersion）：
+ * 1. 没有 `modelVersion`：不许空着声称「比对过」；
+ * 2. 任何一条解释泄漏私密特征原文：泄漏的那次重排不得落库（`explanationsLeakPrivate`）；
+ * 3. 没有任何一条解释通过校验（全是未知 matchId）。
+ *
+ * 未知 matchId 被**逐条丢弃**而不是整批失败：一条脏数据不该让其余候选失去重排机会。
+ */
+export async function persistMatchRerank(
+  db: Db,
+  openid: string,
+  postId: string,
+  input: RerankInput,
+  ctx: { now: number },
+): Promise<LostFoundResponse> {
+  let source: PostRecord | null = null;
+  try {
+    const doc = await db.collection(POSTS).doc(postId).get();
+    source = doc.data as PostRecord;
+  } catch {
+    return fail('not_found', '帖子不存在');
+  }
+  if (source === null || source.deleted === true) return fail('not_found', '帖子不存在或已删除');
+  if (source.ownerOpenId !== openid) return fail('forbidden', '只能重排自己帖子的候选');
+  if (!isPostActive(source.status)) return fail('conflict', '该帖子已不再参与匹配');
+
+  // 本次召回已有的候选：任何不在里面的 matchId 都不许被改写。
+  let rows: (MatchRecord & { _id: string })[] = [];
+  try {
+    const result = await db.collection(MATCHES).where({ sourcePostId: postId }).get();
+    rows = result.data as (MatchRecord & { _id: string })[];
+  } catch {
+    return fail('internal', '暂时无法读取候选，请稍后重试');
+  }
+  const known = new Map(rows.map((row) => [row.matchId, row]));
+
+  const raw = Array.isArray(input.explanations) ? input.explanations : [];
+  const accepted: RerankExplanation[] = [];
+  for (const item of raw) {
+    const explanation = explanationOf(item);
+    if (explanation === null) continue;
+    if (!known.has(explanation.matchId)) continue;
+    accepted.push(explanation);
+  }
+
+  const modelVersion = typeof input.modelVersion === 'string' ? input.modelVersion.trim().slice(0, 60) : '';
+  const promptVersion = typeof input.promptVersion === 'string' ? input.promptVersion.trim().slice(0, 60) : '';
+
+  // 零泄漏检查：用**发布者本人**的私密特征做判据（它绝不进模型，只用于事后核对）。
+  // 任一条命中就整批降级——只遮那一句会让同一批解释里留下「改写过的事实」，
+  // 而用户无法分辨哪句被动过。
+  const traits = await privateTraitsOf(db, postId);
+  const leaked = accepted.some((explanation) => explanationsLeakPrivate(explanation, traits));
+
+  const degraded = modelVersion === '' || leaked || accepted.length === 0;
+  if (degraded) {
+    const reason = modelVersion === ''
+      ? '缺少 modelVersion，这次结果不标记为 AI 比对'
+      : leaked
+        ? '候选解释里出现了私密核验特征原文，这次重排已丢弃'
+        : '没有任何一条解释对应本次召回';
+    await record(db, { actorOpenId: openid, action: 'persistMatchRerank', postId, summary: `降级:${reason}` });
+    return ok({ applied: 0, degraded: true, reason });
+  }
+
+  // 排序：显式 rankOrder 优先，其余按解释给出的顺序依次后置。
+  const order: string[] = [];
+  if (Array.isArray(input.rankOrder)) {
+    for (const item of input.rankOrder) {
+      if (typeof item === 'string' && accepted.some((one) => one.matchId === item) && !order.includes(item)) order.push(item);
+    }
+  }
+  for (const explanation of accepted) {
+    if (!order.includes(explanation.matchId)) order.push(explanation.matchId);
+  }
+
+  let applied = 0;
+  for (const [index, matchId] of order.entries()) {
+    const explanation = accepted.find((one) => one.matchId === matchId);
+    if (explanation === undefined) continue;
+    try {
+      await db.collection(MATCHES).doc(matchId).update({
+        data: {
+          modelVersion,
+          promptVersion,
+          rank: index + 1,
+          similarities: explanation.similarities,
+          conflicts: explanation.conflicts,
+          uncertainties: explanation.uncertainties,
+          confidenceBand: explanation.confidenceBand,
+          // AI 只排序与解释：这条标记永远为真，页面据此保留人工核验入口。
+          needsHumanVerification: true,
+          // 重排只改解释与排序，规则版本保留：降级时页面要能说清「这条来自哪一版召回」。
+          rerankedAt: ctx.now,
+        },
+      });
+      applied += 1;
+    } catch {
+      // 单条写失败不推翻整次重排：其余候选已经落库，页面仍可显示部分 AI 解释。
+    }
+  }
+  await record(db, { actorOpenId: openid, action: 'persistMatchRerank', postId, summary: `AI 重排 ${applied} 条（${modelVersion}）` });
+  return ok({ applied, degraded: false, modelVersion, promptVersion });
 }

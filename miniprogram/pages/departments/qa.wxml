@@ -52,6 +52,37 @@
             <view class="qa-bubble {{item.role === 'user' ? 'qa-bubble-user' : 'qa-bubble-assistant'}}">
               <view class="qa-bubble-text">{{item.text}}</view>
               <view wx:if="{{item.warning}}" class="qa-flag">{{item.warning}}</view>
+              <!--
+                03 屏 · 可信证据条。已核验态与未检/降级态必须是两句不同的话，
+                不能靠颜色区分（色弱与截图评审都读不出颜色）。
+              -->
+              <view wx:if="{{item.trust}}" class="trust-bar {{item.trust.tone === 'warn' ? 'warn' : ''}}" aria-label="可信证据摘要">
+                <view class="trust-bar-left">
+                  <text class="trust-icon">{{item.trust.tone === 'warn' ? '⚠' : '✓'}}</text>
+                  <text>{{item.trust.summary}}</text>
+                </view>
+                <view
+                  wx:if="{{item.trust.expandable}}"
+                  class="trust-toggle"
+                  hover-class="pressed"
+                  data-index="{{index}}"
+                  bindtap="toggleTrust"
+                >{{item.trust.toggleLabel}}</view>
+              </view>
+              <view wx:if="{{item.trust && item.trust.expanded}}" class="trust-drawer">
+                <view wx:for="{{item.trust.sources}}" wx:key="sourceUrl" wx:for-item="source" class="source-item">
+                  <view class="source-title">{{source.title}}</view>
+                  <view class="source-meta">{{source.meta}}</view>
+                  <view wx:if="{{source.quote !== ''}}" class="source-quote">原文摘录：“{{source.quote}}”</view>
+                </view>
+                <button
+                  wx:if="{{item.trust.sources.length > 0}}"
+                  class="mini-btn mini-secondary"
+                  hover-class="pressed"
+                  data-url="{{item.trust.sources[0].sourceUrl}}"
+                  bindtap="copyActivitySource"
+                >复制官方原文链接核对</button>
+              </view>
               <view wx:if="{{item.citations && item.citations.length > 0}}" class="qa-citations">
                 <view class="qa-citations-head">参考来源 · 部门动态</view>
                 <view

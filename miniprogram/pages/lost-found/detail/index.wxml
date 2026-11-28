@@ -44,20 +44,77 @@
         <view class="field-hint">认领人看不到这条特征。服务端仅用于受控比较与审计。</view>
       </view>
       <block wx:if="{{post.status === 'open' || post.status === 'verifying' || post.status === 'matching'}}">
-        <view class="section-head"><text class="section-title">可能匹配的线索</text><text class="muted">规则召回 · 未经 AI 比对</text></view>
+        <view class="section-head">
+          <text class="section-title">可能匹配的线索</text>
+          <text class="muted">{{matchStageNote}}</text>
+        </view>
+        <!--
+          规则召回态与 AI 态必须都能被肉眼分清：没有 modelVersion 的候选画 amber
+          「规则候选 n」+ rules-v1 标签，并显式写明「未经 AI 比对」——
+          不能只靠颜色，色弱用户与截图评审都读不出来。
+        -->
+        <view class="note-info" wx:if="{{matches.length > 0 && aiRanked[0] !== true}}">
+          以下候选来自规则召回（未经 AI 比对）：只按类别、区域与时间窗筛出，请人工核对细节。
+        </view>
         <view class="note-info" wx:if="{{matches.length === 0 && matchesError === ''}}">暂无候选线索。完善类别、时间和地点有助于匹配。</view>
         <view class="notice notice-error" wx:if="{{matchesError !== ''}}">{{matchesError}}</view>
-        <view wx:for="{{matches}}" wx:key="matchId" class="card">
-          <view class="card-tags">
-            <text class="tag amber">候选 {{item.rank}}</text>
-            <text class="tag">{{item.modelVersion === '' ? '规则召回' : 'AI 比对'}}</text>
+
+        <!--
+          02 屏状态 A · AI 证据重排。金色徽章只在 modelVersion !== '' 时出现；
+          没用过 AI 的候选一律走下面的规则降级卡片，绝不把规则结果画成 AI 结果。
+        -->
+        <view
+          wx:for="{{matches}}"
+          wx:key="matchId"
+          class="card {{aiRanked[index] ? 'card-ai' : ''}}"
+        >
+          <view class="card-top">
+            <view class="card-tags">
+              <text wx:if="{{aiRanked[index]}}" class="tag gold">AI 优选 {{index + 1}}</text>
+              <text wx:else class="tag amber">规则候选 {{index + 1}}</text>
+              <text wx:if="{{aiRanked[index] && item.confidenceBand === 'high'}}" class="tag green">高度疑似</text>
+              <text wx:if="{{!aiRanked[index]}}" class="tag">{{item.ruleVersion === '' ? 'rules-v1' : item.ruleVersion}}</text>
+              <text wx:if="{{aiRanked[index]}}" class="tag gold">仅用公开字段 · 不含私密特征</text>
+            </view>
           </view>
           <view class="evidence">
-            <view wx:for="{{item.similarities}}" wx:key="*this" class="evidence-row"><text class="tag green">相符</text><text>{{item}}</text></view>
-            <view wx:for="{{item.conflicts}}" wx:key="*this" class="evidence-row"><text class="tag red">冲突</text><text>{{item}}</text></view>
-            <view wx:for="{{item.uncertainties}}" wx:key="*this" class="evidence-row"><text class="tag">不确定</text><text>{{item}}</text></view>
+            <view class="card-desc">公开描述：{{item.candidateBrief}}</view>
+            <view wx:for="{{item.similarities}}" wx:key="*this" wx:for-item="line" class="evidence-row"><text class="tag green">相符</text><text>{{line}}</text></view>
+            <view wx:for="{{item.conflicts}}" wx:key="*this" wx:for-item="line" class="evidence-row"><text class="tag red">冲突</text><text>{{line}}</text></view>
+            <view wx:for="{{item.uncertainties}}" wx:key="*this" wx:for-item="line" class="evidence-row"><text class="tag">不确定</text><text>{{line}}</text></view>
           </view>
-          <view class="card-actions"><button class="mini-btn mini-ghost grow" data-id="{{item.candidatePostId}}" bindtap="openCandidate">查看这条帖子</button></view>
+          <view class="notice ai-box" wx:if="{{aiRanked[index]}}">
+            <view class="notice-title">AI 只排序与解释，不裁定归属</view>
+            <view>请查看对方帖子并提交核验回答，由双方按核验流程确认是否为同一物品。</view>
+          </view>
+          <view class="card-actions">
+            <button class="mini-btn mini-ghost grow" data-id="{{item.candidatePostId}}" bindtap="openCandidate">查看这条帖子</button>
+            <button
+              class="mini-btn mini-secondary"
+              hover-class="pressed"
+              data-match-id="{{item.matchId}}"
+              data-feedback="helpful"
+              bindtap="sendFeedback"
+            >有帮助</button>
+            <button
+              class="mini-btn mini-secondary"
+              hover-class="pressed"
+              data-match-id="{{item.matchId}}"
+              data-feedback="irrelevant"
+              bindtap="sendFeedback"
+            >不相关</button>
+          </view>
+        </view>
+
+        <view class="notice info" wx:if="{{rerankNote !== ''}}">{{rerankNote}}</view>
+        <view class="actions" wx:if="{{matches.length > 0}}">
+          <button
+            id="lost-found-rerank"
+            class="btn btn-plain"
+            hover-class="pressed"
+            disabled="{{rerankBusy}}"
+            bindtap="rerankWithAi"
+          >{{rerankBusy ? 'AI 比对中…' : (aiRanked[0] ? '重新做 AI 比对' : '用 AI 比对这批候选')}}</button>
         </view>
         <view class="actions"><button class="btn btn-primary" bindtap="goClaim">处理认领申请</button></view>
       </block>

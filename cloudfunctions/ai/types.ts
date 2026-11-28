@@ -28,8 +28,14 @@ export type FailureClass =
   | 'internal'
   | 'citation_unverified';
 
-/** 云函数支持的入口动作；05/06/07 只会用到 chat / vision / moderateText / moderateImage。 */
-export type ActionName = 'chat' | 'vision' | 'moderateText' | 'moderateImage' | 'usage' | 'probe';
+/**
+ * 云函数支持的入口动作；05/06/07 只会用到 chat / vision / moderateText / moderateImage。
+ *
+ * `transparency` 是 2026-11-28 国赛升级新增的**只读**动作：面向普通学生的月度
+ * 脱敏聚合看板（月度成本熔断进度、调用次数、失败数、内容安全策略）。它不替代
+ * `usage`——后者仍然只对维护者开放，并且额外返回个人日限额与排查细节。
+ */
+export type ActionName = 'chat' | 'vision' | 'moderateText' | 'moderateImage' | 'usage' | 'probe' | 'transparency';
 
 /** 模型接口格式：OpenAI 兼容（项目使用的中转）与 Anthropic 格式。 */
 export type ProviderFormat = 'openai' | 'anthropic';
@@ -214,6 +220,30 @@ export interface DepartmentActivityCitation {
   score: number;
 }
 
+/**
+ * 校园只读成本看板的聚合块（`transparency` 动作的返回值）。
+ *
+ * **字段集合是契约**：这里放什么，页面上就能看到什么。刻意**不含**：
+ * - `userKey`：它是 openid 的摘要，但没有任何展示价值，返回它只是多一个泄露面；
+ * - 逐条调用明细：那是维护者排查用的，学生不需要，也不该看到别人的调用时间；
+ * - 个人日限额：那是 `usage`（仅维护者）的字段，普通人看到别人的额度没有意义；
+ * - 任何密钥、模型名、base url。
+ */
+export interface TransparencySummary {
+  month: string;
+  calls: number;
+  failures: number;
+  costYuan: number;
+  capYuan: number;
+  warnThresholdYuan: number;
+  warn: boolean;
+  exceeded: boolean;
+  /** 内容安全适配器（wechat / openai / anthropic / off）。 */
+  safetyProvider: string;
+  /** 检测不可用时的处置（closed = 拒绝调用）。看板据此说清「Fail-Closed」是配置还是口号。 */
+  safetyFailMode: string;
+}
+
 export interface AiResponse {
   /** 分步服务端测量。网络/记账计数是流水线步骤的子项，不能重复相加。 */
   timings?: Record<string, number>;
@@ -253,5 +283,7 @@ export interface AiResponse {
   advancement: AdvancementResult | null;
   /** probe 动作的完整记录；其它动作恒为空。 */
   probe: ProbeRecord | null;
+  /** transparency 动作的月度脱敏聚合；其它动作恒为空。 */
+  transparency: TransparencySummary | null;
   elapsedMs: number;
 }

@@ -1,5 +1,33 @@
 # 项目当前状态
 
+## 2026年11月28日 国赛AI升级批次1（Track A+B）离线实现完成
+
+按[国赛 AI 升级实施计划](planning/national-ai-upgrade-plan-2026-11-28.md)与[执行提示词](tasks/national-ai-upgrade-prompt.md)完成**批次 1（Track A + Track B）**的 TDD 编码与离线验证。本轮**未发起任何真实付费 AI 调用、未部署云函数、未写云数据库、未推送远端**；`.xls` 原表与任何令牌均未进仓库。
+
+**Track A · 失物招领安全与 AI 找回闭环（01 / 02 屏）**
+
+1. **A1 UGC 内容安全**：`cloudfunctions/lost-found/config.json` 声明 `permissions.openapi: ["security.msgSecCheck"]`；新增 `moderation.ts`（可注入桩，三态判定：违规 `content_rejected`、超时 `model_unavailable`、接口不可用/无票据 `internal`，**绝不把未检测当通过**；空文本放行但 `checked=false`，不冒充已检；`detail` 不回显用户原文）。接入发布/编辑/关闭原因（`posts.ts`）与认领关系/核验回答/补充/处理备注（`claims.ts`），既有联系方式正则仍然先拦（分类保持 `invalid_request`）。入口 `moderationGate()` **永远返回 gate 对象**，因此生产路径不可能落到「不做检测」分支；无 `cloud.openapi.security` 时按 `internal` 拒绝。
+2. **A2 AI 拍照脱敏起草**：`ai/access.ts` 的 `assertOwnPhotoFile` 扩展为逐条匹配两条受控前缀（`timetable-imports` 与 `lost-found-drafts`），不合并成宽松正则；新增 `lost-found/drafts.ts` + `prepareDraftPhoto` / `discardDraftPhoto` 两个动作（路径由服务端按本人 openid 生成，删除只认本人前缀）；新增 `miniprogram/services/lost-found/ai.ts`（`vision` + `feature: 'lost-found-draft'`，返回类别/标题/公开描述 + 敏感提醒 + 私密核验特征建议，**无论成功失败都删临时云图**，失败一律降级不阻断手工发布）；发布页落地 01 屏 AI 卡片与一键采纳/忽略。**私密核验特征不进模型**（用 sentinel 断言事件里不出现）。
+3. **A3 跨帖 AI 可解释匹配**：因云函数内部互调 `ai` 会丢票据（-501001），重排由**客户端**发起（`feature: 'lost-found-match'`），服务端新增 `persistMatchRerank` 只做鉴权/校验/落库。`matchChatEvent` 逐字段挑公开字段（`verificationTraits`、`postId` 都不进事件），候选只取前 5 条；服务端用 `explanationsLeakPrivate` 做零泄漏检查，命中即整批退回 `rules-v1`（`degraded: true`，不写 `modelVersion`）；无 `modelVersion` 不标 AI；`needsHumanVerification` 恒为真。详情页落地 02 屏双态（金色「AI 优选 / 仅用公开字段 · 不含私密特征」+ amber「规则候选 / 未经 AI 比对」），反馈动作「有帮助/不相关」可用，并显式写明「AI 只排序与解释，不裁定归属」。
+4. **A4 本机课表轨迹回溯**：新增 `miniprogram/services/lost-found/trace.ts`，纯端侧读 `listCourses()` + `loadSettings()`，只产出 `locationArea` / `timeSlot` 两枚枚举 + 一句展示文案（结构上就三个键）；`第一教学楼` 这类更长楼宇名判为「识别不出」而不是折成 `一教`（避免把门牌前缀当片区）；发布页寻物态给「从昨天课表回填地点与时段（纯本机读取 · 不上传）」胶囊。源文件断言不含 `callFunction` / `wx.cloud` 等任何云调用。
+
+**Track B · 可信 AI 透明卡片与校园成本看板（03 / 04 屏）**
+
+1. **B1 前台可信证据条**：`services/ai.ts` 的 `AiCallResult` / `aiResultOf` 补齐 `elapsedMs`（缺失/负数/NaN 收敛为 0，页面显示「—」，不猜耗时）；新增 `services/ai-trust.ts` 统一视图逻辑，三种文案互斥：已核验态「依据 N 条来源 · 内容安全已检 · X.Xs」、未检测「未执行内容安全检测，请谨慎参考」、引用降级「未通过引用核对（已退回原文）· 安全通道：已检」。检测过但无出处同样走琥珀态。部门问答（`qa.wxml` + `qa.ts` 的 `withTrust` / `toggledTrustTurn` / `replaceConversation`）、升学问答（模型解释未过校验即带 `degradedReason: 'reference'`）、课表助手（证据条挂在助手气泡下方，失败不渲染空壳）三处落地；样式抽到 `app.wxss` 以免三处漂移。
+2. **B2 校园只读成本看板**：`cloudfunctions/ai/index.ts` 新增 `action: 'transparency'`——**免管理员校验但要求 openid 有效**、**跳过个人日/分限额与记账闸门**、字段在 `transparencyOf()` 里一次性白名单（`month/calls/failures/costYuan/capYuan/warnThresholdYuan/warn/exceeded/safetyProvider/safetyFailMode`），响应里不出现 `userKey`、明细、`userDailyLimit` 或密钥；读不到时如实 `internal`，**不返回 0 元假数据**。原有 `usage` 仍只对维护者开放（回归用例锁定）。新建 `pages/campus/ai-trust/`（四件套）落地 04 屏，`app.json` 注册路由，校园页底部加轻量只读入口。
+
+**验证（全部退出码 0）**
+
+- `npm run typecheck` 通过；`npm test` **1541 项全通过、0 失败 0 跳过**（本轮新增 74 项：moderation 18 / draft-photo 10 / ai-draft 13 / ai-match 12 / trace 14 / ai-trust 15（含 3 项页面结构）/ transparency 12，另既有 `ui-v2-a-tabbar` 1 项按新增路由更新白名单）；
+- `npm run verify:lost-found-phase2` **37 项全通过**；
+- `npm run eval:lost-found -- recall` 正例 Recall@1/3/5 = 3/3、干扰排在正例之前 0 条、无候选 1/1、负样本漏入 0/2、限额触发 0 次；
+- `npm ci --ignore-scripts --prefix dist/cloudfunctions/lost-found`（0 漏洞）→ `npm run verify:lost-found-phase3` **离线通过 23 项 / 失败 0 / 待真云真机 10 项**；
+- `npm run check:national:static` 通过；`npm run docs:check` 0 错误；`git diff --check` 退出码 0。
+
+**先红后绿**：六个新用例文件都是先跑出模块缺失/断言失败的红，再写最小实现转绿；过程中修正了三处**测试自身的错误前提**（`moderation` 选项形状、hash 段位数、周次上下文），不是放宽实现。
+
+**仍是离线证据，真实环境待验（不因本轮而改变）**：云函数未部署、未回读线上版本；`transparency` 是新动作，`persistMatchRerank`、`prepareDraftPhoto` / `discardDraftPhoto` 也是新动作，`elapsedMs` / `transparency` 是新增响应字段，**部署顺序必须先后端后前端**；云调用（`msgSecCheck`）必须由小程序端触发，控制台/CLI 触发只会得到 -501001，本轮所有内容安全用例都是桩；AI 拍照起草与跨帖重排的**真实模型效果与成本未测**（本轮零付费调用）；双微信号真机并发交接仍受限未验。
+
 ## 2026年11月28日 国赛AI升级定稿与执行规划落盘
 
 负责人已正式确认 [国赛 AI 升级 01–04 屏设计](design/national-ai-upgrade-2026-11/README.md) **定稿**，并明确三项实施前提：① 微信开发者工具安装路径已核实为 `D:\微信web开发者工具\cli.bat`，`WECHAT_DEVTOOLS_CLI_TOKEN` 由负责人临时注入环境变量使用，严禁入库或落日志；② 同意将本机 `E:\Downloads\2026-2027学年第一学期班级课表.xls` 脱敏后渲染成多形态截图用于阶段 2 `vision` 多模态评测（原表与生成图片均放 `artifacts/` 不入库）；③ 保持「无法进行多微信号真机测试」的边界。已落盘[国赛 AI 升级实施计划](planning/national-ai-upgrade-plan-2026-11-28.md)与[执行提示词](tasks/national-ai-upgrade-prompt.md)，按 Track A–D 与两批次交付推进。

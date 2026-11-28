@@ -11,6 +11,8 @@ import * as claims from './claims';
 import * as matches from './matches';
 import * as writes from './writes';
 import { AccessGate, createGate, guard } from './access';
+import { ModerationGate, WechatSecurityApi } from './moderation';
+import { draftCloudPath, isOwnDraftFile } from './drafts';
 import { record } from './audit';
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV as unknown as string });
@@ -54,6 +56,24 @@ function currentGate(): AccessGate {
 }
 
 /**
+ * 内容安全闸门：**生产路径永远是「真的去检」**，没有可注入的关闭开关。
+ *
+ * 为什么不像 access 那样留一个测试注入口：内容安全的失败方向是「放行违规内容」，
+ * 一个能被测试改写（并因此在别处被误用）的开关，等于给生产留了一条静默放行的路。
+ * 数据层单测直接给 `moderation` 选项注桩，入口这一层只做一件事——把真实云调用接口
+ * 取出来交下去；取不到就是 `undefined`，`moderation.ts` 按 fail-closed 拒绝。
+ *
+ * 云调用必须由小程序端触发：控制台「测试」页/CLI/云函数互调都拿不到票据，
+ * `msgSecCheck` 会返回 -501001，此处按 `internal` 拒绝——那是调用方式不对，不是内容干净。
+ */
+function moderationGate(): ModerationGate {
+  const openapi = (cloud as unknown as { openapi?: { security?: Partial<WechatSecurityApi> } }).openapi;
+  const security = openapi === undefined ? undefined : openapi.security;
+  if (security === undefined || typeof security.msgSecCheck !== 'function') return { api: undefined };
+  return { api: security as WechatSecurityApi };
+}
+
+/**
  * 入口级的兜底异常。
  *
  * 异常逃到这一层时,这次写入**可能已经落库**:数据层是「先写业务表、再补记账」的,
@@ -90,6 +110,7 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
   // (含深链直达、含拼错的 action)都走同一条拒绝路径,因此既拿不到帖子数量,
   // 也无法通过「这个 action 报 invalid_request、那个报 forbidden」探测接口面。
   const gate = currentGate();
+  const moderation = moderationGate();
 
   try {
     switch (action) {
@@ -97,15 +118,17 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
         return await guard(gate, openid, () => posts.createPost(
           db, openid, (event.input ?? {}) as never, { now },
           (event.status === 'draft' ? 'draft' : 'open'),
-          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '', moderation },
         ));
       case 'updatePost':
         return await guard(gate, openid, () => posts.updatePost(
           db, openid, String(event.postId ?? ''), (event.input ?? {}) as never, { now },
-          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '', moderation },
         ));
       case 'closePost':
-        return await guard(gate, openid, () => posts.closePost(db, openid, String(event.postId ?? ''), String(event.reason ?? ''), { now }));
+        return await guard(gate, openid, () => posts.closePost(
+          db, openid, String(event.postId ?? ''), String(event.reason ?? ''), { now }, { moderation },
+        ));
       case 'getPost':
         return await guard(gate, openid, () => posts.getPost(db, openid, String(event.postId ?? '')));
       case 'getMyPosts':
@@ -115,12 +138,12 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
       case 'submitClaim':
         return await guard(gate, openid, () => claims.submitClaim(
           db, openid, String(event.postId ?? ''), (event.input ?? {}) as never, { now },
-          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '', moderation },
         ));
       case 'reviewClaim':
         return await guard(gate, openid, () => claims.reviewClaim(
           db, openid, String(event.claimId ?? ''), String(event.toStatus ?? ''), String(event.note ?? ''), { now },
-          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '', moderation },
         ));
       case 'cancelClaim':
         return await guard(gate, openid, () => claims.cancelClaim(db, openid, String(event.claimId ?? ''), { now }));
@@ -146,6 +169,10 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
         return await guard(gate, openid, () => matches.listMatches(db, String(event.postId ?? ''), { now }, openid));
       case 'feedbackMatch':
         return await guard(gate, openid, () => matches.feedbackMatch(db, String(event.matchId ?? ''), (event.feedback ?? '') as never, { now }, openid));
+      case 'persistMatchRerank':
+        return await guard(gate, openid, () => matches.persistMatchRerank(
+          db, openid, String(event.postId ?? ''), (event.rerank ?? {}) as never, { now },
+        ));
       case 'reportPost': {
         return await guard(gate, openid, async () => {
           const postId = String(event.postId ?? '');
@@ -155,6 +182,34 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
       }
       case 'deletePost':
         return await guard(gate, openid, () => posts.deletePost(db, openid, String(event.postId ?? ''), { now }));
+      case 'prepareDraftPhoto':
+        // 只给路径，不写库：拍照作废、用户放弃起草时都不会留下任何业务数据。
+        return await guard(gate, openid, async () => {
+          const prepared = draftCloudPath(openid, String(event.fileName ?? ''));
+          if (!prepared.ok) return { ok: false, failureClass: 'invalid_request' as const, message: prepared.reason, data: {} };
+          return { ok: true, failureClass: '' as const, message: '', data: { cloudPath: prepared.cloudPath } };
+        });
+      case 'discardDraftPhoto': {
+        return await guard(gate, openid, async () => {
+          const fileID = typeof event.fileID === 'string' ? event.fileID.trim() : '';
+          // 只认本人的 lost-found-drafts 路径：这个动作绝不能成为「删任意云文件」的入口。
+          if (!isOwnDraftFile(fileID, openid)) {
+            return { ok: false, failureClass: 'invalid_request' as const, message: '只能删除本次起草用的临时图片', data: {} };
+          }
+          const client = cloud as unknown as { deleteFile?: (options: { fileList: string[] }) => Promise<unknown> };
+          if (typeof client.deleteFile !== 'function') {
+            // 拿不到删除能力时如实报未知：临时图仍在，调用方可以稍后再删或等后台清理。
+            return { ok: false, failureClass: 'internal' as const, message: '暂时无法删除临时图片，请稍后重试', data: { fileID } };
+          }
+          try {
+            await client.deleteFile({ fileList: [fileID] });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            return { ok: false, failureClass: 'internal' as const, message: `删除临时图片失败：${message.slice(0, 120)}`, data: { fileID } };
+          }
+          return { ok: true, failureClass: '' as const, message: '', data: { fileID, deleted: 1 } };
+        });
+      }
       default:
         // 未知动作同样先过闸门:否则「未受邀」与「动作不存在」的差异本身就是接口面探针。
         return await guard(gate, openid, async () => ({

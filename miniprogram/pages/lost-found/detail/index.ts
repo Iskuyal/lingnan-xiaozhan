@@ -8,6 +8,7 @@
 import {
   closePost,
   deletePost,
+  feedbackMatch,
   getPost,
   listMatches,
   matchesOf,
@@ -17,12 +18,20 @@ import {
   POST_STATUS_LABEL,
   POST_TYPE_LABEL,
 } from '../../../services/lost-found/index';
+import {
+  RERANK_TOP_K,
+  candidateOf,
+  isAiRanked,
+  matchStageNote,
+  rerankMatches,
+  rerankNote,
+} from '../../../services/lost-found/match';
 import { MatchView, PostView } from '../../../services/lost-found/types';
 
 import { formatPostTime } from '../../../services/lost-found/format';
 
 interface DatasetEvent {
-  currentTarget: { dataset: { id?: string; matchId?: string } };
+  currentTarget: { dataset: { id?: string; matchId?: string; feedback?: string } };
 }
 
 Page({
@@ -41,6 +50,14 @@ Page({
     claimBlockedReason: '',
     gateBlocked: false,
     gateMessage: '',
+    /** 02 屏：这一批候选是怎么排出来的（AI 重排 / 规则召回 / 混合）。 */
+    matchStageNote: '',
+    /** AI 重排失败或不适用时的说明；空串表示这次是 AI 态。 */
+    rerankNote: '',
+    /** 正在做 AI 重排（页面显示「AI 比对中」）。 */
+    rerankBusy: false,
+    /** 记下每条候选是否 AI 排过（WXML 里不做函数调用）。 */
+    aiRanked: [] as boolean[],
   },
 
   onLoad(options: Record<string, string | undefined>) {
@@ -114,11 +131,91 @@ Page({
           this.setData({ matchesError: userMessage(result) });
           return;
         }
-        this.setData({ matches: matchesOf(result) });
+        this.applyMatches(matchesOf(result));
       })
       .catch((error) => {
         this.setData({ matchesError: transportMessage(error) });
       });
+  },
+
+  /** 落地候选并同步双态标记：AI 排过的才画金色，其余画规则召回。 */
+  applyMatches(matches: MatchView[]) {
+    // `candidateBrief` 是页面补充的展示字段（候选的公开描述由点击时另读，
+    // 列表阶段留空）：WXML 里不做可选链，缺字段会让整段文本变成 undefined。
+    this.setData({
+      matches: matches.map((match) => ({ ...match, candidateBrief: '' })),
+      aiRanked: matches.map((match) => isAiRanked(match)),
+      matchStageNote: matchStageNote(matches),
+    });
+  },
+
+  /**
+   * 手动触发一次 AI 证据重排（02 屏状态 A）。
+   *
+   * 为什么是手动而不是每次进页面都跑：重排要花一次模型调用与一次内容安全配额，
+   * 而「看候选」是高频动作。页面首次只用规则召回（0 成本），要 AI 解释就点这一下。
+   * 失败或输出不可用时退回规则态并把原因写在 `rerankNote` 里，绝不半截上屏。
+   *
+   * 候选的**公开正文**要现读：候选记录（服务端匹配表）只存解释与排名，
+   * 不存正文；拿空标题去问模型等于让它凭编号猜，那正是「无依据解释」的来源。
+   * 只读前 K 条，且只取公开字段（`getPost` 对非帖主不返回私密特征）。
+   */
+  rerankWithAi() {
+    const post = this.data.post;
+    if (post === null || this.data.rerankBusy || this.data.matches.length === 0) return undefined;
+    const top = this.data.matches.slice(0, RERANK_TOP_K);
+    this.setData({ rerankBusy: true, rerankNote: '' });
+    return Promise.all(top.map((match) => getPost(match.candidatePostId).catch(() => null)))
+      .then((results) => {
+        const candidates = [];
+        for (const [index, match] of top.entries()) {
+          const result = results[index];
+          const candidatePost = result !== null && result.ok ? postOf(result) : null;
+          if (candidatePost === null) continue;
+          // 只挑公开字段：`postOf` 里可能带 `verificationTraits`（仅本人视图），
+          // `candidateOf` 的白名单会把它挡在外面。
+          const candidate = candidateOf({
+            postId: candidatePost.postId,
+            title: candidatePost.title,
+            description: candidatePost.description,
+            locationArea: candidatePost.locationArea,
+            timeRange: candidatePost.timeRange,
+            timeSlot: candidatePost.timeSlot,
+          }, match.matchId);
+          if (candidate !== null) candidates.push(candidate);
+        }
+        if (candidates.length === 0) {
+          this.setData({ rerankBusy: false, rerankNote: '候选帖暂时读不到，下面是规则召回的候选' });
+          return null;
+        }
+        return rerankMatches(this.data.postId, { source: post, candidates })
+          .then((outcome) => {
+            this.setData({ rerankBusy: false, rerankNote: rerankNote(outcome) });
+            if (outcome.kind !== 'rerank') return null;
+            // 重排结果已落库（或写回失败但本地有解释）：重新读一遍候选，拿服务端的权威版本。
+            return this.loadMatches();
+          });
+      })
+      .catch((error) => {
+        this.setData({ rerankBusy: false, rerankNote: transportMessage(error) });
+      });
+  },
+
+  /** 「有帮助 / 不相关」反馈：只要不是本人帖子，服务端会拒；页面只负责发出去。 */
+  sendFeedback(event: DatasetEvent) {
+    const matchId = event.currentTarget.dataset.matchId;
+    const feedback = event.currentTarget.dataset.feedback;
+    if (typeof matchId !== 'string' || matchId === '') return undefined;
+    if (feedback !== 'helpful' && feedback !== 'irrelevant') return undefined;
+    return feedbackMatch(matchId, feedback)
+      .then((result) => {
+        if (!result.ok) {
+          wx.showToast({ title: userMessage(result), icon: 'none' });
+          return;
+        }
+        wx.showToast({ title: feedback === 'helpful' ? '已记录：有帮助' : '已记录：不相关', icon: 'none' });
+      })
+      .catch((error) => wx.showToast({ title: transportMessage(error), icon: 'none' }));
   },
 
   goPublishEdit() {

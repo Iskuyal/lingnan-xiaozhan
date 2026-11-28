@@ -1,0 +1,80 @@
+<view class="u2-page">
+  <view class="page-head">
+    <view class="u2-kicker">工程护城河 · 只读聚合看板</view>
+    <view class="u2-h1">可控、可核对、可降级。</view>
+    <view class="u2-lead">实时读取 ai 云函数月度汇总（transparency 动作），不含任何学生个人数据。</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="u2-card u2-card-line">
+    <view class="u2-card-title">正在读取月度用量</view>
+    <view class="u2-card-copy">读取完成后在这里显示熔断进度与调用次数。</view>
+  </view>
+
+  <view wx:elif="{{error !== ''}}" class="u2-notice u2-notice-error">
+    <view class="u2-notice-title">暂时读不到 AI 用量</view>
+    <view class="ai-trust-error">{{error}}</view>
+    <button id="ai-trust-retry" class="u2-btn u2-btn-secondary ai-trust-button" hover-class="pressed" bindtap="refreshUsage">重新读取</button>
+  </view>
+
+  <block wx:elif="{{view !== null}}">
+    <!-- 04 屏 · 月度成本硬熔断进度 -->
+    <view class="hero-cost">
+      <view class="hero-cost-top">
+        <text class="tag {{view.exceeded ? 'red' : view.warn ? 'amber' : 'green'}}">{{breakerLabel}}</text>
+        <text class="hero-cost-month">{{month}}</text>
+      </view>
+      <view class="hero-cost-num">{{costText}}<text class="hero-cost-cap">/ 上限 {{capText}}</text></view>
+      <view class="meter"><view class="meter-fill" style="width:{{meterWidth}}"></view></view>
+      <view class="hero-cost-foot">达到 {{warnText}} 触发告警线；超过 {{capText}} 自动拒止后续调用，返回额度用尽分类并引导手工兜底。</view>
+    </view>
+
+    <!-- 04 屏 · 聚合指标 -->
+    <view class="kpi-grid">
+      <view class="kpi-box">
+        <view class="kpi-label">本月模型/审核调用</view>
+        <view class="kpi-val">{{view.calls}} 次</view>
+        <view class="kpi-sub">含内容安全子调用与记账闸门保护</view>
+      </view>
+      <view class="kpi-box">
+        <view class="kpi-label">内容安全策略</view>
+        <view class="kpi-val">{{safetyLabel}}</view>
+        <view class="kpi-sub">当前适配器 {{view.safetyProvider === '' ? '未配置' : view.safetyProvider}}；fail-{{view.safetyFailMode}}</view>
+      </view>
+      <view class="kpi-box">
+        <view class="kpi-label">失败调用</view>
+        <view class="kpi-val">{{view.failures}} 次</view>
+        <view class="kpi-sub">超时/违规/额度/出处错各自给不同出口</view>
+      </view>
+      <view class="kpi-box">
+        <view class="kpi-label">本月成本</view>
+        <view class="kpi-val">{{costText}}</view>
+        <view class="kpi-sub">单价与上限来自云函数环境变量，不在小程序包里</view>
+      </view>
+    </view>
+
+    <view class="u2-section">
+      <view class="u2-section-title">产品内 AI 落点与降级矩阵</view>
+      <view class="u2-section-note">{{rows.length}} 个业务落点</view>
+    </view>
+
+    <view class="u2-card">
+      <view class="kv ai-trust-row" wx:for="{{rows}}" wx:key="key">
+        <view class="key">{{item.name}}</view>
+        <view class="val">{{item.note}}</view>
+      </view>
+    </view>
+
+    <view class="u2-actions">
+      <button id="ai-trust-refresh" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="refreshUsage">刷新实时用量</button>
+    </view>
+
+    <view class="ai-trust-provenance">
+      <view>学生参赛作品 · 只读聚合统计（演示数值与真实调用分开标注）</view>
+      <view>数据来源：cloudfunctions/ai transparency 接口 · 密钥不进小程序端 · 不含任何学生个人数据</view>
+    </view>
+  </block>
+
+  <view class="u2-actions">
+    <button id="ai-trust-back" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="goBack">返回校园</button>
+  </view>
+</view>

@@ -15,9 +15,12 @@ import {
   qaChatEvent,
   qaDismissed,
   qaPanelPatch,
+  replaceConversation,
   resetConversation,
   safetyNoteFor,
   sourceNoteFor,
+  toggledTrustTurn,
+  withTrust,
 } from './qa';
 
 interface InputEvent {
@@ -25,7 +28,7 @@ interface InputEvent {
 }
 
 interface DatasetEvent {
-  currentTarget: { dataset: { id?: string; url?: string } };
+  currentTarget: { dataset: { id?: string; url?: string; index?: number } };
 }
 
 /**
@@ -111,6 +114,15 @@ Page({
   copyActivitySource(event: DatasetEvent) {
     copyActivitySourceUrl(event.currentTarget.dataset.url ?? '');
   },
+  /** 展开/收起某条回答的可信证据条（03 屏）。 */
+  toggleTrust(event: DatasetEvent) {
+    const index = event.currentTarget.dataset.index;
+    if (typeof index !== 'number') return;
+    const departmentId = this.data.qaDepartmentId;
+    const next = toggledTrustTurn(conversationOf(departmentId), index);
+    replaceConversation(departmentId, next);
+    this.setData({ qaMessages: conversationOf(departmentId) });
+  },
   copySource() {
     copyActivitySourceUrl(this.data.view.source.sourceUrl);
   },
@@ -138,7 +150,7 @@ Page({
           this.setData({ qaSending: false, qaError: userMessage(result), qaCapWarning: result.capWarning });
           return;
         }
-        const turn = guardTurn(result.text, departmentId, text, result.citations);
+        const turn = withTrust(guardTurn(result.text, departmentId, text, result.citations), result);
         // 来源条使用guardTurn已核对的条目，不把原始返回重新填回上屏结果。
         appendTurn(departmentId, turn);
         this.setData({

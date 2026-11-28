@@ -14,6 +14,7 @@
 import { ClaimInput, ClaimRecord, LostFoundResponse, PostRecord } from './types';
 import { validateClaim } from './validate';
 import { canReviewClaimTo, canTransitionPost, isClaimActive, isClaimTerminal, isPostActive } from './state';
+import { ModerationGate, gateTexts } from './moderation';
 import { record } from './audit';
 import { fail, ok } from './posts';
 import { WriteHandoff, WriteIntent, abandonWrite, abortWrite, backfillReceipt, beginWrite, completeWrite, releaseIntent, settleIntent, unknownFailure } from './writes';
@@ -154,7 +155,7 @@ export async function submitClaim(
   postId: string,
   input: ClaimInput,
   ctx: { now: number },
-  options: { clientToken?: string } = {},
+  options: { clientToken?: string; moderation?: ModerationGate } = {},
 ): Promise<LostFoundResponse> {
   const check = validateClaim(input);
   if (!check.ok) return fail('invalid_request', check.reason);
@@ -167,6 +168,15 @@ export async function submitClaim(
   if (post.type !== 'found') return fail('invalid_request', '丢失帖不接受认领,请从候选里找拾获信息');
   if (post.ownerOpenId === openid) return fail('forbidden', '不能认领自己的帖子');
   if (!isPostActive(post.status as never)) return fail('conflict', '该帖子已不再接受认领');
+
+  // 内容安全放在权限与状态判定之后:被拒的请求不该消耗检测配额,也不该给出
+  // 「内容违规」这种与权限无关的误导性结论。关系说明与核验回答都要检——
+  // 前者会公开在帖子下,后者只有帖主能看到,但两者都由用户撰写。
+  const unsafe = await gateTexts(options.moderation, openid, [
+    String(input.relation ?? '').trim(),
+    String(input.evidence ?? '').trim(),
+  ]);
+  if (unsafe !== null) return fail(unsafe.failureClass as LostFoundResponse['failureClass'], unsafe.message, { moderationChecked: unsafe.checked });
 
   // 写入记账放在所有校验之后:校验失败根本不算一次写入,不该留下占位。
   // 先查回执(重放直接回摘要),再抢占位(挡住并发重复写)。
@@ -197,7 +207,7 @@ export async function submitClaim(
   const existing = await findActiveClaim(db, postId, openid);
   if (existing !== null) {
     if (write !== null) await abortWrite(db, write.key);
-    const replay = await replayOrSupplement(db, existing, input, ctx, clientToken);
+    const replay = await replayOrSupplement(db, existing, input, ctx, clientToken, options.moderation);
     if (replay !== null) return replay;
     return fail('conflict', '你已有一条进行中的认领申请', { existingClaimId: existing.claimId });
   }
@@ -306,13 +316,14 @@ async function replayOrSupplement(
   input: ClaimInput,
   ctx: { now: number },
   clientToken: string,
+  moderationGate?: ModerationGate,
 ): Promise<LostFoundResponse | null> {
   const sameToken = clientToken !== '' && existing.clientToken === clientToken;
   if (sameToken && existing.status !== 'needs_more_info') {
     return ok({ claimId: existing.claimId, claim: claimView(existing, false), duplicate: true });
   }
   if (existing.status === 'needs_more_info') {
-    return supplementClaim(db, existing, input, ctx, clientToken);
+    return supplementClaim(db, existing, input, ctx, clientToken, moderationGate);
   }
   return null;
 }
@@ -332,9 +343,15 @@ async function supplementClaim(
   input: ClaimInput,
   ctx: { now: number },
   clientToken = '',
+  moderationGate?: ModerationGate,
 ): Promise<LostFoundResponse> {
   const evidence = (input.evidence as string).trim();
   const relation = (input.relation as string).trim();
+  // 补充是一次新的用户文本提交,因此要重新过内容安全——首次申请检过不代表这次也干净。
+  const unsafe = await gateTexts(moderationGate, claim.claimantOpenId, [relation, evidence]);
+  if (unsafe !== null) {
+    return fail(unsafe.failureClass as LostFoundResponse['failureClass'], unsafe.message, { moderationChecked: unsafe.checked });
+  }
   // 补充也是一次可核对的写入:它有自己的目标(这条帖 + 这条申请),
   // 所以按四元组独立记账——首次申请与补充用同一串编号也不会互相顶掉。
   let write: WriteHandoff | null = null;
@@ -419,7 +436,7 @@ export async function reviewClaim(
   toStatus: string,
   note: string,
   ctx: { now: number },
-  options: { clientToken?: string } = {},
+  options: { clientToken?: string; moderation?: ModerationGate } = {},
 ): Promise<LostFoundResponse> {
   const clientToken = typeof options.clientToken === 'string' ? options.clientToken.trim().slice(0, 80) : '';
 
@@ -444,6 +461,16 @@ export async function reviewClaim(
   const post = postReadEntry.post;
   if (post.ownerOpenId !== openid) {
     return fail('forbidden', '只有发布者可以处理认领申请');
+  }
+
+  // 处理备注会连同申请一起展示给认领人,因此它同样是公开文本:先过内容安全再占位。
+  // 空备注（通过时常见的「无说明」）没有可检内容,不消耗检测配额。
+  const rawNote = typeof note === 'string' ? note.trim().slice(0, 200) : '';
+  if (rawNote !== '') {
+    const unsafe = await gateTexts(options.moderation, openid, [rawNote]);
+    if (unsafe !== null) {
+      return fail(unsafe.failureClass as LostFoundResponse['failureClass'], unsafe.message, { moderationChecked: unsafe.checked });
+    }
   }
 
   let write: WriteHandoff | null = null;

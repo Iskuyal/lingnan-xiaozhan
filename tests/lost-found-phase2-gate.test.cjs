@@ -51,6 +51,15 @@ function loadEntry(db, openid) {
           DYNAMIC_CURRENT_ENV: 'test',
           database: () => db,
           getWXContext: () => ({ OPENID: openid }),
+          // 内容安全闸门在生产路径上必须先过检：这里给出「通过」的小程序端桩，
+          // 「没有检测能力必须拒绝」由 tests/lost-found-moderation.test.cjs 锁定。
+          openapi: {
+            security: {
+              async msgSecCheck() {
+                return { errCode: 0, errMsg: 'ok', result: { suggest: 'pass', label: 100 } };
+              },
+            },
+          },
         };
       }
       return localRequire(name);

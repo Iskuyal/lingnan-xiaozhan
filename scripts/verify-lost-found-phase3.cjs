@@ -88,6 +88,16 @@ function loadEntry(db, openid, env) {
           DYNAMIC_CURRENT_ENV: 'test',
           database: () => db,
           getWXContext: () => ({ OPENID: openid }),
+          // 受控体验走查覆盖的是业务路径，内容安全按小程序端真实形态给出「通过」，
+          // 否则每个写动作都会在 -501001 上停住、走查不到状态机。
+          // 内容安全自身的三态与 fail-closed 由 tests/lost-found-moderation.test.cjs 锁定。
+          openapi: {
+            security: {
+              async msgSecCheck() {
+                return { errCode: 0, errMsg: 'ok', result: { suggest: 'pass', label: 100 } };
+              },
+            },
+          },
         };
       }
       return localRequire(name);
@@ -124,6 +134,8 @@ async function gateOff() {
     'submitClaim', 'reviewClaim', 'cancelClaim', 'listClaimsForPost', 'getMyClaims',
     'listPendingRecoveries', 'confirmHandover', 'checkWrite', 'listMatches',
     'feedbackMatch', 'reportPost', 'deletePost',
+    // AI 拍照脱敏起草的两个动作（Track A2）：同样先过闸门，未受邀时连路径都拿不到。
+    'prepareDraftPhoto', 'discardDraftPhoto',
   ];
   for (const [label, role] of [['A', ROLE_A], ['B', ROLE_B], ['C', ROLE_C]]) {
     const { db } = createDb();
