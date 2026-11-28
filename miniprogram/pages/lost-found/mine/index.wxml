@@ -164,7 +164,7 @@
       </view>
     </block>
 
-    <block wx:if="{{tab === 'posts'}}">
+    <block wx:if="{{tab === 'posts' && posts.length > 0}}">
       <view class="dock-space"></view>
       <view class="dock"><button id="lost-found-mine-publish" class="btn btn-primary" bindtap="goPublish">+ 发布信息</button></view>
     </block>

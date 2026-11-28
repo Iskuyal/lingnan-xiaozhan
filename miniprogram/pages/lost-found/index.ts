@@ -215,7 +215,8 @@ Page({
 
   goPublish() {
     if (this.data.gateBlocked) return;
-    wx.navigateTo({ url: '/pages/lost-found/publish/index' });
+    const typeQuery = this.data.activeType === 'lost' ? '?type=lost' : '';
+    wx.navigateTo({ url: `/pages/lost-found/publish/index${typeQuery}` });
   },
 
   goMine() {

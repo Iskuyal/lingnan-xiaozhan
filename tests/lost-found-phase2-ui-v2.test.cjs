@@ -1,4 +1,5 @@
 const { test } = require('node:test');
+const { readFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
 const { loadPage, renderWxml, wxStub } = require('./lost-found-page-harness.cjs');
 
@@ -105,4 +106,52 @@ test('v2 核验：补充要求在空白表单前；审核说明在第一条审�
   assert.deepEqual(owner.filter((node) => node.handler === 'review').map((node) => node.attributes['data-to-status']), [
     'accepted', 'needs_more_info', 'rejected',
   ]);
+});
+
+function rule(css, selector) {
+  const match = css.match(new RegExp(`^${selector.replaceAll('.', '\\.')}\\s*\\{([^}]+)\\}`, 'm'));
+  assert.ok(match, `缺少 ${selector} 样式`);
+  return match[1];
+}
+
+test('真机回归：横排小按钮按内容取宽，保持 44px 热区', () => {
+  const shared = readFileSync('miniprogram/pages/lost-found/common.wxss', 'utf8');
+  const list = readFileSync('miniprogram/pages/lost-found/index.wxss', 'utf8');
+  for (const [css, selector] of [[shared, '.chip'], [list, '.mine-button, .filter-trigger'], [list, '.filter-reset']]) {
+    const body = rule(css, selector);
+    assert.match(body, /min-height:\s*44px\s*;/);
+  }
+  assert.match(rule(shared, '.page button.chip, .page button.mini-btn'), /width:\s*max-content\s*;/);
+  assert.match(rule(list, '.page button.mine-button, .page button.filter-trigger, .page button.filter-reset'), /width:\s*max-content\s*;/);
+  const mine = readFileSync('miniprogram/pages/lost-found/mine/index.wxss', 'utf8');
+  assert.match(rule(mine, '.tab'), /justify-content:\s*center\s*;/);
+});
+
+test('真机回归：我的发布空态只有卡内入口，有记录时才显示固定发布栏', () => {
+  const route = 'lost-found/mine';
+  const page = loadPage(route, wxStub());
+  const publishIds = () => nodes(route, page).filter((node) => node.handler === 'goPublish').map((node) => node.id);
+  assert.deepEqual(publishIds(), ['lost-found-mine-publish-empty']);
+  page.setData({ posts: [found] });
+  assert.deepEqual(publishIds(), ['lost-found-mine-publish']);
+  page.setData({ tab: 'claims', posts: [], claims: [] });
+  assert.deepEqual(publishIds(), []);
+  assert.ok(handlers(nodes(route, page)).includes('goInbox'));
+});
+
+test('真机回归：从寻物启事新建时预选我丢了，草稿以原记录为准', async () => {
+  const inbox = wxStub();
+  const list = loadPage('lost-found', inbox);
+  list.setData({ activeType: 'lost' });
+  list.goPublish();
+  assert.equal(inbox.calls.navigate[0], '/pages/lost-found/publish/index?type=lost');
+  const page = loadPage('lost-found/publish', wxStub(), {
+    getMyPosts: async () => ok({ posts: [] }),
+    getPost: async () => ok({ post: { ...found, isOwner: true, status: 'draft' } }),
+  });
+  await page.onLoad({ type: 'lost' });
+  assert.equal(page.data.type, 'lost');
+  assert.match(nodes('lost-found/publish', page).find((node) => node.attributes.bindinput === 'onTitle').attributes.placeholder, /丢失/);
+  await page.onLoad({ type: 'lost', postId: 'p1' });
+  assert.equal(page.data.type, 'found');
 });

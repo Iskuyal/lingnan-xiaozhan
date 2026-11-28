@@ -61,7 +61,7 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
-- [失物招领 v2（岭南红对齐与交互重构，01–12 屏已定稿）](lost-found-v2/README.md)
+- [失物招领 v2（岭南红交互重构及真机截图修正，01–15 屏已定稿）](lost-found-v2/README.md)
 
 - [失物招领受控体验（LF-2 阶段与受控计划评审件，13–27 屏已定稿）](lost-found/README.md)
 

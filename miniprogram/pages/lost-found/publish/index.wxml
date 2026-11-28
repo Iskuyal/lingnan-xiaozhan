@@ -62,7 +62,7 @@
 
       <view class="field">
         <view class="field-label"><text class="req">*</text> 标题</view>
-        <input class="input" value="{{title}}" bindinput="onTitle" maxlength="30" placeholder="例如：丢失一副白色蓝牙耳机" />
+        <input class="input" value="{{title}}" bindinput="onTitle" maxlength="30" placeholder="{{type === 'lost' ? '例如：丢失一副白色蓝牙耳机' : '例如：在一教捡到一串钥匙'}}" />
       </view>
 
       <view class="field">

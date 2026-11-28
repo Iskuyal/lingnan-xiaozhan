@@ -8,13 +8,13 @@
   </view>
 
   <block wx:else>
-    <view class="page-head">
-      <view class="page-head-main">
+    <view class="list-head">
+      <view class="list-head-top">
         <view class="kicker">校园互助 · 受控体验</view>
-        <view class="headline">把失物，送回身边。</view>
-        <view class="lead">{{activeType === 'found' ? '只做线索与人工核验，不公开联系方式。' : '丢失帖用于登记并接收拾获线索，不直接接受认领。'}}</view>
+        <button id="lost-found-mine" class="mine-button" bindtap="goMine"><image class="icon" src="/assets/ui-v2/v2-lf-user.svg" />我的</button>
       </view>
-      <button id="lost-found-mine" class="mine-button" bindtap="goMine"><image class="icon" src="/assets/ui-v2/v2-lf-user.svg" />我的</button>
+      <view class="headline">把失物，送回身边。</view>
+      <view class="lead">{{activeType === 'found' ? '只做线索与人工核验，不公开联系方式。' : '丢失帖用于登记并接收拾获线索，不直接接受认领。'}}</view>
     </view>
 
     <view class="seg">
@@ -92,6 +92,6 @@
     </block>
     <view class="note-info">原型验证阶段：候选为规则召回（未经 AI 图文比对），认领与交接请在线下公共场所完成。</view>
     <view class="dock-space"></view>
-    <view class="dock"><button id="lost-found-publish" class="btn btn-primary" bindtap="goPublish">+ 发布失物 / 拾获信息</button></view>
+    <view class="dock"><button id="lost-found-publish" class="btn btn-primary" bindtap="goPublish">{{activeType === 'lost' ? '+ 发布寻物启事' : '+ 发布拾获信息'}}</button></view>
   </block>
 </view>

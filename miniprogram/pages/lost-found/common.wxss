@@ -32,7 +32,10 @@ page { background: var(--canvas, #f5f6f8); }
 }
 .seg-item.on { background: var(--surface, #ffffff); color: var(--text, #2b2422); font-weight: 700; box-shadow: 0 1px 3px rgba(36, 36, 36, 0.06); }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Override the native width on compact buttons with a more specific selector. */
+.page button.chip, .page button.mini-btn { width: max-content; }
 .chip {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -140,7 +143,13 @@ page { background: var(--canvas, #f5f6f8); }
 .btn-primary, .mini-primary { background: var(--brand, #c41c23); color: var(--surface, #ffffff); }
 .btn-plain, .mini-ghost { border-color: var(--line, #ded4cf); background: var(--surface, #ffffff); color: var(--text, #2b2422); }
 .mini-soft { background: var(--brand-soft, #fff0ef); color: var(--brand, #c41c23); }
-.mini-btn { white-space: nowrap; font-size: 12px; padding-left: 10px; padding-right: 10px; }
+.mini-btn {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
 .mini-btn.grow { flex: 1 0 auto; }
 .text-danger { color: var(--brand, #c41c23); }
 .dock {

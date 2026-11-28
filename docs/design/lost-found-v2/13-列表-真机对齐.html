@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>13 列表 · 紧凑操作与快捷筛选</title>
+  <link rel="stylesheet" href="_mockup.css">
+  <link rel="stylesheet" href="_device-fix.css">
+</head>
+<body>
+  <div class="app screen-h">
+    <div class="status">
+      <span>9:41</span>
+      <div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div>
+    </div>
+    <div class="nav">
+      <a class="nav-back" href="#" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">失物招领</span>
+      <div class="capsule" aria-hidden="true"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <main class="content with-dock-pad">
+      <div class="compact-head">
+        <div class="compact-head-top">
+          <div class="u2-kicker">校园互助 · 受控体验</div>
+        <a id="lost-found-mine" class="mine-pill-btn" href="12-我的-认领列表与卡片操作.html">
+          <svg viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+          <span>我的</span>
+        </a>
+        </div>
+        <h1 class="u2-h1">把失物，送回身边。</h1>
+        <p class="u2-lead">只做线索与人工核验，不公开联系方式。</p>
+      </div>
+
+      <div class="seg" role="tablist">
+        <a class="seg-item on" href="01-列表-正常与快捷筛选.html">拾获招领</a>
+        <a class="seg-item" href="02-列表-展开筛选与丢失态.html">寻物启事</a>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-cats">
+          <a class="chip compact on" href="#">全部</a>
+          <a class="chip compact" href="#">校园卡</a>
+          <a class="chip compact" href="#">证件</a>
+          <a class="chip compact" href="#">电子设备</a>
+          <a class="chip compact" href="#">钥匙</a>
+          <a class="chip compact" href="#">其他</a>
+        </div>
+        <a class="filter-trigger" href="02-列表-展开筛选与丢失态.html">
+          <svg viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M10 18h4"/></svg>
+          <span>筛选</span>
+        </a>
+      </div>
+
+      <div class="u2-section">
+        <span class="u2-section-title">最近拾获</span>
+        <span class="u2-section-note">近 7 天 · 3 条</span>
+      </div>
+
+      <a class="card first" href="06-详情-他人视角拾获帖.html" style="display:block">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag gold">拾获</span>
+            <span class="tag">钥匙</span>
+            <span class="tag green">待认领</span>
+          </div>
+          <span class="card-time">11-25 下午</span>
+        </div>
+        <div class="card-title">在一教捡到一串钥匙</div>
+        <div class="card-desc">蓝色挂绳，共三把，其中一把是车钥匙。</div>
+        <div class="card-foot">
+          <span class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>
+            <span>一教</span>
+          </span>
+          <span class="card-link">查看详情 ›</span>
+        </div>
+      </a>
+
+      <a class="card" href="06-详情-他人视角拾获帖.html" style="display:block">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag gold">拾获</span>
+            <span class="tag">校园卡</span>
+            <span class="tag amber">核验中</span>
+          </div>
+          <span class="card-time">11-24 上午</span>
+        </div>
+        <div class="card-title">在图书馆捡到一张校园卡</div>
+        <div class="card-desc">卡套是透明磨砂款，卡面已做隐私遮挡说明。</div>
+        <div class="card-foot">
+          <span class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>
+            <span>图书馆</span>
+          </span>
+          <span class="card-link">查看详情 ›</span>
+        </div>
+      </a>
+
+      <a class="card" href="06-详情-他人视角拾获帖.html" style="display:block">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag gold">拾获</span>
+            <span class="tag">电子设备</span>
+            <span class="tag green">待认领</span>
+          </div>
+          <span class="card-time">11-23 中午</span>
+        </div>
+        <div class="card-title">在食堂捡到一副蓝牙耳机</div>
+        <div class="card-desc">白色充电仓，仓盖有贴纸图案，其余细节待认领人核对。</div>
+        <div class="card-foot">
+          <span class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>
+            <span>食堂</span>
+          </span>
+          <span class="card-link">查看详情 ›</span>
+        </div>
+      </a>
+
+      <div class="notice info">
+        原型验证阶段：候选为规则召回（未经 AI 图文比对），认领与交接请在线下公共场所完成。
+      </div>
+    </main>
+
+    <div class="dock">
+      <a id="lost-found-publish" class="btn primary" href="04-发布-两段隐私表单.html">+ 发布拾获信息</a>
+    </div>
+  </div>
+</body>
+</html>

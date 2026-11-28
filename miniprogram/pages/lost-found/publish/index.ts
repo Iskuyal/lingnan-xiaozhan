@@ -93,6 +93,7 @@ Page({
       this.setData({ editPostId: postId });
       return this.loadForEdit(postId);
     }
+    if (options.type === 'lost') this.setData({ type: 'lost' });
     // 新建发布也要先确认受控状态:否则未受邀账号能填完一整张表才发现提交被拒。
     return this.checkGate();
   },
