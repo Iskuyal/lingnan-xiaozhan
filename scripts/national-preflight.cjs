@@ -125,7 +125,7 @@ function validateAdvancementRefs(questions, source, errors) {
   }
 }
 
-function validateBudgets(data, errors, strict) {
+function validateBudgets(data, errors, strict, root = ROOT) {
   const checks = [
     ['department', data.departmentQuestions.questions.length, data.departmentBudget],
     ['advancement', data.advancementQuestions.questions.filter((q) => String(q.type).startsWith('fact_')).length, data.advancementBudget],
@@ -138,6 +138,23 @@ function validateBudgets(data, errors, strict) {
     if (!(budget.maxEstimatedCostYuan > 0)) errors.push(`budget/${label}: maxEstimatedCostYuan 必须为正数`);
     if (strict && /待执行前登记/u.test(String(budget.usageSnapshot ?? ''))) {
       errors.push(`budget/${label}: 执行前必须登记 usageSnapshot，当前仍为占位文本`);
+    } else if (strict) {
+      // 快照路径写了不等于登记过：必须真的存在、能解析、且 `result.ok === true`。
+      // 这一条是 2026-11-28 补的——只查占位文本会放过「写了路径但没跑 usage」的情况。
+      const file = path.resolve(root, String(budget.usageSnapshot));
+      if (!fs.existsSync(file)) {
+        errors.push(`budget/${label}: usageSnapshot 指向的文件不存在 ${budget.usageSnapshot}`);
+      } else {
+        let snapshot = null;
+        try {
+          snapshot = readJson(file);
+        } catch (error) {
+          errors.push(`budget/${label}: usageSnapshot 无法解析 ${error.message}`);
+        }
+        if (snapshot && snapshot.result?.ok !== true) {
+          errors.push(`budget/${label}: usageSnapshot 尚无真实用量（result.ok 不为 true，status=${snapshot.status ?? '未标注'}）`);
+        }
+      }
     }
   }
   if (data.advancementQuestions.questions.filter((q) => String(q.type).startsWith('gate_')).length !== 4) {
@@ -210,7 +227,7 @@ function runPreflight({ root = ROOT, env = process.env, staticOnly = false } = {
   const errors = validateStatic(data);
   const warnings = [];
   if (!staticOnly) {
-    validateBudgets(data, errors, true);
+    validateBudgets(data, errors, true, root);
     const credentials = checkCredentials(env);
     if (!credentials.ok) errors.push(`凭证缺失：需要 WECHAT_DEVTOOLS_CLI_TOKEN 或 TCB_ENV_ID+TCB_SECRET_ID+TCB_SECRET_KEY`);
   }

@@ -1,5 +1,52 @@
 # 项目当前状态
 
+## 2026年11月28日 国赛AI升级批次2（Track C+D）离线就绪，真实调用被 CLI 令牌缺失阻断
+
+按[国赛 AI 升级实施计划](planning/national-ai-upgrade-plan-2026-11-28.md)推进**批次 2（Track C + Track D）**。本轮完成全部**不依赖云环境**的工作并留下可复跑证据；**未发起任何真实付费 AI 调用、未部署云函数、未写云数据库、未推送远端**，`.xls` 原表与任何令牌均未进仓库。
+
+**先说阻断（这是本轮结论的边界，不是疏漏）**
+
+本机**不存在** `WECHAT_DEVTOOLS_CLI_TOKEN`。`D:\微信web开发者工具\cli.bat` 存在且可执行、IDE 已在 12904 端口运行，但 CLI 直接拒绝建连：
+
+```text
+× initialize error: CLI access token validation is enabled.
+  Provide the token with --token <token> or the WECHAT_DEVTOOLS_CLI_TOKEN environment variable.
+```
+
+因此**云端回读 / 部署 / 小程序端自动化**三条路同时不可用；内容安全是 `AI_SAFETY_PROVIDER=wechat`（云调用），控制台、CLI、HTTP 触发只会拿到 `-501001`，**没有等价替代通道**。按阶段 2 止损规则，四份用量快照如实保留 `result: null` 与 `status: BLOCKED_NO_CREDENTIAL`，**没有任何猜测的用量、费用或准确率数字**。
+
+**Track C2 · `.xls` 脱敏渲染多模态评测**
+
+1. **脱敏渲染脚本**（`scripts/render-national-vision-samples.cjs`）：解析 72 条课程（6 个节次行 × 7 个星期列，逐行正则全部命中、0 行解析失败），生成 **3 种版式 × 原图/低清 = 6 张 PNG** 到 `artifacts/national-vision-samples/`（`artifacts/` 已 gitignore，**不入库**），并为每张产出 **72 条 × 7 字段**的逐字段真值 `truth.json`（字段名与 `vision` 提示词同名）。
+2. **脱敏处置**：29 位真名教师 → `师A`…`师AC`；楼宇+房号 → `教学楼NN-MMM`；学院/专业/班级/人数/校区**不渲染**。**核验方式**：对产物全文扫描 40 个真实标识串，命中 **0**。**课程名刻意保留原值**——计划列出的脱敏对象是学院/专业/班级/姓名/教师，课程名属通用目录且不指向个人；换名会连带抹掉全角括号、长课程名这些真实识别难点，让准确率虚高。
+3. **体积上限**：初版 `03-card.png` 实测 1,022,758 字节，已贴到 `AI_MAX_IMAGE_BYTES`（1 MB）的 97.5%，上传阶段必被拒。脚本改为**超限自动降 DPR 重出**（2.0→1.6→1.3→1.0），降像素密度不裁内容，现在 619,798 字节。
+4. **判分口径冻结**（`scripts/lib/national-vision-score.cjs`，14 项断言锁定）：7 字段；分母 = 真值课程数 × 7；真值有而识别没有的课**全字段记错**；多识别的课**不进分母**但标 `fabricated`；周次按**集合**比较；地点只比楼宇+房号；识别不出不猜、不给部分分。
+5. **首评执行器**（`scripts/eval-national-vision.cjs`，11 项断言）：走产品同一条小程序端路径（`preparePhotoUpload` → `uploadFile` → `ai`(`bands: 'auto'`) → `discardUpload`）；调用前三道闸（图 ≤1MB、用量快照当日有真实 result 且余量够、令牌存在）任一不过即 `exit 3` **不发请求**；命中 `quota_exhausted`（含 45009）/`-501001`/非预期 401-403/未知费用即停后续付费请求。
+6. **真实实测：未执行**。字段准确率硬线 ≥90% **无结论**——无实测即无准确率，不填 0 也不填通过。详细阻断现场与执行步骤见[vision 首评记录](evidence/national-2026-12/vision-first-eval.md)。
+
+**Track C3 · 三套冻结题集首评**
+
+1. **执行器就绪**（`scripts/eval-national-questions.cjs`，15 项断言），**题集一个字未改**。不复用既有 `eval-department-cloud.cjs` 的原因：它要求「来源快照必须与题库同目录」（国赛题集的 `sourceSnapshotFile` 指到兄弟目录），且只接受固定 kind 集合（国赛用 `missing`/`unsupported`/`event_date_unknown`）——硬改会动到历史评测记录。
+2. **升学事件只带 `passageIds`**：段落正文由服务端从自己的语料取，客户端无法伪造原文（有断言锁死 `expectedAnswer` 不出现在事件里）。
+3. **不自动打分**：语义三项（supportedAnswer / missingExplained / unsupportedDisplay）与课表改动题正确性恒为 `null`，留人工复核——把「没复核」写成「答对」是最容易发生的失真。
+4. **严格预检补强**：`check:national` 原来只查 `usageSnapshot` 是否仍是占位文本，会放过「写了路径但没跑 usage」；本轮补为**必须存在、可解析、且 `result.ok === true`**，并新增 2 项断言。当前实测精确报出 3 条「尚无真实用量」+ 1 条凭证缺失。
+
+**Track D · 部署与回归**
+
+- **8 个集合核对**：源码实际引用的 `lost_found_*` 集合与手册清单**逐项一致**（8/8，无遗漏、无多余）。
+- **部署流程已写明未执行**（依赖令牌）：`build` → `npm ci --ignore-scripts --prefix dist/cloudfunctions/<name>`（不加 `--remote-npm-install`，之后不再 build）→ `deploy` → `download` 回读哈希与锁文件。
+- **320px 回归**：静态扫描确认唯一超过 320px 的固定宽度是 `.week-grid { width: 518px }`，它位于 `<scroll-view scroll-x>` 内（`grid-scroll`，设计即横向滚动），**不构成溢出缺陷**；其余 350px 命中全是 `@media (max-width: 350px)` 阈值。真机/模拟器像素级回归同样依赖令牌，**未执行**。
+
+**验证（全部退出码 0）**
+
+- `npm run typecheck` 通过；`npm test` **1591 项全通过、0 失败 0 跳过**（本轮新增 48 项：vision 判分 14 / 样本脱敏 8 / vision 执行器 11 / 题集执行器 15 / 预检补强 2，其中预检原有 7 项 → 9 项）；
+- `npm run verify:lost-found-phase2` **37 项**；
+- `npm ci --ignore-scripts --prefix dist/cloudfunctions/lost-found`（0 漏洞）后 `npm run verify:lost-found-phase3` **离线通过 23 项 / 失败 0 / 待真云真机 10 项**；
+- `npm run check:national:static` 通过；`npm run check:national` **按设计不通过**并精确报阻（3 条用量 + 1 条凭证）；
+- `npm run docs:check` 261 篇 / 1762 引用 / 0 错误。
+
+**仍是离线证据（不因本轮而改变）**：云函数未部署、未回读线上版本；真实模型效果、成本、P50/P95 与字段准确率**全部未测**（零付费调用）；双微信号真机并发交接与 320px 真机渲染仍为受限未验，不伪造真机证据。
+
 ## 2026年11月28日 国赛AI升级批次1（Track A+B）离线实现完成
 
 按[国赛 AI 升级实施计划](planning/national-ai-upgrade-plan-2026-11-28.md)与[执行提示词](tasks/national-ai-upgrade-prompt.md)完成**批次 1（Track A + Track B）**的 TDD 编码与离线验证。本轮**未发起任何真实付费 AI 调用、未部署云函数、未写云数据库、未推送远端**；`.xls` 原表与任何令牌均未进仓库。

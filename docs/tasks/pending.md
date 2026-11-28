@@ -1,6 +1,44 @@
 # 待办总表
 
-## 2026年11月28日 国赛AI升级批次1（Track A+B）离线完成，批次2待启动
+## 2026年11月28日 国赛AI升级批次2（Track C+D）离线就绪，真实调用被令牌缺失阻断
+
+批次 2 的可离线部分已完成（详见[状态](../status.md)与[vision 首评记录](../evidence/national-2026-12/vision-first-eval.md)）：`.xls` 脱敏渲染脚本产出 6 张样本、字段判分口径冻结、两套首评执行器与止损闸门就绪、用量快照登记、严格预检精确报阻。`npm test` 1591 项、phase2 37 项、phase3 离线 23 项、静态预检与文档检查全部通过。
+
+**真实调用仍被同一件事挡住——这不是本轮的疏漏，是执行环境事实**：
+
+1. `WECHAT_DEVTOOLS_CLI_TOKEN` 在本机**不存在**。`D:\微信web开发者工具\cli.bat` 存在、IDE 已在 12904 端口运行，但 CLI 直接拒绝：
+   `initialize error: CLI access token validation is enabled. Provide the token with --token <token> or the WECHAT_DEVTOOLS_CLI_TOKEN environment variable.`
+2. 因此**云端回读**（`cloud functions download/info`）、**部署**（`cloud functions deploy`）、**小程序端自动化**（`cli auto --auto-port 9420`）三条路全部不可用，连带 `vision` / 三套问答的真实首评无法发起。内容安全是 `AI_SAFETY_PROVIDER=wechat`（云调用），控制台/CLI/HTTP 触发只有 `-501001`，**没有等价替代通道**。
+3. 按阶段 2 止损规则，本轮**未发起任何付费请求**，四份用量快照如实留 `result: null` + `status: BLOCKED_NO_CREDENTIAL`，不含任何猜测的用量或费用数字。
+
+**凭据就绪后按此顺序即可执行（脚本已就位）**：
+
+```powershell
+$env:WECHAT_DEVTOOLS_CLI_TOKEN = '<临时注入>'
+& 'D:\微信web开发者工具\cli.bat' auto --project F:\VibeCoding\wx-match\dist --auto-port 9420 --trust-project
+& 'D:\微信web开发者工具\cli.bat' cloud functions download --env cloudbase-d2gjtbbwu3575cd7b --names ai timetable lost-found --project F:\VibeCoding\wx-match\dist
+node scripts/probe-ai-raw-response.cjs --payload='{"action":"usage"}' --out=<临时文件>   # 回填四份 usage-before-*.json
+npm run check:national                                              # 严格预检，退出码必须 0
+node scripts/eval-national-vision.cjs --run --only=01-grid.png,02-compact.png,03-card.png
+node scripts/eval-national-questions.cjs --scene=department --run
+node scripts/eval-national-questions.cjs --scene=advancement --run
+node scripts/eval-national-questions.cjs --scene=timetable --run
+```
+
+**仍需负责人提供**：
+
+- **CLI 令牌**（唯一硬阻塞）：在开发者工具「安全设置」里取得，或关闭令牌校验；只在执行终端注入环境变量，不进仓库、不进日志、不进提交。
+- **部署授权的明确一句**：批次 1 新增了 `ai.transparency`、`lost-found.prepareDraftPhoto/discardDraftPhoto/persistMatchRerank` 与 `config.json` 的 `security.msgSecCheck` 声明；按「先后端后前端」部署并在部署后回读哈希。
+- **单账号走查与 320px 回归**所需的模拟器/真机操作窗口（同样依赖令牌）。
+
+**边界（不因本轮而改变）**：
+
+- 多微信号真机双账号并发交接仍为**受限未验**，不伪造真机证据。
+- 语义评分（部门题 supportedAnswer / missingExplained / unsupportedDisplay，课表改动题的正确性）执行器**不自动打分**，留人工复核；未复核保持 `null`，不填 0 也不填对。
+- `03-card.png` 初版 1,022,758 字节已贴 1MB 上限，脚本已改为超限自动降 DPR（现 619,798 字节）；真实调用前仍应复核体积。
+- `bands: 'auto'` 会按带数产生多条模型账，6 张图的实际子调用数明显大于 6，成本按 `requestId` 聚合看。
+
+## 2026年11月28日 国赛AI升级批次1（Track A+B）离线完成
 
 批次 1 的 TDD 实现与离线门禁已完成（详见[状态](../status.md)）：A1 内容安全、A2 AI 拍照脱敏起草、A3 跨帖可解释匹配、A4 本机课表轨迹、B1 可信证据条、B2 只读成本看板。`npm test` 1541 项、phase2 37 项、phase3 离线 23 项、静态预检与文档检查全部通过。
 
@@ -12,7 +50,7 @@
 - **候选正文的读放大**：`rerankWithAi` 对前 5 条候选各读一次 `getPost`，真实云未建索引时的读延迟未测。
 - 双微信号真机并发交接、320px 真机渲染与键盘/安全区仍为受限未验。
 
-**批次 2（Track C+D）仍待**：`WECHAT_DEVTOOLS_CLI_TOKEN` 临时注入 → 云端回读与部署 → `.xls` 脱敏渲染多模态评测（≥90%）→ 三套冻结题集真实首评（部门 14 / 升学 10 事实 + 4 守门 / 课表 12）→ 单账号与 320px 回归。多微信号真机继续标为受限未验。
+**批次 2（Track C+D）**：可离线部分已完成，见本页首段；真实调用、部署回读、单账号与 320px 回归统一被 `WECHAT_DEVTOOLS_CLI_TOKEN` 缺失阻断。多微信号真机继续标为受限未验。
 
 ## 2026年11月28日 国赛AI升级定稿与执行分批启动
 

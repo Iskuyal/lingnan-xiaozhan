@@ -1,0 +1,43 @@
+{
+  "registeredAt": "2026-11-28T17:55:00.000Z",
+  "registeredBy": "lead（阶段2批次2执行会话）",
+  "scope": "Track C2 · .xls 脱敏课表截图 vision 首评（6 张图：3 版式 × 原图/低清）",
+  "purpose": "真实调用前登记当月用量与个人日余量；严格预检与首评执行器都读本文件。",
+  "status": "BLOCKED_NO_CREDENTIAL",
+  "statusNote": "本机不存在 WECHAT_DEVTOOLS_CLI_TOKEN。CLI 直接拒绝连接：`initialize error: CLI access token validation is enabled. Provide the token with --token <token> or the WECHAT_DEVTOOLS_CLI_TOKEN environment variable.`（D:\\微信web开发者工具\\cli.bat，2026-11-28 实测）。IDE 已在 12904 端口运行但对未带令牌的 CLI 返回 401。因此 `usage` 动作读不回来，本文件不含任何真实用量数字。",
+  "result": null,
+  "resultMeaning": "null = 未取得用量快照。**不是零用量**，也不是「额度充足」。执行器 `scripts/eval-national-vision.cjs` 会把这种情况判为前置阻断（exit 3），不发起任何付费调用。",
+  "fieldsToFill": {
+    "result.ok": "usage 动作返回的 ok（应为 true）",
+    "result.usageSummary.month": "东八区当月，如 2026-11",
+    "result.usageSummary.calls": "当月子调用次数（注意：分带时一次识别记 N 条）",
+    "result.usageSummary.costYuan": "当月累计成本（元）",
+    "result.usageSummary.capYuan": "月度上限（元）",
+    "result.usageSummary.exceeded": "是否已达上限",
+    "result.capWarning": "告警线提示，空串表示未过线",
+    "result.userDailyLimit.day": "东八区当日日期，执行器比对「是否当日」",
+    "result.userDailyLimit.remaining": "个人日剩余次数，必须 ≥ 本次计划调用数"
+  },
+  "howToFill": [
+    "1) 负责人在执行终端临时注入 WECHAT_DEVTOOLS_CLI_TOKEN（只进环境变量，不写文件、不进日志、不进提交）。",
+    "2) 另开终端：\"D:\\微信web开发者工具\\cli.bat\" auto --project <仓库绝对路径>/dist --auto-port 9420 --trust-project",
+    "3) 回读用量（小程序端发起，触发方式正确）：node scripts/probe-ai-raw-response.cjs --payload='{\"action\":\"usage\"}' --out=<临时文件>",
+    "4) 把返回的 result 原样填进本文件的 result 字段，status 改为 READY，删除 statusNote 或改为实测时间。",
+    "5) 复核 npm run check:national（严格预检）退出码为 0 后再跑 scripts/eval-national-vision.cjs --run。"
+  ],
+  "budget": {
+    "maxCloudCalls": 6,
+    "note": "6 张图各一次 vision；服务端 bands:auto 会按带数产生多条模型账，故 ai_usage_monthly.calls 会大于 6。内容安全检测次数不随分带放大。",
+    "maxEstimatedCostYuan": 0.10,
+    "stopOn": [
+      "quota_exhausted（含 detail 里出现 45009）",
+      "内容安全通道异常：非预期 HTTP 401/403、-501001",
+      "未知费用（usage 缺失）",
+      "累计估算成本达到上限"
+    ]
+  },
+  "safetyQuota": "未查询。getApiQuota 需要小程序 access_token，本轮无凭证，未执行也未猜测余量。",
+  "personalDailyLimit": "未读取。默认上限 60 次/日，本轮不做调整。",
+  "configurationChanges": false,
+  "sourceCodeCommit": "74c9fb9"
+}
