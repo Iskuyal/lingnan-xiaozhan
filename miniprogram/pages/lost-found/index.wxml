@@ -1,66 +1,97 @@
 <view class="page">
-  <view class="nav">
-    <view class="nav-title">失物招领</view>
-    <view class="nav-sub">只做匹配与线索，不代判归属 · 请勿公开联系方式</view>
-  </view>
-
-  <view class="seg">
-    <view class="seg-item {{activeType === 'found' ? 'on' : ''}}" data-type="found" bindtap="switchType">拾获</view>
-    <view class="seg-item {{activeType === 'lost' ? 'on' : ''}}" data-type="lost" bindtap="switchType">丢失</view>
-  </view>
-
-  <scroll-view class="filters" scroll-x>
-    <button
-      wx:for="{{categories}}"
-      wx:key="*this"
-      class="chip {{activeCategory === item ? 'on' : ''}}"
-      hover-class="pressed"
-      data-category="{{item}}"
-      bindtap="pickCategory"
-    >{{item}}</button>
-  </scroll-view>
-
-  <view wx:if="{{loading}}" class="empty"><view class="empty-text">正在读取…</view></view>
-
-  <view wx:elif="{{error !== ''}}">
-    <view class="empty">
-      <view class="empty-icon">⚠️</view>
-      <view class="empty-text">{{error}}</view>
-    </view>
-    <view class="btn-row"><button class="btn btn-plain" bindtap="retry">重新加载</button></view>
+  <view wx:if="{{gateBlocked}}" class="gate-off">
+    <view class="empty-icon-box warn"><image class="icon-lg" src="/assets/ui-v2/v2-lf-lock.svg" /></view>
+    <view class="gate-title">失物招领还在受控体验中</view>
+    <view class="gate-copy">{{gateMessage}}</view>
+    <view class="gate-copy">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</view>
+    <view class="actions"><button class="btn btn-plain" bindtap="goCampus">返回校园</button></view>
   </view>
 
   <block wx:else>
-    <view wx:if="{{posts.length === 0}}" class="empty">
-      <view class="empty-icon">🔍</view>
-      <view class="empty-text">没有符合条件的帖子，发布一条试试</view>
-    </view>
-    <view
-      wx:for="{{posts}}"
-      wx:key="postId"
-      id="lost-post-{{item.postId}}"
-      class="card"
-      hover-class="pressed"
-      data-id="{{item.postId}}"
-      bindtap="openDetail"
-    >
-      <view class="card-head">
-        <text class="badge {{item.type === 'lost' ? 'badge-lost' : 'badge-found'}}">{{item.type === 'lost' ? '丢失' : '拾获'}}</text>
-        <text class="badge">{{item.category}}</text>
+    <view class="list-head">
+      <view class="list-head-top">
+        <view class="kicker">校园互助 · 受控体验</view>
+        <button id="lost-found-mine" class="mine-button" bindtap="goMine"><image class="icon" src="/assets/ui-v2/v2-lf-user.svg" />我的</button>
       </view>
-      <view class="card-title">{{item.title}}</view>
-      <view class="card-desc">{{item.description}}</view>
-      <view class="card-meta">
-        <text>{{item.timeRange.start}} ~ {{item.timeRange.end}}</text>
-        <text>{{item.locationArea}}</text>
+      <view class="headline">把失物，送回身边。</view>
+      <view class="lead">{{activeType === 'found' ? '只做线索与人工核验，不公开联系方式。' : '丢失帖用于登记并接收拾获线索，不直接接受认领。'}}</view>
+    </view>
+
+    <view class="seg">
+      <button class="seg-item {{activeType === 'found' ? 'on' : ''}}" data-type="found" bindtap="switchType">拾获招领</button>
+      <button class="seg-item {{activeType === 'lost' ? 'on' : ''}}" data-type="lost" bindtap="switchType">寻物启事</button>
+    </view>
+
+    <view class="filter-bar">
+      <view class="filter-cats">
+        <button wx:for="{{categories}}" wx:key="*this" class="chip compact {{activeCategory === item ? 'on' : ''}}" data-category="{{item}}" bindtap="pickCategory">{{item === '全部类别' ? '全部' : item}}</button>
+      </view>
+      <button class="filter-trigger {{filtersExpanded || filterCount > 0 ? 'active' : ''}}" aria-label="{{filtersExpanded ? '收起筛选' : '展开筛选'}}" bindtap="toggleFilters">
+        <image class="icon" src="/assets/ui-v2/v2-lf-filter.svg" /><text>筛选</text>
+        <text wx:if="{{filterCount > 0}}" class="filter-count">{{filterCount}}</text>
+      </button>
+    </view>
+    <view wx:if="{{filterSummary}}" class="filter-summary">
+      <text>已选：{{filterSummary}}</text><button class="filter-reset" bindtap="resetFilters">重置</button>
+    </view>
+    <view wx:if="{{filtersExpanded}}" class="filter-drawer">
+      <view class="filter-group">
+        <view class="filter-label">区域</view>
+        <view class="chip-row">
+          <button wx:for="{{areas}}" wx:key="*this" class="chip compact {{activeArea === item ? 'on' : ''}}" data-area="{{item}}" bindtap="pickArea">{{item}}</button>
+        </view>
+      </view>
+      <view class="filter-group">
+        <view class="filter-label">日期</view>
+        <view class="chip-row">
+          <button wx:for="{{dateRanges}}" wx:key="*this" class="chip compact {{activeDateRange === item ? 'on' : ''}}" data-range="{{item}}" bindtap="pickDateRange">{{item}}</button>
+        </view>
+      </view>
+      <view class="filter-group">
+        <view class="filter-label">时段</view>
+        <view class="chip-row">
+          <button wx:for="{{timeSlots}}" wx:key="*this" class="chip compact {{activeTimeSlot === item ? 'on' : ''}}" data-slot="{{item}}" bindtap="pickTimeSlot">{{item}}</button>
+        </view>
       </view>
     </view>
+
+    <view wx:if="{{loading}}" class="empty"><view class="empty-title">正在读取…</view></view>
+    <view wx:elif="{{error !== ''}}" class="empty">
+      <view class="empty-icon-box warn"><image class="icon-lg" src="/assets/ui-v2/v2-lf-alert.svg" /></view>
+      <view class="empty-title">暂未能读取列表</view>
+      <view class="empty-copy">{{error}}</view>
+      <view class="actions"><button class="btn btn-primary" bindtap="retry">重新加载</button></view>
+    </view>
+    <view wx:elif="{{posts.length === 0}}" class="empty">
+      <view class="empty-icon-box"><image class="icon-lg" src="/assets/ui-v2/v2-lf-search.svg" /></view>
+      <view class="empty-title">暂无匹配的信息</view>
+      <view class="empty-copy">{{emptyHint || '当前没有符合条件的帖子'}}。可以调整筛选或直接发布信息。</view>
+      <view wx:if="{{filterSummary}}" class="actions"><button class="btn btn-plain" bindtap="resetFilters">重置全部筛选</button></view>
+    </view>
+    <block wx:else>
+      <view class="section-head">
+        <text class="section-title">{{activeType === 'found' ? '最近拾获' : '寻物启事'}}</text>
+        <text class="muted">{{filterSummary ? '匹配结果' : '近 7 天 ·'}} {{posts.length}} 条</text>
+      </view>
+      <view wx:for="{{posts}}" wx:key="postId" id="lost-post-{{item.postId}}" class="card list-card" hover-class="pressed" role="button" data-id="{{item.postId}}" bindtap="openDetail">
+        <view class="card-top">
+          <view class="card-tags">
+            <text class="tag {{item.type === 'lost' ? 'red' : 'gold'}}">{{item.type === 'lost' ? '丢失' : '拾获'}}</text>
+            <text class="tag">{{item.category}}</text>
+            <text class="tag {{item.status === 'verifying' ? 'amber' : item.type === 'found' ? 'green' : ''}}">{{item.status === 'open' ? (item.type === 'found' ? '待认领' : '我在等你') : statusLabelOf[item.status]}}</text>
+          </view>
+          <text class="card-time">{{item.timeLabel}}</text>
+        </view>
+        <view class="card-title">{{item.title}}</view>
+        <view class="card-desc">{{item.description}}</view>
+        <view class="card-foot">
+          <view class="card-loc"><image class="icon" src="/assets/ui-v2/v2-lf-pin.svg" /><text>{{item.locationArea}}</text></view>
+          <text class="card-link">查看详情 ›</text>
+        </view>
+      </view>
+    </block>
+    <view class="note-info">原型验证阶段：候选为规则召回（未经 AI 图文比对），认领与交接请在线下公共场所完成。</view>
+    <view class="dock-space"></view>
+    <view class="dock"><button id="lost-found-publish" class="btn btn-primary" bindtap="goPublish">{{activeType === 'lost' ? '+ 发布寻物启事' : '+ 发布拾获信息'}}</button></view>
   </block>
-
-  <view class="btn-row">
-    <button class="btn btn-plain" bindtap="goMine">我的失物招领</button>
-    <button id="lost-found-publish" class="btn btn-primary" bindtap="goPublish">+ 发布信息</button>
-  </view>
-
-  <view class="note-info">失物招领目前为原型验证阶段：候选为规则召回，未经 AI 图文比对；认领与交接请在线下公共场所进行。</view>
 </view>

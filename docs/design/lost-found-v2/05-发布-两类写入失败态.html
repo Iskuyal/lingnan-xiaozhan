@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>05 发布 · 两类写入失败态</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="board-banner">
+    <strong>05 发布页两类失败表现（严格区分，绝不混用）</strong>
+    <span>pending（网络中断、结果待核实）先刷新并锁住重发；rejected（校验被拒、未入库）改完直接重交</span>
+  </div>
+
+  <div class="state-sep"><span>状态 A · failure === 'pending'（结果待核实）</span><small>先刷新核对，未核实前锁住重试按钮</small></div>
+  <div class="app">
+    <main class="content">
+      <div class="notice amber-border first">
+        <div class="notice-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>结果待核实 · 这次提交还没确认</span>
+        </div>
+        <div>网络在提交过程中中断，暂时无法判断服务端是否已经写入。已保留你填写的内容与原操作编号。</div>
+        <div class="notice-sub">请先点「刷新查看我的发布」核对列表；确认没有这条帖子之后，重试按钮才会解锁。</div>
+        <div class="actions" style="margin-top:12px">
+          <a class="btn primary" style="min-height:46px;font-size:14px" href="11-我的-发布列表与状态.html">刷新查看我的发布</a>
+          <span class="btn locked" style="min-height:46px">重新提交（刷新后可用）</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="state-sep"><span>状态 B · failure === 'rejected'（未提交 · 需修改）</span><small>明确未写库，标出问题字段，改完直接发布</small></div>
+  <div class="app">
+    <main class="content">
+      <div class="notice error first">
+        <div class="notice-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+          <span>未提交 · 需修改</span>
+        </div>
+        <div>公开描述包含疑似联系方式，已被发布前拦截；日期范围结束早于开始。</div>
+        <div class="notice-sub">这些内容确定没有写入数据库。按下方红色提示修改后即可直接重新提交，不需要先刷新。</div>
+      </div>
+
+      <div class="card">
+        <div class="field first">
+          <div class="field-label"><span class="req">*</span> 公开描述</div>
+          <div class="fieldbox textarea-sm invalid">钥匙在一教，联系我 138****8000</div>
+          <div class="field-error">请移除手机号或微信号后再发布</div>
+        </div>
+        <div class="field">
+          <div class="field-label"><span class="req">*</span> 日期范围</div>
+          <div class="date-pair">
+            <div class="date-box invalid"><small>开始日期</small><strong><span>2026-11-26</span></strong></div>
+            <div class="date-box invalid"><small>结束日期</small><strong><span>2026-11-20</span></strong></div>
+          </div>
+          <div class="field-error">结束日期不能早于开始日期</div>
+        </div>
+      </div>
+    </main>
+    <div class="dock">
+      <div class="dock-dual">
+        <a class="btn secondary" href="#">存草稿</a>
+        <a class="btn primary" href="#">修改后重新发布</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

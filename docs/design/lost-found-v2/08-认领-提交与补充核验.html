@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>08 认领 · 提交与补充核验</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="board-banner">
+    <strong>08 认领人提交与补充核验（首次提交 / 需补充重进）</strong>
+    <span>认领人视角不回显核验回答原文，表单始终留空；「需补充」在表单正上方突出发布者要求原文</span>
+  </div>
+
+  <div class="state-sep"><span>状态 A · 需补充重进（needs_more_info）</span><small>发布者要求原文置顶，表单默认留空</small></div>
+  <div class="app">
+    <div class="status"><span>9:41</span><div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div></div>
+    <div class="nav">
+      <a class="nav-back" href="12-我的-认领列表与卡片操作.html"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">认领核验</span>
+      <div class="capsule"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <main class="content with-dock-pad">
+      <div class="card first">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag amber">待核验</span>
+            <span class="tag red">需补充</span>
+          </div>
+          <span class="card-time">11-25 下午</span>
+        </div>
+        <div class="card-title">在一教捡到一串钥匙</div>
+        <div class="u2-sm u2-muted" style="margin-top:4px">区域：一教 · 本人提交的认领申请</div>
+      </div>
+
+      <div class="notice amber-border">
+        <div class="notice-title">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>发布者要求补充</span>
+        </div>
+        <div class="quote-box warn" style="margin-top:8px">请再描述一个只有失主才知道的细节，例如挂绳内侧写了什么。</div>
+      </div>
+
+      <div class="card">
+        <div class="field first">
+          <div class="field-label"><span class="req">*</span> 你与该物品的关系</div>
+          <div class="fieldbox placeholder">例如：本人遗失 / 代同学认领（需说明）</div>
+        </div>
+        <div class="field">
+          <div class="field-label"><span class="req">*</span> 未公开的核验信息</div>
+          <div class="fieldbox textarea placeholder">只有失主才知道的特征：颜色细节、划痕、编号局部、挂绳文字等</div>
+          <div class="field-hint">不要填写手机号、微信号；核验回答仅展示给发布者本人，本侧不回显原文。</div>
+        </div>
+      </div>
+
+      <div class="notice info">你的核验信息只展示给发布者本人用于核验；平台不做自动归属判定。</div>
+    </main>
+
+    <div class="dock">
+      <div class="dock-dual">
+        <a class="btn secondary" href="12-我的-认领列表与卡片操作.html">我的认领</a>
+        <a id="lost-found-claim-submit" class="btn primary" href="10-交接-四态进度与补完结案.html">提交补充</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="state-sep"><span>状态 B · 首次提交后等待复核（pending）</span><small>隐藏表单，仅展示等待说明</small></div>
+  <div class="app">
+    <main class="content">
+      <div class="notice info first">
+        <div class="notice-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>核验信息已提交，等待发布者复核</span>
+        </div>
+        <div>本人视角不回显回答原文。发布者审核通过或要求补充后，可在「我的认领」跟进下一步。</div>
+      </div>
+      <div class="actions">
+        <a class="btn secondary" href="12-我的-认领列表与卡片操作.html">返回我的认领</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

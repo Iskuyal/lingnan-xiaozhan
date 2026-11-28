@@ -1,1 +1,23 @@
 @import '../common.wxss';
+
+.date-pair { display: flex; gap: 10px; }
+.date-pair picker { flex: 1; min-width: 0; }
+.date-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid #c6c8d0;
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+}
+.date-box.invalid { border-color: var(--brand, #c41c23); background: #fffafa; }
+.field-error { margin-top: 6px; color: var(--brand, #c41c23); font-size: 12px; font-weight: 650; }
+.date-value { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-weight: 650; }
+.field-options, .private-field { margin-top: 10px; }
+.location-options { margin-bottom: 8px; }
+
+@media (max-width: 350px) {
+  .date-pair { flex-direction: column; }
+}

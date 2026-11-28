@@ -1,60 +1,241 @@
 <view class="page">
-  <view class="nav">
-    <view class="nav-title">认领核验</view>
-    <view class="nav-sub">{{isOwner ? '你是发布者 · 请人工核对' : '请提供能证明物品属于你的信息'}}</view>
+  <view wx:if="{{gateBlocked}}" class="gate-off">
+    <view class="empty-icon-box warn"><image class="icon-lg" src="/assets/ui-v2/v2-lf-lock.svg" /></view>
+    <view class="gate-title">失物招领还在受控体验中</view>
+    <view class="gate-copy">{{gateMessage}}</view>
+    <view class="gate-copy">当前仅对受邀测试账号开放。你可以在「校园」页继续使用其他工具。</view>
+    <view class="actions"><button class="btn btn-plain" bindtap="goCampus">返回校园</button></view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty"><view class="empty-text">正在读取…</view></view>
+  <view wx:elif="{{loading}}" class="empty"><view class="empty-title">正在读取…</view></view>
 
   <view wx:elif="{{error !== ''}}" class="empty">
-    <view class="empty-icon">⚠️</view>
-    <view class="empty-text">{{error}}</view>
+    <view class="empty-icon-box warn"><image class="icon-lg" src="/assets/ui-v2/v2-lf-alert.svg" /></view>
+    <view class="empty-title">{{error}}</view>
   </view>
 
-  <block wx:elif="{{isOwner}}">
-    <view wx:if="{{claims.length === 0}}" class="empty">
-      <view class="empty-icon">📥</view>
-      <view class="empty-text">还没有认领申请</view>
-    </view>
-    <view wx:for="{{claims}}" wx:key="claimId" class="card">
-      <view class="card-head">
-        <text class="badge badge-warn">{{item.status === 'pending' ? '待核验' : item.status === 'needs_more_info' ? '需补充' : item.status === 'accepted' ? '已通过' : item.status}}</text>
-        <text class="badge badge-status">申请</text>
-      </view>
-      <view class="card-title" style="font-size:24rpx;font-weight:400">{{item.relation}}</view>
-      <view class="card-desc">核验回答：{{item.evidence}}</view>
-      <view class="card-meta"><text>提交于 {{item.createdAt}}</text></view>
-      <view wx:if="{{item.reviewerNote !== ''}}" class="note" style="margin:16rpx 0 0">{{item.reviewerNote}}</view>
-      <view class="btn-row" style="margin-top:20rpx" wx:if="{{item.status === 'pending' || item.status === 'needs_more_info'}}">
-        <button class="btn btn-ghost" data-claim-id="{{item.claimId}}" data-to-status="needs_more_info" bindtap="review">需补充</button>
-        <button class="btn btn-primary" data-claim-id="{{item.claimId}}" data-to-status="accepted" bindtap="review">通过</button>
-      </view>
-      <view class="btn-row" style="margin-top:12rpx" wx:if="{{item.status === 'pending' || item.status === 'needs_more_info'}}">
-        <button class="btn btn-plain" data-claim-id="{{item.claimId}}" data-to-status="rejected" bindtap="review">拒绝</button>
-      </view>
-      <view class="btn-row" style="margin-top:20rpx" wx:if="{{item.status === 'accepted'}}">
-        <button class="btn btn-primary" data-claim-id="{{item.claimId}}" bindtap="confirm">确认交接</button>
-      </view>
-    </view>
-    <view class="note-info">归属判断只由你作出：请核对核验回答与你的未公开特征，不要仅凭公开描述通过申请。</view>
-  </block>
-
+  <!--
+    业务区整块包在 wx:else 里。
+    为什么必须整块包:这些区域各自带 `wx:if="{{isOwner}}"` / `wx:if="{{!isOwner}}"`,
+    如果它们是独立的顶层条件(而不是 elIf 链的一支),`gateBlocked` 为真时照样会求值——
+    `data` 里残留的 isOwner=false 就足以让认领表单渲染出来。「未受邀」要连表单一起挡住。
+  -->
   <block wx:else>
-    <view class="form">
-      <view class="field">
-        <view class="field-label"><text class="req">*</text> 你与该物品的关系</view>
-        <input class="input" value="{{relation}}" bindinput="onRelation" maxlength="100" placeholder="例如：本人遗失 / 代同学认领（需说明）" />
+    <view class="card">
+      <view class="card-tags">
+        <text class="tag">{{postStatusLabel}}</text>
+        <text class="tag" wx:if="{{myClaim !== null}}">{{claimStatusLabel}}</text>
       </view>
-      <view class="field">
-        <view class="field-label"><text class="req">*</text> 未公开的核验信息</view>
-        <textarea class="input textarea" value="{{evidence}}" bindinput="onEvidence" maxlength="500" placeholder="只有失主才知道的特征：颜色细节、划痕、编号局部、内部物品等"></textarea>
-        <view class="field-hint">不要在这里填写手机号、微信号；核验通过后由双方协商交接</view>
+      <view class="card-title">{{post === null ? '' : post.title}}</view>
+      <view class="card-meta" wx:if="{{post !== null}}">
+        <text>{{postTimeLabel}}</text>
+        <text>{{post.locationArea}}</text>
+      </view>
+      <view wx:if="{{isOwner && post && post.verificationTraits}}" class="card-desc">私密核验特征（仅你可见）：{{post.verificationTraits}}</view>
+    </view>
+
+    <!--
+      三类写操作（提交核验 / 审核 / 确认交接）共用的「结果待核实」提示。
+      为什么三处共用一段:它们走的是同一条「编号 → 传输失败 → 核对 → 放行或锁定」流程,
+      各写一段必然漂移,而这条流程正是本轮复审点名要统一的地方。
+
+      核对按钮**不加 disabled**:锁的语义是「这次结果不明,别把同一次再交一遍」,
+      而核对正是解除这个锁的唯一手段。把它一起禁用,用户既不能重试也不能核对,
+      只能退出去——那是设计 25 屏明确不许出现的死路。
+    -->
+    <!--
+      两类「结果待核实」共用同一段位置,但知道的事情不同:
+      - settlementPending:确认已经落库,只是结案没落地(服务端带出的结案快照说的);
+        这时不该再让人担心「是不是重复提交了」,而是保留原编号、继续给核对入口。
+      - 否则:真的不知道写没写进去,先核对。
+    -->
+    <view class="notice notice-pending" wx:if="{{failure === 'pending' && settlementPending}}">
+      <view class="notice-title">这次确认已经记入，但结案还没完成：双方确认都在，帖子还没收尾。</view>
+      <view class="field-hint">原操作编号已保留。请先核对；仍显示未完成时，再点一次确认会带同一编号补完结案，不会重复记账。</view>
+      <view class="actions">
+        <button class="btn btn-plain" bindtap="checkAfterPending">刷新核对结果</button>
       </view>
     </view>
-    <view class="note-info">你的核验信息只展示给发布者本人用于核验；平台不做自动归属判定。</view>
-    <view class="note" wx:if="{{actionError !== ''}}">{{actionError}}</view>
-    <view class="btn-row">
-      <button class="btn btn-primary {{submitting ? 'btn-disabled' : ''}}" id="lost-found-claim-submit" bindtap="submit">提交申请</button>
+    <view class="notice notice-pending" wx:elif="{{failure === 'pending'}}">
+      <view class="notice-title">这次操作的结果还没确认：网络在操作过程中中断。</view>
+      <view class="field-hint">请先核对；确认这次操作没有写入之后，才能用同一份输入重试。</view>
+      <view class="actions">
+        <button class="btn btn-plain" bindtap="checkAfterPending">刷新核对结果</button>
+      </view>
     </view>
+    <!--
+      第三种拒绝:服务端拒绝了这个动作,**但同时推进了别的状态**(取消一条已通过申请
+      撞上「双方确认都在」时,它会先把结案补完再回来拒绝)。它既不是「结果待核实」,
+      也不是「未提交 · 需修改」——后者意味着内容确定没写库、改完直接重交,而这里已经写了库。
+    -->
+    <view class="notice notice-success" wx:elif="{{failure === 'settled'}}">
+      <view class="notice-title">已按最新状态处理：{{actionError}}</view>
+      <view class="field-hint">这条申请的结果已经变了，页面已按服务端的最新状态重读。不需要再提交一次。</view>
+    </view>
+    <view class="notice notice-error" wx:elif="{{failure === 'rejected'}}">
+      <view class="notice-title">未提交 · 需修改：{{actionError}}</view>
+      <view class="field-hint">这些内容确定没有写入。按提示修改后可以直接重新提交，不需要先刷新。</view>
+    </view>
+    <!--
+      补完结案的重放被确定性拒绝:帖子已被别人结案 / 已关闭 / 已删除。
+      **不能说「需修改」**——这里没有输入框可改,也没有「重新提交」这一步,
+      再点一次必然同样失败。能做的只有看清最新状态。
+    -->
+    <view class="notice notice-stale" wx:elif="{{failure === 'stale'}}">
+      <view class="notice-title">未提交 · 状态已变化：{{actionError}}</view>
+      <view class="field-hint">这次补完没有写入，也不需要改内容。帖子已按最新状态重读，请以页面显示为准。</view>
+    </view>
+
+    <!--
+      交接态按设计 22/23/24 屏的判据分流。**判据是两个确认时间戳,不是 claim 状态**:
+      三态的 claim 都是 accepted,能做什么、处于哪一步只取决于谁已经确认过。
+      第四态「双方均已确认、结案未完成」必须单独成一支:半结案态下两个时间戳都在,
+      若落进「待对方确认」,同一张卡片的 timeline 又写着双方都已确认——药丸与进度互相打脸。
+    -->
+    <block wx:if="{{myClaim !== null && myClaim.status === 'accepted'}}">
+      <view class="card">
+        <view class="card-tags">
+          <text class="tag solid-red" wx:if="{{myClaim.ownerConfirmedAt === null && myClaim.claimantConfirmedAt === null}}">待双方确认</text>
+          <text class="tag amber" wx:elif="{{myClaim.ownerConfirmedAt !== null && myClaim.claimantConfirmedAt !== null}}">双方都已确认 · 结案还没完成</text>
+          <text class="tag red" wx:elif="{{isOwner ? myClaim.ownerConfirmedAt !== null : myClaim.claimantConfirmedAt !== null}}">待对方确认</text>
+          <text class="tag solid-red" wx:else>等你确认</text>
+        </view>
+        <view class="timeline">
+          <view class="tl-item done">
+            <view class="tl-rail"><view class="tl-dot"></view></view>
+            <view class="tl-body"><view class="tl-title">核验已通过</view><view class="muted">发布者已同意这次认领</view></view>
+          </view>
+          <view wx:if="{{myClaim.ownerConfirmedAt !== null}}" class="tl-item done">
+            <view class="tl-rail"><view class="tl-dot"></view></view>
+            <view class="tl-body"><view class="tl-title">发布者已确认交付</view></view>
+          </view>
+          <view wx:else class="tl-item {{isOwner || myClaim.claimantConfirmedAt !== null ? 'now' : ''}}">
+            <view class="tl-rail"><view class="tl-dot"></view></view>
+            <view class="tl-body"><view class="tl-title">发布者尚未确认交付</view></view>
+          </view>
+          <view wx:if="{{myClaim.claimantConfirmedAt !== null}}" class="tl-item done">
+            <view class="tl-rail"><view class="tl-dot"></view></view>
+            <view class="tl-body"><view class="tl-title">认领人已确认接收</view></view>
+          </view>
+          <view wx:else class="tl-item {{!isOwner || myClaim.ownerConfirmedAt !== null ? 'now' : ''}}">
+            <view class="tl-rail"><view class="tl-dot"></view></view>
+            <view class="tl-body"><view class="tl-title">认领人尚未确认接收</view></view>
+          </view>
+        </view>
+        <view class="note-info">交接地点：团队约定的公共见面点（受控期内由两名当事人线下商定，平台不展示联系方式与具体位置）。</view>
+      </view>
+      <view class="actions" wx:if="{{handoverAction === 'confirm' && failure !== 'pending'}}">
+        <button class="btn btn-primary" disabled="{{confirming}}" bindtap="confirm">{{isOwner ? '我已交付' : '我已接收'}}</button>
+      </view>
+      <!--
+        半结案态:双方都已确认,本侧按钮按设计 23 屏不出现。这里的入口不是「再确认一次」,
+        而是**带原编号重放**——服务端按编号判成重放,只补完结案,不会多记一次确认。
+      -->
+      <view class="actions" wx:elif="{{myClaim.ownerConfirmedAt !== null && myClaim.claimantConfirmedAt !== null}}">
+        <button class="btn btn-primary" disabled="{{confirming}}" bindtap="replayConfirm">补完结案</button>
+      </view>
+      <view class="note-info" wx:elif="{{failure !== 'pending'}}">你已确认过，等待对方；重复点不会把流程再推一次。</view>
+      <view class="note-info" wx:if="{{myClaim.ownerConfirmedAt !== null && myClaim.claimantConfirmedAt !== null}}">双方都已确认，但结案还没完成：帖子仍停在待核验。点「补完结案」会用原编号重放一次，不会重复记账。</view>
+    </block>
+
+    <block wx:elif="{{myClaim !== null && myClaim.status === 'completed'}}">
+      <view class="card">
+        <view class="card-tags"><text class="tag green">已结案</text></view>
+        <view class="timeline">
+          <view class="tl-item done">
+            <view class="tl-rail"><view class="tl-dot"></view></view>
+            <view class="tl-body"><view class="tl-title">发布者已确认交付</view></view>
+          </view>
+          <view class="tl-item done">
+            <view class="tl-rail"><view class="tl-dot"></view></view>
+            <view class="tl-body"><view class="tl-title">认领人已确认接收</view></view>
+          </view>
+          <view class="tl-item done">
+            <view class="tl-rail"><view class="tl-dot"></view></view>
+            <view class="tl-body"><view class="tl-title">已完成结案</view><view class="muted">帖子不再出现在可认领列表与候选里。</view></view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- ============ 发布者:申请列表 ============ -->
+    <block wx:if="{{isOwner}}">
+      <view wx:if="{{claims.length === 0}}" class="empty">
+        <view class="empty-icon-box"><image class="icon-lg" src="/assets/ui-v2/v2-lf-box.svg" /></view>
+        <view class="empty-title">还没有认领申请</view>
+      </view>
+      <!-- 要求补充要带说明:认领人看不到要求原文就没法补 -->
+      <view wx:if="{{claims.length > 0}}" class="card">
+        <view class="field first">
+          <view class="field-label">处理说明（要求补充时写清要补什么）</view>
+          <textarea class="input textarea textarea-sm" value="{{reviewNote}}" bindinput="onNote" maxlength="200" placeholder="例如：请再描述一个只有失主才知道的细节，例如挂绳上的字"></textarea>
+        </view>
+      </view>
+      <view wx:if="{{claims.length > 0}}" class="section-head"><text class="section-title">收到的申请</text><text class="muted">共 {{claims.length}} 条</text></view>
+      <view wx:for="{{claims}}" wx:key="claimId" class="card">
+        <view class="card-tags">
+          <text class="tag amber">{{claimStatusLabelOf[item.status] || item.status}}</text>
+        </view>
+        <view class="card-desc">{{item.relation}}</view>
+        <view class="quote-box">核验回答：{{item.evidence === '' ? '（已提交，列表页不回显）' : item.evidence}}</view>
+        <view wx:if="{{item.reviewerNote !== ''}}" class="quote-box warn">已发要求：{{item.reviewerNote}}</view>
+        <view class="card-actions" wx:if="{{item.status === 'pending' || item.status === 'needs_more_info'}}">
+          <button class="mini-btn mini-primary grow" disabled="{{retryLocked}}" data-claim-id="{{item.claimId}}" data-to-status="accepted" bindtap="review">通过核验</button>
+          <button class="mini-btn mini-ghost" disabled="{{retryLocked}}" data-claim-id="{{item.claimId}}" data-to-status="needs_more_info" bindtap="review">要求补充</button>
+          <button class="mini-btn text-danger" disabled="{{retryLocked}}" data-claim-id="{{item.claimId}}" data-to-status="rejected" bindtap="review">拒绝</button>
+        </view>
+        <!-- 已通过的申请若确定不再交接,发布者取消它;结案只能走双方确认 -->
+        <view class="card-actions" wx:if="{{item.status === 'accepted'}}">
+          <button class="mini-btn text-danger" disabled="{{retryLocked}}" data-claim-id="{{item.claimId}}" data-to-status="cancelled" bindtap="review">取消这条申请</button>
+        </view>
+      </view>
+
+      <view class="note-info">归属判断只由你作出：请核对核验回答与你的未公开特征，不要仅凭公开描述通过申请。</view>
+      <view class="actions"><button class="btn btn-plain" bindtap="goBack">返回我的发布</button></view>
+    </block>
+
+    <!-- ============ 认领人:提交 / 补充(表单默认留空) ============ -->
+    <block wx:if="{{!isOwner}}">
+      <view wx:if="{{myClaim !== null && myClaim.status === 'pending'}}" class="note-info">
+        <view class="notice-title">核验信息已提交，等待发布者复核</view>
+        本人视角不回显回答原文。请在「我的认领」跟进下一步。
+      </view>
+      <block wx:if="{{myClaim === null || myClaim.status === 'needs_more_info'}}">
+        <view wx:if="{{myClaim !== null && myClaim.status === 'needs_more_info'}}" class="card card-private">
+          <view class="lock-title">发布者要求补充</view>
+          <view class="quote-box warn">{{myClaim.reviewerNote === '' ? '请再补充一个只有失主才知道的细节' : myClaim.reviewerNote}}</view>
+        </view>
+        <view class="card">
+          <view class="field">
+            <view class="field-label"><text class="req">*</text> 你与该物品的关系</view>
+            <input class="input" value="{{relation}}" bindinput="onRelation" maxlength="100" placeholder="例如：本人遗失 / 代同学认领（需说明）" />
+          </view>
+          <view class="field">
+            <view class="field-label"><text class="req">*</text> 未公开的核验信息</view>
+            <textarea class="input textarea" value="{{evidence}}" bindinput="onEvidence" maxlength="500" placeholder="只有失主才知道的特征：颜色细节、划痕、编号局部、内部物品等"></textarea>
+            <view class="field-hint">不要在这里填写手机号、微信号；核验通过后由双方协商交接</view>
+          </view>
+        </view>
+        <view class="note-info">你的核验信息只展示给发布者本人用于核验；平台不做自动归属判定。</view>
+
+        <!-- 结果待核实 / 未提交需修改的提示由页首的通用块统一渲染,这里不再重复。 -->
+        <view class="notice notice-error" wx:if="{{actionError !== '' && failure === ''}}">{{actionError}}</view>
+
+        <view class="dock-space"></view>
+        <view class="dock dock-dual">
+          <button class="btn btn-plain" bindtap="goMine">我的认领</button>
+          <button class="btn btn-primary" id="lost-found-claim-submit" disabled="{{submitting || retryLocked}}" bindtap="submit">{{myClaim !== null && myClaim.status === 'needs_more_info' ? '提交补充' : '提交申请'}}</button>
+        </view>
+      </block>
+
+      <view class="card" wx:if="{{myClaim !== null && myClaim.status === 'rejected'}}">
+        <view class="card-tags"><text class="tag">已拒绝</text></view>
+        <view class="card-desc">发布者说明：{{myClaim.reviewerNote === '' ? '核验信息不符' : myClaim.reviewerNote}}</view>
+      </view>
+
+      <view class="actions" wx:if="{{myClaim !== null && myClaim.status !== 'needs_more_info'}}">
+        <button class="btn btn-plain" bindtap="goMine">返回我的认领</button>
+      </view>
+    </block>
   </block>
 </view>

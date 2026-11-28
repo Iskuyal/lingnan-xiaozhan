@@ -61,6 +61,10 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
+- [失物招领 v2（岭南红交互重构及真机截图修正，01–15 屏已定稿）](lost-found-v2/README.md)
+
+- [失物招领受控体验（LF-2 阶段与受控计划评审件，13–27 屏已定稿）](lost-found/README.md)
+
 - [岭南红全量 UI/UX 重设计（79图已确认，三人实现已交付并集成审查）](lingnan-red-2026-11-11/README.md)
 
 - [AI理解学习约束与规则校验（已确认并本地实现，真实模型样例另计）](ai-study-plan-2026-11-11/README.md)

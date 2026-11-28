@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 列表 · 展开筛选与丢失态</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="app screen-h">
+    <div class="status">
+      <span>9:41</span>
+      <div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div>
+    </div>
+    <div class="nav">
+      <a class="nav-back" href="#" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">失物招领</span>
+      <div class="capsule" aria-hidden="true"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <main class="content with-dock-pad">
+      <div class="page-head">
+        <div class="page-head-main">
+          <div class="u2-kicker">校园互助 · 受控体验</div>
+          <h1 class="u2-h1">把失物，送回身边。</h1>
+          <p class="u2-lead">丢失帖用来登记并接收拾获线索，不直接接受认领。</p>
+        </div>
+        <a class="mine-pill-btn" href="11-我的-发布列表与状态.html">
+          <svg viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+          <span>我的</span>
+        </a>
+      </div>
+
+      <div class="seg">
+        <a class="seg-item" href="01-列表-正常与快捷筛选.html">拾获招领</a>
+        <a class="seg-item on" href="02-列表-展开筛选与丢失态.html">寻物启事</a>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-cats">
+          <a class="chip compact" href="#">全部</a>
+          <a class="chip compact" href="#">校园卡</a>
+          <a class="chip compact" href="#">证件</a>
+          <a class="chip compact" href="#">电子设备</a>
+          <a class="chip compact on" href="#">钥匙</a>
+          <a class="chip compact" href="#">其他</a>
+        </div>
+        <a class="filter-trigger active" href="#">
+          <svg viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M10 18h4"/></svg>
+          <span>筛选</span>
+          <span class="filter-count">2</span>
+        </a>
+      </div>
+
+      <div class="filter-summary">
+        <span>已选：钥匙 · 一教 · 下午</span>
+        <a class="filter-reset-link" href="#">重置</a>
+      </div>
+
+      <div class="filter-drawer">
+        <div class="filter-group">
+          <div class="filter-group-label">区域</div>
+          <div class="chip-row">
+            <a class="chip compact" href="#">全部区域</a>
+            <a class="chip compact on" href="#">一教</a>
+            <a class="chip compact" href="#">图书馆</a>
+            <a class="chip compact" href="#">食堂</a>
+            <a class="chip compact" href="#">宿舍区</a>
+          </div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-group-label">日期</div>
+          <div class="chip-row">
+            <a class="chip compact on" href="#">近 7 天</a>
+            <a class="chip compact" href="#">今天</a>
+            <a class="chip compact" href="#">更早</a>
+          </div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-group-label">时段</div>
+          <div class="chip-row">
+            <a class="chip compact" href="#">全部时段</a>
+            <a class="chip compact" href="#">上午</a>
+            <a class="chip compact" href="#">中午</a>
+            <a class="chip compact on" href="#">下午</a>
+            <a class="chip compact" href="#">晚上</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="u2-section">
+        <span class="u2-section-title">寻物启事</span>
+        <span class="u2-section-note">匹配结果 1 条</span>
+      </div>
+
+      <a class="card first" href="07-详情-发布者视角与规则候选.html" style="display:block">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag red">丢失</span>
+            <span class="tag">钥匙</span>
+            <span class="tag">我发布的</span>
+          </div>
+          <span class="card-time">11-25 下午</span>
+        </div>
+        <div class="card-title">在一教丢了一串钥匙</div>
+        <div class="card-desc">蓝色挂绳，共三把，其中一把是车钥匙。已命中 1 条拾获候选。</div>
+        <div class="card-foot">
+          <span class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>
+            <span>一教</span>
+          </span>
+          <span class="card-link">查看候选 (1) ›</span>
+        </div>
+      </a>
+    </main>
+
+    <div class="dock">
+      <a class="btn primary" href="04-发布-两段隐私表单.html">+ 发布失物 / 拾获信息</a>
+    </div>
+  </div>
+</body>
+</html>

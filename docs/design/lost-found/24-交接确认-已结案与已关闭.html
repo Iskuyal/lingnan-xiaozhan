@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24 交接确认 · 已结案与帖子已关闭</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
+<body><div class="mock">
+  <p class="doc-title">24 交接确认 · 已结案 / 帖子已关闭（终态两态）</p>
+  <p class="doc-caption">两个终态都属于「没有下一步」，但成因不同：<b>已结案</b>=双方各确认一次后的正常收尾；<b>已关闭</b>=未结案就由帖主关闭，申请停在这里不再推进。另有一个「没有下一步」的情形是<b>结果待核实</b>（网络中断，不知道写没写进去），它不属于终态，要去 25 屏先刷新。<b>公开终态只写日期、不写时分</b>（写「11-25 结案」这一类），列表、详情、我的三处一致。</p>
+
+  <div class="screen-tag">态 ⑤ · 已结案（双方都确认过）</div>
+  <div class="nav"><div class="nav-title">交接确认</div><div class="nav-sub">在一教捡到一串钥匙</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-ok">已结案</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>发布者已确认交付</strong> · 11-25</span></div>
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>认领人已确认接收</strong> · 11-25</span></div>
+    </div>
+    <div class="card-desc">申请 <code>completed</code>、帖子 <code>resolved</code>，不再出现在可认领列表与候选里。终态只记日期，不记分钟级时刻。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">返回我的发布</div><div class="btn btn-ghost">返回我的认领</div></div>
+  <div class="state-note">按角色只渲染一个主入口：A →「返回我的发布」（26 屏），B →「返回我的认领」（27 屏）；图中并排只为对照。本态两方都只读，没有任何写操作。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">态 ⑥ · 帖子已关闭（未结案就关闭，终态）</div>
+  <div class="nav"><div class="nav-title">帖子已关闭</div><div class="nav-sub">在宿舍区丢了校园卡</div></div>
+  <div class="card">
+    <div class="card-head"><span class="pill pill-grey">已关闭</span></div>
+    <div class="card-desc">关闭原因：已线下找回。</div>
+    <div class="card-meta"><span>11-25 关闭</span><span>宿舍区</span></div>
+    <div class="readonly-line">详情页只读：不再接受认领，也不再进入交接确认。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">返回我的发布</div><div class="btn btn-ghost">返回我的认领</div></div>
+  <div class="state-note">去向写清楚：帖子从<b>可认领列表与候选里消失</b>（<code>closed</code> 是终态，不再参与匹配）；A 在「我的发布」看到一张「已关闭」卡片与关闭原因（26 屏），B 在「我的认领」看到这条申请的最终状态是「已取消 / 已关闭」（27 屏）。关闭日期只到日。</div>
+
+  <div class="divider"></div>
+
+  <div class="note-info">两个终态的区别一句话：<b>已结案</b>是「双方都确认过」，两个时间戳都不为空；<b>已关闭</b>是「帖主中途收手」，报备原因后帖子转 <code>closed</code>，申请不补时间戳。</div>
+
+  <div class="state-note">关闭是 <code>closePost</code> 的终态，<b>与确认互斥</b>：关闭与确认并发时以先落库的一方为准，另一方得到「状态已变化，请刷新」，不得两边都成功。</div>
+
+  <table class="act-table" style="table-layout:fixed;word-break:break-word;overflow-wrap:anywhere">
+    <colgroup><col style="width:26%"><col style="width:9%"><col style="width:27%"><col style="width:38%"></colgroup>
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>返回我的发布</td><td>A</td><td>态 ⑤ ⑥</td><td>我的发布（26 屏，已结案 / 已关闭卡片）</td></tr>
+    <tr><td>返回我的认领</td><td>B</td><td>态 ⑤ ⑥</td><td>我的认领（27 屏，已完成 / 已取消）</td></tr>
+    <tr><td>关闭帖子（源头）</td><td>A</td><td>22 屏态 ① / 26 屏卡片</td><td><code>open/verifying → closed</code>，落关闭原因</td></tr>
+    <tr><td>关闭原因输入</td><td>A</td><td>关闭确认弹窗</td><td>同样过 <code>hasContactToken</code>；含手机号/微信号即拒绝</td></tr>
+  </table>
+</div></body></html>

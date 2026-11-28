@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>12 我的 · 认领列表与卡片操作</title>
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="app screen-h">
+    <div class="status">
+      <span>9:41</span>
+      <div class="signals"><span>▴▴▴</span><span>◔</span><span class="battery"></span></div>
+    </div>
+    <div class="nav">
+      <a class="nav-back" href="01-列表-正常与快捷筛选.html" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></a>
+      <span class="nav-title">我的失物招领</span>
+      <div class="capsule" aria-hidden="true"><b>•••</b><span class="sep"></span><span class="circle"></span></div>
+    </div>
+
+    <div class="tabs">
+      <a class="tab" href="11-我的-发布列表与状态.html">我的发布 <span class="tab-badge">3</span></a>
+      <a class="tab on" href="12-我的-认领列表与卡片操作.html">我的认领 <span class="tab-badge">4</span></a>
+    </div>
+
+    <main class="content">
+      <div class="card first">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag">钥匙</span>
+            <span class="tag amber">需补充</span>
+          </div>
+          <span class="card-time">本人不回显回答</span>
+        </div>
+        <div class="card-title">在一教捡到一串钥匙</div>
+        <div class="quote-box warn">发布者要求补充：请再描述一个只有失主才知道的细节，例如挂绳上的字。</div>
+        <div class="card-actions">
+          <a class="mini-btn mini-secondary" href="06-详情-他人视角拾获帖.html">查看详情</a>
+          <a class="mini-btn mini-primary grow" href="08-认领-提交与补充核验.html">补充核验信息</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag">校园卡</span>
+            <span class="tag solid-red">等你确认</span>
+          </div>
+        </div>
+        <div class="card-title">在图书馆捡到一张校园卡</div>
+        <div class="card-desc">发布者已确认交付，等你确认接收后即可结案。</div>
+        <div class="card-actions">
+          <a class="mini-btn mini-secondary" href="06-详情-他人视角拾获帖.html">查看详情</a>
+          <a class="mini-btn mini-primary grow" href="10-交接-四态进度与补完结案.html">我已接收</a>
+        </div>
+      </div>
+
+      <div class="card card-private">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag">电子设备</span>
+            <span class="tag amber">结案未完成</span>
+          </div>
+          <span class="card-time">可跨重进补完</span>
+        </div>
+        <div class="card-title">在食堂捡到一副蓝牙耳机</div>
+        <div class="card-desc">双方都已确认，帖子仍停在待核验。先核对状态或带原编号补完结案。</div>
+        <div class="card-actions">
+          <a class="mini-btn mini-secondary" href="06-详情-他人视角拾获帖.html">查看详情</a>
+          <a class="mini-btn mini-secondary" href="#">刷新核对结果</a>
+          <a class="mini-btn mini-primary grow" href="#">补完结案</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <div class="card-tags">
+            <span class="tag">证件</span>
+            <span class="tag green">已完成</span>
+          </div>
+          <span class="card-time">11-22 结案</span>
+        </div>
+        <div class="card-title">在一教捡到一张学生证</div>
+        <div class="card-desc">双方已确认交接，帖子已结案。</div>
+        <div class="card-actions">
+          <a class="mini-btn mini-secondary grow" href="06-详情-他人视角拾获帖.html">查看详情</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

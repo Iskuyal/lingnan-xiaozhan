@@ -47,6 +47,7 @@ export async function ruleRecall(
     return fail('not_found', '帖子不存在');
   }
   if (ownerOpenId !== undefined && source.ownerOpenId !== ownerOpenId) return fail('forbidden', '只能查看自己帖子的候选');
+  if (source.deleted === true) return fail('not_found', '帖子不存在');
   if (!isPostActive(source.status)) return fail('conflict', '该帖子已不再参与匹配');
 
   const opposite = source.type === 'lost' ? 'found' : 'lost';
@@ -94,24 +95,55 @@ export async function listMatches(
   ctx: { now: number },
   ownerOpenId?: string,
 ): Promise<LostFoundResponse> {
+  let source: PostRecord;
   try {
     const doc = await db.collection(POSTS).doc(postId).get();
-    const source = doc.data as PostRecord;
-    if (ownerOpenId !== undefined && source.ownerOpenId !== ownerOpenId) return fail('forbidden', '只能查看自己帖子的候选');
+    source = doc.data as PostRecord;
   } catch {
     return fail('not_found', '帖子不存在');
   }
+  if (source.deleted === true) return fail('not_found', '帖子不存在');
+  if (ownerOpenId !== undefined && source.ownerOpenId !== ownerOpenId) return fail('forbidden', '只能查看自己帖子的候选');
+  // 源帖自己失效时不能继续返回缓存候选:候选缓存按 24 小时失效,而「帖子结案」
+  // 是立刻发生的事实。先判一次,避免把一条已完成帖子的旧候选再发一遍。
+  if (!isPostActive(source.status)) return fail('conflict', '该帖子已不再参与匹配');
+
   const result = await db.collection(MATCHES).where({ sourcePostId: postId }).get();
-  let rows = (result.data as MatchRecord[])
-    .filter((match) => match.expiresAt > ctx.now)
-    .sort((a, b) => a.rank - b.rank);
-  // 生产路径接线:没有有效候选时先跑一次规则召回(幂等——召回结果落库带版本与失效时间)。
+  const rows = await filterLiveCandidates(
+    db,
+    (result.data as MatchRecord[]).filter((match) => match.expiresAt > ctx.now).sort((a, b) => a.rank - b.rank),
+  );
+  // 没有有效候选时先跑一次规则召回(幂等——召回结果落库带版本与失效时间)。
   if (rows.length === 0) {
     const recall = await ruleRecall(db, postId, ctx, ownerOpenId);
     if (!recall.ok) return recall;
-    rows = (recall.data.matches as MatchRecord[]).slice();
+    return ok({ matches: recall.data.matches as MatchRecord[] });
   }
   return ok({ matches: rows });
+}
+
+/**
+ * 候选存活判定:落库的候选带 24 小时失效时间,但「及时失效」不能等它过期——
+ * 候选帖一旦被结案、关闭或删除,它就不该再出现在别人的候选里。
+ *
+ * 为什么在这里重查而不只信 `expiresAt`:列表会把结案帖从推荐里拿掉,
+ * 候选却有缓存,不重查的话用户能从一个已完成的帖子点进别人的旧帖。
+ */
+async function filterLiveCandidates(db: Db, rows: MatchRecord[]): Promise<MatchRecord[]> {
+  if (rows.length === 0) return rows;
+  const live: MatchRecord[] = [];
+  for (const row of rows) {
+    try {
+      const doc = await db.collection(POSTS).doc(row.candidatePostId).get();
+      const post = doc.data as PostRecord;
+      if (post.deleted === true) continue;
+      if (!isPostActive(post.status)) continue;
+      live.push(row);
+    } catch {
+      // 候选帖已被物理删除:同样视为失效。
+    }
+  }
+  return live;
 }
 
 export async function feedbackMatch(

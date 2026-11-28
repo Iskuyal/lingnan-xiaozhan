@@ -1,5 +1,9 @@
 # 项目当前状态
 
+## 2026年11月28日 失物招领合入主线与国赛AI升级设计
+
+按负责人确认将 `codex-lost-found-controlled-experience`（失物招领 v2 五页重构、阶段 1–3 设计与离线门禁）合入 `main`，并正式将失物招领纳入国赛主线（同步调整[国赛冲刺执行计划](planning/national-2026-12-17-plan.md)暂停清单）。`lost-found` 云函数已由负责人部署；受限于外部条件，**无法进行多微信号真机测试**，双账号真机并发交接保持未验状态。同步启动国赛 P1 增补能力设计：在 `docs/design/national-ai-upgrade-2026-11/` 绘制 4 屏评审图（失物 AI 拍照脱敏起草与本机课表轨迹回溯、失物 AI 可解释匹配与降级、AI 回复可信证据条、校园 AI 可信与成本看板），待定稿后编码实施。阶段 2 真实 AI 首评仍待 CLI 令牌与真实课表截图（负责人提供的 `2026-2027学年第一学期班级课表.xls` 为 Excel 文件，尚需截图样本）。
+
 ## 2026年11月28日 阶段1基线核验（定时任务 08:00）
 
 按计划「同步前置」复核：`git fetch` 因本机网络重置失败，改用 GitHub API 核对远端 `main` = `e8d758f`，与本地 HEAD 一致（`rev-list --left-right --count` = 0/0），无未推送或待拉取内容。备份可验证：`backup/local-20261127`（`d790773`）、`artifacts/local-20261127.bundle`（32,557,331 字节，`git bundle verify` 通过）、`artifacts/patches/local-20261127.patch`（78,906,421 字节，可解析 25 文件）；[执行计划](planning/national-2026-12-17-plan.md)与 Issue #155 均在。回归：**1032/1032 测试、0 失败 0 跳过**，`npm run typecheck` 通过，`npm run docs:check` 243 篇 / 1653 引用 / 0 错误。定时任务清单 30 条，国赛阶段 11-28 → 12-17 逐日覆盖齐全。本轮未新增真实 AI 调用、未部署、未提交赛事材料。完整证据见 [阶段1基线核验](evidence/national-2026-12/baseline-20261128.md)。
@@ -7,6 +11,550 @@
 ## 2026年11月28日 阶段2准备（AI首评题集冻结）
 
 国赛阶段2离线准备完成：[阶段2证据目录](evidence/national-2026-12/README.md)已冻结部门问答14题、升学问答10事实+4守门、课表助手12题、截图识别评测计划（字段准确率≥90%）与三份预算文件；时延口径已冻结（升学端到端≤8秒；部门/课表本轮记录P50/P95，不设拍脑袋硬线）。真实模型调用尚未执行：本机无 WECHAT_DEVTOOLS_CLI_TOKEN 与云环境凭证，按目录前置清单待凭证与真实课表截图就绪后执行。为保证首评可执行，已补 13 条课表冻结快照 [timetable-fixture-20261128.json](evidence/national-2026-12/timetable-fixture-20261128.json)，并把 t02/t05 移到周五 9-10 空档；新增 `scripts/national-preflight.cjs` 与 7 项专项测试，`npm run check:national:static` 通过，全量 1032 项测试、类型检查、构建与文档检查通过。未修改题面刷分、未新增真实AI请求。
+
+## 失物招领 v2 五页界面重构
+
+根据 2026-11-28 的真机截图，已修正列表和发布页紧凑控件的宽度、我的页签与空态发布入口，以及发布类型联动。微信开发者工具在 390px 下使用离线夹具点测 6 项通过，涵盖筛选、发布类型、地点回填及我的页签和发布入口。320px 和 390px 设计对照见 [v2 设计稿第 13–15 屏](design/lost-found-v2/README.md)。修复版待真机复测。
+
+[01–12 屏设计稿](design/lost-found-v2/README.md)已定稿。隔离分支已实装列表渐进筛选、公开和私密发布表单、详情操作分层、认领审核与交接时间轴，以及我的发布和认领页签。校园入口沿用受控显示条件并换用岭南红图标。五页完整视觉走查与真实云端受控体验仍待验证。
+
+## 2026年11月27日 失物招领受控体验阶段3：依赖锁定、可执行离线门禁与受控体验手册（真实云/双账号/真机待验）
+
+阶段二终版冻结为 **`94a1a5e8789ddfafc5a725cc2a6897534aff336e`**，阶段三以它为起点，
+在 `codex-lost-found-controlled-experience` 隔离工作树推进，**未合入 `main`**，主工作区赛事材料未触碰。
+
+**已完成（本机可验证的部分）**
+
+1. **函数级依赖锁定**。`cloudfunctions/lost-found` 此前是四个云函数里唯一没有
+   `package-lock.json` 的（`ai` / `timetable` / `newsSync` 都有）。本轮补齐：
+   锁 **104** 个传递依赖，`wx-server-sdk` 固定 **4.0.2**；并在 `package.json` 补上与另外三函数
+   **同口径**的 `overrides`（`axios` 0.34.0 / `qs` 6.16.1 / `lodash.set→set-value@4.1.0` /
+   `lodash.unset` 4.18.0）。不加 `overrides` 时实测 `npm audit` 报 **6 个通告**
+   （1 moderate / 5 high），加后 **0 漏洞**；`dist` 上 `npm ci --ignore-scripts` 后
+   `npm audit --audit-level=low` 仍为 0，锁文件 104 条与磁盘实际安装 **104/104 一致**，
+   无 `*.node` / `binding.gyp`（可安全上传 Linux 运行时）。
+2. **可执行的离线门禁** `npm run verify:lost-found-phase3`（`scripts/verify-lost-found-phase3.cjs`）：
+   **离线通过 23 项 · 失败 0 项 · 待真云/真机 10 项（打印为 `BLOCKED`，不计通过）**。
+   覆盖：开关关闭时三角色各 18 个 action + 1 个拼错 action 全拒且 `data` 为空；
+   开关打开但 C 未受邀全拒、A 受邀正常进入；`event` 内塞 `__gate`/`enabled`/`allowlist` 无法开闸；
+   开关字符串 8 个非 true 取值一律按关闭；代码实际引用 **8** 个集合与手册逐项一致；
+   小程序端无任何集合名字面量；五个页面深链直达均为受控拒绝态且无写入口；
+   主路径 8 步（含「单方确认后申请仍 `accepted`」与「双方确认后申请 `completed` + 帖子 `resolved`
+   + `resolvedClaimId` 三者一致」）；C 读申请列表被拒、B 不能自审、同编号重复确认幂等。
+3. **受控体验运行与验收手册**：
+   [阶段三手册](evidence/lost-found-controlled-experience-phase3/README.md)
+   与[实跑结果与证据分层](evidence/lost-found-controlled-experience-phase3/README-phase3-delivery.md)。
+   手册逐项写明环境变量（`LOST_FOUND_ENABLED` 默认关闭、`LOST_FOUND_ALLOWLIST` 只填 A/B、C 不在名单）、
+   8 个集合的安全规则（一律 `{"read": false, "write": false}`，全部读写经云函数管理端；
+   并说明为何**不采用**领域文档里「`posts` 公开只读」的写法）、建议索引（逐条对应真实查询调用点）、
+   三角色走查表、`build → npm ci → 不再二次 build → 不加 --remote-npm-install`
+   的部署命令与**先后端后前端**顺序、样本清理与即时回退、关闭开关后的复测。
+
+**未完成（缺资源，未执行、未伪造）**
+
+真实云函数部署与版本回读、8 个集合在云端的创建与安全规则、索引生效与读放大、
+客户端直读/直写被拒（平台权限）、A/B 双账号真实身份主路径、C 真实身份越权、
+并发确认、弱网/断网核对、样本清理残余核对、关闭开关后的真实链路复测——共 **10 项**，
+逐项缺什么、谁能提供见手册第 7、8 节。**本机未安装微信开发者工具**（三个常见路径均不存在），
+无 CLI、无模拟器、无登录态；也没有隔离环境 ID、CLI 令牌、A/B/C 测试账号与真机。
+
+**已知边界（不改，只记）**：`listPosts` 与 `ruleRecall` 的候选池都是 `where({deleted:false})`
+后在内存过滤分页、没有 `.limit()`，而云数据库单次 `get()` 有返回条数上限。
+**受控体验的样本量必须压在 100 条以内**，否则列表与候选会静默丢数据；真实试点前需改为服务端分页。
+
+验证：`npm run typecheck` 退出码 0；`npm run build` 退出码 0；
+`npm run verify:lost-found-phase2` **37 项全通过**；`npm run verify:lost-found-phase3`
+**离线 23 项通过 / 0 失败 / 10 待验**；`npm test` **1432 项全通过**；
+`npm run eval:lost-found -- recall` 正例 Recall@1/3/5 = **3/3**、相似干扰排在正例之前 **0** 条、
+无候选 1/1 正确、明确负样本漏入 **0/2**、样本入库触发限额 **0** 次；
+`npm run docs:check` 0 错误（247 个 Markdown / 1682 个本地引用）；
+`git diff --check 94a1a5e..HEAD` 退出码 0。
+
+**建议**：离线部分已无可再推的项。不建议在缺 A/B 双账号与真机时宣称受控体验已完成——
+计划第 3 阶段的进入条件原文要求「A/B 两个独立微信账号完成主路径，C 复核越权拒绝；
+验证入口关闭后直接访问仍受控」，三条都需要真实身份。
+
+## 2026年11月27日 失物招领受控体验阶段2 收口（第九轮：重放拒绝的措辞与「没有结案」这句假话）
+
+在 `codex-lost-found-controlled-experience`（起点 `0de28ee2708af3bcba0409798c0e7230541ee53f`）
+修掉第八轮复审留下的两处**非本轮引入、非阻断**问题。仍交付到阶段二复审，不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面、不新增云函数 action**。
+一份既有用例文件内 **+2 项**回归，共 **18 项**。
+
+1. **重放的确定性拒绝被渲染成「未提交 · 需修改」**（`miniprogram/pages/lost-found/claim/index.ts`）。
+   补完结案这条路径没有输入框可改、也没有「重新提交」这一步，可它复用了提交核验 / 审核的
+   `rejected` 面孔，用户会去找一个不存在的入口。现在单列 `stale` 一态，文案为
+   「未提交 · 状态已变化」，措辞说明「不需要改内容，以页面显示为准」。
+   `rejected` 保留给真有内容可改的两条路径。
+2. **「这条申请没有结案」与库内状态相反**（`cloudfunctions/lost-found/claims.ts`）。
+   该消息出现在 `attemptConfirm` 的幂等分支与 `finishReplay` 末尾：两处的前置条件都是
+   `fresh.status === 'completed'`，即**申请已经结案**，真实情形是「帖子没记下它」
+   （`settleClaimConsistency` 试过补齐但补不上）。文字已改为
+   「这条申请已结案，但帖子没记下它，请刷新后重试」。
+
+**红绿不是推测。** 先把源码改动 stash 出去、只留新用例，构建后实测
+`tests 18 / pass 16 / fail 2`；恢复源码后同一文件 `tests 18 / pass 18 / fail 0`。
+两项新用例在未修复的代码上确实为红。
+
+**一处判断被实测推翻，记录在此以免后人重犯。** 复审时曾怀疑这两处出口「写了库却没表态」，
+打算补 `reconciled: true`。实测（单方确认 + 帖子 `suspended`/`resolved` 且 `resolvedClaimId` 为空）
+表明：走到这两条出口时本轮**一次也没写成功**——`settleClaimConsistency` 的补齐冲突、
+`reconcileSettlement` 对不活跃帖子无对象可写。加 `settledByServer` 或 `reconciled`
+会把一次确定没写库的拒绝说成「库已变」，比原措辞更假，因此**不加任何「已写库」标志**，
+只修正措辞；`finishReplay` 中 `!singleSideConfirmed || !postStillActive` 那一支同样保持无标志
+（单线程流程走不到，只在并发窗口出现，那时对账对已关闭帖子也没有可写对象）。
+
+验证：`npm test` **1432 项全通过**（第八轮 1431，本轮 +1 条用例、另 1 条既有用例按新语义更新）；
+`npm run verify:lost-found-phase2` **37 项全通过**；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1672 个本地引用）；`git diff --check` 退出码 0。
+
+**冻结前的一处门禁名称更正。** `scripts/verify-lost-found-phase2.cjs` 第 37 步此前标「（17 项）」，
+而 `tests/lost-found-phase2-final-closeout.test.cjs` 实际跑出 `tests 18`。已更正为「（九轮·最终）…（18 项）」，
+使门禁上印的数字与 `node --test` 的输出一致；步数与项数（37）不变。
+`README-closeout.md` 补第 16 节记录本轮两处措辞收口，第八轮第 15 节里的「17 项」「1431」作为历史事实保留不动。
+
+**仍是内存桩 + 页面桩，真实云与双账号真机待验。** 本轮的措辞与状态机改动只在桩上验证过；
+`stale` 是页面新增的 `failure` 取值，旧版小程序包不会产生它，兼容方向安全。
+
+**阶段二终版已冻结**，作为阶段三起点，SHA 记在阶段三证据目录 `docs/evidence/lost-found-controlled-experience-phase3/README.md`
+与 `docs/evidence/lost-found-controlled-experience-phase2/README-closeout.md` 第 16.4 节。
+
+## 2026年11月27日 失物招领受控体验阶段2 收口（第八轮·最终：真实入口的半结案恢复、重放落败收敛与取消对账的返回）
+
+在 `codex-lost-found-controlled-experience`（起点 `e81ee624b845560fb082d6ee6e22d2a6fc429b01`）
+完成阶段二收口的第八轮（最终）修复，仍交付到阶段二复审。本轮不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面、不新增云函数 action**。
+设计 27 屏态 C③ 与实现的按钮差异按「在卡片上补一个只读核对的『刷新核对结果』按钮」这一支收口，
+已在收口记录写清，没有留暗账。一份新用例、**17 项**回归。
+
+起点是独立提交，因此红绿不是推测：在**真正的起点检出**（`git worktree add --detach … e81ee62`，
+只把本轮新用例拷进去）上构建后实测 `tests 17 / pass 3 / fail 14`；主工作树（本提交）
+同一份文件 `tests 17 / pass 17 / fail 0`。起点就绿的 3 项是**故意保留的对照**。
+
+1. **帖主从真实入口重进时半结案恢复漏绑**（`miniprogram/pages/lost-found/claim/index.ts`）。
+   「处理申请」与详情页的 `goClaim` 都只传 `postId` + `role=owner`，而
+   `loadClaimsForOwner()` 既不回填 `claimId`、又取列表第一条；`restorePending()` 按
+   `claimId` 过滤必然落空——**页面渲染出「补完结案」，点了不发任何请求**。
+   现在选主申请按「URL 显式 `claimId` → 双方已确认的半结案 → 其余已通过/已结案」，
+   无编号时按 `postId + 本侧` 认回并绑定快照；`replayConfirm` 仍只认快照，换焦点不漂移。
+2. **可恢复清单漏判「帖子已由本条结案、申请仍 `accepted`」**（`cloudfunctions/lost-found/claims.ts`）。
+   这一态正是 `attemptConfirm` 五段写入中断在第四段留下的形状，「补完结案」恰恰为它而设，
+   起点却因为 `postStatus === 'resolved'` 一律跳过；同一处认领人侧还用两态 `readPost`
+   把读错误吞成空清单。现在改用 `readPostStrict`（读失败报 `internal`），并只跳过
+   `closed` 与「`resolved` 且不是本条结案」。
+3. **`finishReplay` 两处落败出口漏带 `settledByServer`，页面永久死锁**。
+   两处已写库（收终态 + 释槽位）却不表态，`replayConfirm()` 对所有失败一律保持
+   `settlementPending + retryLocked`，帖子被他人结案或已关闭时用户停在「结案未完成」出不去。
+   现在按「未知 → 锁定 / 服务端已改库 → `settled` + 解锁 + 重读 / 确定性拒绝 → `rejected`
+   + 解锁 + 重读」三分法收敛；卡片 `replayFromCard()` 对确定性拒绝刷新列表，
+   去掉过期的「补完结案」。
+4. **`cancelClaim` 对账后读失败缺 `reconciled` + `state: 'unknown'`**，与
+   `cancelAcceptedClaim` 不一致：对账**已经把帖子改回可流转态**，页面却说不出这件事。
+   两处对齐，文案写明「这次取消没有提交，原帖结案状态已按最新事实对齐」。
+
+顺带两处一致性：`attemptConfirm` 的 `status === 'completed'` 幂等分支用
+`withPendingCloseout(...)` 带出收尾缺口（与结案当下、重放同口径）；
+「我的认领」的 `restoreRecoveries().catch()` 不再覆盖已有非空 `actionError`。
+
+**收敛仍然只有两条路。** `checkWrite` 与 `listPendingRecoveries` 都是只读（有整库指纹比对的
+用例守着，本轮新增的卡片「刷新核对结果」也一样）；半结案只能靠带**原编号**重放
+`confirmHandover` 收敛。
+
+验证：`npm run verify:lost-found-phase2` **37 项全通过**（步数 36 → 37）；
+`npm test` **1431 项全通过**（起点 1414，本轮 +17）；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1672 个本地引用）；
+`git diff --check e81ee62..HEAD` 退出码 0；`git status --short` 为空。
+
+**仍是内存桩 + 页面桩，真实云与双账号真机待验**：云函数未部署、未回读线上版本；
+本轮没有新增 action，但 `settledByServer` / `reconciled` / `state` 仍是线上旧版本不返回的字段，
+部署顺序必须先后端后前端；放宽后的可恢复清单会对每条「双方已确认的 accepted」多读一次帖，
+真实云未建索引时的读放大未测；双账号并发确认未测（本轮仍用「让某一步条件更新持续落空」
+确定性造出两种半结案形态）；27 屏态 C③ 两个按钮并排的 320px 渲染与真机手感未验。
+红绿证据、缺陷与修法逐条对照、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#15-第八轮起点-e81ee62本轮最终收口真实入口的半结案恢复重放落败收敛与取消对账的返回)。
+
+## 2026年11月27日 失物招领受控体验阶段2 收口（第七轮：半结案跨重进恢复、核对六态与取消对账后的返回）
+
+在 `codex-lost-found-controlled-experience`（起点 `d893b4d66deaeaf0f4f37f81991484781cf2933b`）
+完成阶段二收口的第七轮修复，仍交付到阶段二复审。本轮不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面**。界面文案与入口按 AGENTS.md 先改设计图
+（23 屏态 ④′、27 屏态 C③、25 屏失败态 C），渲染 390px 与 320px PNG 后再改实现。
+一份新用例、**17 项**回归。
+
+起点是独立提交，因此红绿不是推测：在**真正的起点检出**（`git worktree add --detach … d893b4d`，
+只把本轮新用例拷进去）上构建后实测 `tests 17 / pass 7 / fail 10`；主工作树（本提交）
+同一份文件 `tests 17 / pass 17 / fail 0`。起点就绿的 7 项是**故意保留的对照**。
+
+1. **半结案态退出重进后仍然能补完**（`tests/lost-found-phase2-recovery-binding.test.cjs`）。
+   第六轮加了「补完结案」按钮，但编号只存在页面内存里：退出重进后 `clientToken` 与
+   `pendingWrite` 都是空，`replayConfirm` 读到空编号**一次服务端调用都不发**——按钮在、
+   点了没反应，申请永远停在 `accepted`、帖子永远停在 `verifying`。现在新增只读接口
+   `listPendingRecoveries`，按**本侧**从业务行认回四元组（操作类型 / 编号 / 帖子 / 申请）：
+   认领人取 `claimantConfirmToken`，帖主取 `ownerConfirmToken`。交接页 `restorePending`
+   与「我的认领」页 `restoreRecoveries` 把它绑进待核对快照；`replayConfirm` 只认快照、
+   不读 `myClaim`（焦点漂移会把补完写到另一条申请上）。
+2. **落败申请收终态并释放槽位**（同文件）。三处落败出口原先只有一处释放了槽位、且都不带
+   标记。现在统一为「收终态 + `releaseSlot` + `data.settledByServer`」，页面走
+   「已按最新状态处理」而不是「未提交 · 需修改」。`closeOtherClaims` 改为返回没收掉的
+   申请编号，成功响应按需带 `data.pendingCloseout`——收尾缺口可断言、可复验，
+   下次带原编号重放会再收一遍（幂等）。
+3. **取消对账后的返回说得出「库已经变了」**（同文件）。`cancelClaim` 的结案补完分支读帖
+   失败时补 `settledByServer`；`cancelAcceptedClaim` 的对账分支读申请失败时带
+   `data.reconciled: true` + `state: 'unknown'`，文案写明「这次取消没有提交，原帖结案状态
+   已按最新事实对齐」。页面把 `isReconciled` 排在 `isUnknownFailure` 之前，否则会被
+   未知分支吞掉这件确定事实。
+
+**收敛仍然只有两条路。** `checkWrite` 与 `listPendingRecoveries` 都是只读，本轮一次写库都
+没加进核对路径（有整库指纹比对的用例守着）；半结案只能靠带**原编号**重放
+`confirmHandover` 收敛，服务端按四元组判成重放，不重复记账。
+
+验证：`npm run verify:lost-found-phase2` **36 项全通过**（步数 35 → 36）；
+`npm test` **1414 项全通过**（起点 1397，本轮 +17）；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1669 个本地引用）；
+`git diff --check d893b4d..HEAD` 退出码 0；`git status --short` 为空。
+
+**仍是内存桩 + 页面桩，真实云与双账号真机待验**：云函数未部署、未回读线上版本；
+`listPendingRecoveries` 是新增 action，`settledByServer` / `reconciled` / `pendingCloseout`
+是新增或扩展字段，线上旧版本都不返回，部署顺序必须先后端后前端；该接口按账号查申请 +
+逐帖反查申请，真实云未建索引时的读延迟未测；双账号并发确认未测，本轮用「让帖子那一步
+条件更新持续落空」确定性造出半结案态，证明的是判据与恢复路径正确；23 屏态 ④′ 与
+27 屏态 C③ 的真机渲染、320px 换行与「补完结案」按钮手感均未验。
+红绿证据、缺陷与修法逐条对照、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#14-第七轮起点-d893b4d半结案跨重进恢复核对六态与取消对账后的返回)。
+
+## 2026年11月27日 失物招领受控体验阶段2 收口（第六轮：半结案态的两处口径修复）
+
+在 `codex-lost-found-controlled-experience`（起点 `a8739cf9903e2419beabd76fdefacdaae63c3482`）
+完成阶段二收口的第六轮修复，仍交付到阶段二复审。本轮不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面、不动设计稿**。两份新用例、**15 项**回归。
+
+起点是独立提交，因此红绿不是推测：在**真正的起点检出**（`git worktree add --detach … a8739cf`，
+只把两份新用例与 harness 的 `renderTexts` 辅助拷进去）上构建后实测
+`tests 15 / pass 8 / fail 7`；主工作树（本提交）同一批文件 `tests 15 / pass 15 / fail 0`。
+起点就绿的 8 项是**故意保留的对照**（22/23 屏三态判据、真结案不回退、写入前被拒口径不变）。
+
+1. **半结案态下「确认已落库」与「结案已收尾」必须可区分**（`tests/lost-found-phase2-half-close-check.test.cjs`）。
+   确认要写五段独立的条件更新，中断会留下「两个时间戳都在、申请仍 `accepted`、帖子仍
+   `verifying`」的半结案态。此刻核对从业务行读到本侧确认编号就报 `committed`——它只回答
+   前一件事，页面却一律按「已收尾」清掉 `clientToken` 与 `pendingWrite`、放开锁、刷新，
+   于是结案永不落地，编号还被删了，再没有入口把它补完。现在确认类 `committed` 带出只读快照
+   `data.settlement`（`known` / `claimStatus` / `postStatus` / `resolvedClaimId` /
+   `bothConfirmed` / `closedOut`）；页面按 `bothConfirmed && !closedOut` 判半结案，
+   保留原编号与锁、按设计 25 屏失败态 A 显示「结案还没完成」并保留核对入口，新增
+   「补完结案」按钮用**原编号**重放 `confirmHandover`。
+   **收敛不靠核对**：`checkWrite` 一次写库都没加（有整库指纹比对的用例守着），
+   补完只走带原编号的重放，服务端按四元组判成重放，不重复记账。原有的 4 次内层重试未动。
+2. **「取消被拒但已写库」不得渲染成「未提交 · 需修改」**（同文件，2 项）。
+   `cancelClaim` / `cancelAcceptedClaim` 在「双方确认都在」分支里先补完结案（**已写库**）
+   再返回 `conflict`，响应不带任何标记，页面只能套用「内容确定没写库、改完重交」那张脸。
+   现在两处响应加 `data.settledByServer: true`，页面新增第三副面孔 `failure: 'settled'`
+   （「已按最新状态处理」）；写入前被拒的路径不带该标记，口径不变。
+3. **半结案态两侧不再同时显示「待对方确认」**（`tests/lost-found-phase2-handover-pill-states.test.cjs`）。
+   药丸按三支判据、而 `handoverAction` 只看本侧，于是双方确认时间都已落库时两侧都说
+   「等对方确认」，同一张卡片的 timeline 却写着「发布者已确认交付」+「认领人已确认接收」。
+   现在补第四支「双方都已确认 · 结案未完成」，并给只读说明；22 屏与 23 屏两个单方分支的
+   判据有对照用例守着，未放宽。
+
+**文档同步（不改实现）**：`docs/domain/lost-found.md` §2.3 原写「`abandonedCertain: false`
+→ 核对报 `unknown`」，与实现不符——实现把那个标记当**历史事实**（放弃那一刻读失败），
+读恢复后会回查业务表，查到报 `committed`、查不到继续走到末尾复读再报 `absent`。
+按现状改文档，并补上确认类 `committed` 的结案快照与「收敛靠重放」两段。
+
+验证：`npm run verify:lost-found-phase2` **35 项全通过**（步数 33 → 35）；
+`npm test` **1397 项全通过**（起点 1382，本轮 +15）；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1668 个本地引用）；
+`git diff --check a8739cf..HEAD` 退出码 0；`git status --short` 为空。
+
+**仍是内存桩 + 页面桩，真实云与双账号真机待验**：云函数未部署、未回读线上版本；
+`data.settlement` 是新增响应字段，部署顺序必须先后端后前端（旧后端下页面会走
+「快照缺失 → 按未收尾处理」的保守分支）；`checkWrite` 每多带快照多两次读，真实读延迟与
+网络抖动未测；双账号并发确认未测，本轮用「让帖子那一步条件更新持续落空」确定性造出半结案态，
+证明的是判据正确、不覆盖真实时钟下的每一种交错；真机渲染与「补完结案」按钮的手感未验。
+红绿证据、缺陷与修法逐条对照、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#13-第六轮起点-a8739cf半结案态的两处口径修复)。
+
+## 2026年11月27日 失物招领受控体验阶段2 收口（第五轮·最终：重放回执时序、对账后三态重读与入口错误降级）
+
+在 `codex-lost-found-controlled-experience`（起点 `cfbcd0715a5e075155573619918a275986c11821`）
+完成阶段二收口的第五轮修复，仍交付到阶段二复审。本轮不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面、不动设计稿**。一份新文件 + 一处用例加强，**17 项**回归。
+
+起点是独立提交，因此本轮的**红绿不是推测**：把实现改动 `git stash` 掉、只留新用例，
+在起点构建产物上实测 `tests 17 / pass 0 / fail 17`；恢复实现后同一份文件
+`tests 17 / pass 17 / fail 0`。第 4 项是断言强度问题，另做反证：把 `checkWrite` 的
+`recordMatches` 短路临时改成 `if (true)`，新断言立刻在 `post-spoofed` 上变红。
+
+1. **重放不得在 `finishReplay` 成功之前写下永久回执**（`tests/lost-found-phase2-closeout-round5.test.cjs`）。
+   `confirmHandover` 原来先 `backfillReceipt`（`claims.ts:947-950`），而 `beginWrite` 在业务表
+   命中时直接 `completeWrite`（`writes.ts:502-519`）。于是 `finishReplay` 随后返回
+   `unknownFailure`（双方已确认、帖子写不进去）或 `conflict`（帖子已关）时，
+   `lost_found_write_receipts` 里已经躺着一条「这次确认已收尾」的永久凭据——页面据此
+   不再给核对入口，双方卡在 readonly。现在新增 `BeginOptions.deferCommit`：
+   `confirmHandover` 先跑 `finishReplay`，`ok === true` 才 `settleIntent` + 补回执 +
+   `releaseIntent`，否则只 `abandonWrite`（不落回执、不删占位）。
+2. **`finishReplay` 不再用对账前的陈旧 post 快照**。原来的 `postStillActive`（`claims.ts:1084`）
+   读的是 `claims.ts:1025` 的旧 post：假 resolved 被对账退回 `verifying` 后仍误报 conflict；
+   并发间帖子被关闭/删除/被他人结案后仍按旧快照判「活跃」而假成功 `ok`。现在对账后
+   用 `readClaimStrict` + `readPostStrict` 重读，活跃度判据取
+   `deleted !== true && status !== 'closed' && status !== 'resolved'`，并在重读后发现
+   「他人结案」时补 `closeLosingClaim` + `releaseSlot` 再返 `conflict`。
+3. **对账后的重读全部走三态，`transient` 与「确定冲突」分开**。
+   `finishReplay` 末尾的两态 `readClaim`（`claims.ts:1067`）把瞬时读失败吞成 `null` 并返回
+   确定性 `not_found`；并发第二方落下确认时间戳时也不补结算，直接在 `claims.ts:1086`
+   报「这次确认没有生效」。`settleClaimConsistency` 补写 `resolvedClaimId` 不校验
+   `stats.updated === 1`（命中 0 行仍返 `consistent: true`），写异常与 `ensurePostResolved`
+   的读写异常也没标成瞬时错误——调用方于是把一次抖动说成「帖子已由另一条申请结案」。
+   `attemptConfirm` 在**写确认时间戳之后**用两态读重读（`claims.ts:1248`），读失败返
+   `not_found` 并触发外层 `abortWrite` 删占位；入口读申请（`claims.ts:1165`）与
+   `reviewClaim` / `cancelClaim` / `cancelAcceptedClaim` 的入口及对账后重读同样吞读失败，
+   分别误报 `not_found` / `forbidden` / `conflict`。现在：一致性校验校验
+   `updated === 1` 并把读写失败标 `transient`（调用方报 `unknownFailure('internal', …)`）；
+   `attemptConfirm` 两处读失败返 `{ kind: 'retry' }`（绝不走 `done + not_found + abortWrite`）；
+   其余入口遇 `error` 返 `fail('internal', …)`，已有占位且确定未写时才 `abortWrite`。
+4. **「回执被篡改」用例补上自证断言**（`tests/lost-found-phase2-write-interleave.test.cjs`）。
+   两条用例原来只改 `ownerOpenId` / `clientToken`，证明不了 `checkWrite` 忽略了脏回执。
+   现在同时篡改 `receipt.postIdResult = 'post-spoofed'` 与 `receipt.status = 'closed'`，
+   断言 `state === 'committed'`、`postId === created.data.postId`（且 `!== 'post-spoofed'`）、
+   `status === 'open'`。
+
+验证：`npm run verify:lost-found-phase2` **33 项全通过**（本轮新增 1 步 / 17 项）；
+`npm test` **1382 项全通过**（起点 1365，本轮 +17）；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1668 个本地引用）；
+`git diff --check cfbcd07..HEAD` 退出码 0。红绿证据、缺陷与修法逐条对照、
+未覆盖项见[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#12-第五轮起点-cfbcd07重放回执时序对账后重读与入口错误降级最终收口)。
+
+## 2026年11月27日 失物招领受控体验阶段2 收口（第四轮：重放不假成功、取消记账与三态读帖）
+
+在 `codex-lost-found-controlled-experience` 完成阶段二收口的第四轮修复，仍交付到阶段二复审。
+本轮不进入阶段三：**不部署云函数、不改阶段三配置**。四份新文件、**18 项**回归，
+四项阻断逐条先红后绿（起点红绿按「把对应实现临时回退成上一轮写法」实测，不是推断）。
+
+1. **`finishReplay` 不再对未结案一律返回 `ok: true`**（`tests/lost-found-phase2-replay-conflict.test.cjs`，4 项）。
+   起点忽略 `completeSettlementFromClaim` 与 `reconcileSettlement` 的返回值，只要重读到的申请不是
+   `completed` 就回 `ok({ duplicate: true })`。现在：读帖走三态；`deleted` / `closed` 返 `conflict`；
+   帖子已由**另一条**申请结案时先 `closeLosingClaim` + `releaseSlot` 再返 `conflict`；
+   双方已确认但补完失败时返 `unknownFailure('internal', …)`，**不写**永久成功回执；
+   只有「正常单方确认重放且帖子仍活跃」或「已收尾的唯一赢家」才回 `ok`。
+2. **审核取消（`accepted → cancelled`）的写入记账闭环**（`tests/lost-found-phase2-review-cancel-ledger.test.cjs`，6 项）。
+   起点 `cancelAcceptedClaim` 之后直接 `release()`：取消已落库，占位被删、回执没写、业务行不留编号，
+   于是断线后 `checkWrite(kind: 'review')` 误报 `absent`，同编号重试报 `conflict`。现在
+   `cancelClaimAfterReconcile` 在有编号时写 `lastWriteToken` / `lastWriteKind` / `lastWriteActorOpenId`
+   并 `completeWrite`；条件更新未命中时按「结果未知」走 `abandonWrite` + `unknownFailure`。
+   页面侧从 `claim/index.wxml` 的 `bindtap="review"` + `data-to-status="cancelled"` 按钮触发，
+   覆盖「取消落库后响应丢失 → `checkAfterPending` 返 `committed` 并收敛解锁」。
+3. **取消仲裁路径消除吞异常 `readPost`**（`tests/lost-found-phase2-post-read-strict.test.cjs`，4 项）。
+   新增三态 `readPostStrict`（`found` / `missing` / `error`），在 `cancelClaim`、`cancelAcceptedClaim`、
+   `reconcileSettlement`、`handoverGate`、`finishReplay` 中使用；遇 `error` 一律 `fail('internal', …)`
+   （`reconcileSettlement` 返回 `false`）。起点把读失败当 `null`，`settlementOf(null, …)` 判成 `free`、
+   `postAfter !== null` 的二次确认被整段跳过，直接产出「帖子 `resolved` + `resolvedClaimId = 本条` +
+   申请 `cancelled`」的空事实。
+4. **`checkWrite` 记账不匹配不再短路，`abandoned` 分支走到末尾复读**（`tests/lost-found-phase2-check-ledger-shortcut.test.cjs`，4 项）。
+   回执或占位 `!recordMatches` 时只当「这份文档对本调用方无效」，继续回查业务表，不直接 `absent`；
+   `abandonedCertain: false` 且业务表为空时不再中途返回，而是走到末尾复读 `RECEIPTS`——
+   覆盖「核对途中并发接手提交落回执 + T2 覆盖 `lastWriteToken`」。`takeIntent` 的业务表兜底
+   改为按调用方四元组显式构造摘要，不展开未校验的 `intentNow.value`。
+
+同时按前提更新修正两条旧用例（`tests/lost-found-phase2-write-interleave.test.cjs`）：
+「回执账号 / 编号对不上」原来断言 `absent`，第 4 条改严后脏回执不再短路，
+断言改为「答案必须来自业务表里本账号真实那条帖子，且不采信脏回执的摘要」——比原来更严，不是放宽。
+
+验证：`npm run verify:lost-found-phase2` **32 项全通过**（本轮新增 4 步）、`npm test` **1365 项全通过**
+（起点 1347，本轮 +18）、`docs:check` 0 错误（245 个 Markdown / 1667 个本地引用）、
+`git diff --check` 退出码 0、`typecheck` 退出码 0。逐条红绿证据、与起点的差异表、
+未覆盖项见[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#11-第四轮重放不假成功取消记账与三态读帖)。
+
+## 2026年11月27日 失物招领受控体验阶段2 收口（第三轮：四元组绑定与真实未知态）
+
+在 `codex-lost-found-controlled-experience`（起点 `e7cf34a`）完成阶段二收口的第三轮修复，仍交付到阶段二复审。
+本轮不进入阶段三部署，不新增页面，只把「写入回查凭什么算证据」「取消与审核取消走同一套仲裁」
+「真实未知态响应怎么驱动页面」三件事收紧。
+
+**新增 28 项回归，起点 25 红**（三份新文件；起点红绿在隔离工作树 `e7cf34a` 上实测）：
+
+1. **写入回查的四元组绑定**（`tests/lost-found-phase2-binding-closeout.test.cjs`，16 项）：`confirm` 分支原来把
+   `ownerConfirmToken` / `claimantConfirmToken` / `lastWriteToken` 混在一个候选集合里比，于是「A 确认过」这一
+   事实会让任何拿到同一编号的账号问出 `committed`，一次**审核**残留的 `lastWriteToken` 也能被当成确认证据。
+   现在先校验 `postId`，再按调用方身份**只匹配己方字段**（认领人看 `claimantOpenId` + `claimantConfirmToken`，
+   帖主核帖子 `ownerOpenId` + `ownerConfirmToken`），不再认 `lastWriteToken`。`review` 分支原来只按
+   `{lastWriteToken, lastWriteKind}` 查、不含归属，现在写入时记 `lastWriteActorOpenId` 并在回查时校验。
+   `beginWrite` / `takeIntent` 命中回执或占位时同样走 `recordMatches`，且 `recordMatches` 改为对必填字段
+   **严格相等**（缺字段返回 false，不再放行 `undefined`）。`checkWrite` 在确认占位 `missing` 之后、
+   返 `absent` 之前**再复读一次回执**——核对期间落库且回执落下、随后另一笔更新覆盖业务行编号时，
+   原来会误报 `absent`。`updatePost` / `reviewClaim` 的权限与存在性校验提到 `beginWrite` 之前，越权零记账。
+2. **赢家响应丢失带编号重试的收尾**（`tests/lost-found-phase2-replay-closeout.test.cjs`，5 项）：
+   `confirmHandover` 的 `replay` 分支原来只读一遍申请就回 `ok`，于是「赢家已 completed、同帖另一条仍
+   `accepted`、槽位没清」的重试把所有收尾都留下了。现在新增 `finishReplay`：先按结案事实补完
+   （`completeSettlementFromClaim` / `reconcileSettlement`），再做终态一致校验与幂等收尾
+   （`settleClaimConsistency` + `releaseSlot` + `closeOtherClaims`）。
+   同时修好故障注入桩：`mode: 'lose-response'` 原来只对 `add` 生效，在 `where.update` / `doc.update` 上
+   等同「什么都没注入」，用它写的用例是假绿；现在三类写入目标都真的「先落库再抛错」。
+3. **取消入口与真实未知态**（`tests/lost-found-phase2-unknown-response.test.cjs`，7 项）：`rollbackSettlement`
+   与 `clearResolvedClaimId` 改为检查 `stats.updated === 1` 并返回 `boolean`，失败时 `reconcileSettlement`
+   返回 `false`；`cancelClaim` 检查 `completeSettlementFromClaim` 的返回值，并在对账后、调
+   `cancelClaimAfterReconcile` 前确认重读到的帖子不再处于 `status === 'resolved' && resolvedClaimId === claimId`。
+   `reviewClaim(..., 'cancelled')` 不再绕过仲裁：`accepted → cancelled` 走与 `cancelClaim` 共用的
+   `cancelAcceptedClaim`。`posts.createPost` 公开表回读超时改用 `unknownFailure('internal', …)`，
+   入口 `failInternal` 与 `submitClaim` 的 `CLAIMS.add` 异常回读同样带 `state: 'unknown'`；
+   发布页 `pending` 区块渲染 `{{error}}`。
+
+验证：`npm run verify:lost-found-phase2` **28 项全通过**（本轮新增 3 步）、`npm test` **1347 项全通过**
+（起点 1319，本轮 +28）、`docs:check` 0 错误（245 个 Markdown / 1665 个本地引用）、
+`git diff --check` 退出码 0、`typecheck` 退出码 0。先红后绿的逐条结果、与起点的差异表、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md)。
+
+## 2026年11月27日 失物招领受控体验阶段2 收口
+
+在 `codex-lost-found-controlled-experience`（起点 `5f8056f`）完成阶段二收口，交付到阶段二复审。
+本轮不新增页面、不改设计，把「同一次操作怎么被记住、怎么被仲裁、怎么被核对」做到底。
+
+**新增 20 项回归，起点 16 红**（三份新文件；起点红绿在隔离工作树 `5f8056f` 上实测）：
+
+1. **操作记录按操作者绑定**（`tests/lost-found-phase2-write-record.test.cjs`，6 项）：编辑的核对原来拿
+   `writeKind`（创建类型）去判，永远 `unknown`；双方确认原来共用一个 `lastWriteToken`，后确认覆盖前一笔。
+   现在 `create` 认 `writeKind`、`update` 认 `lastWriteKind`，确认改成 `ownerConfirmToken` /
+   `claimantConfirmToken` 各自留痕。`absent` 前除复读回执与占位再回查一次业务表（核对期间落库不会被
+   报成没写）；「无法确认」的占位在读恢复后重新回查业务表，收敛为 `absent` 放行重试；
+   确认入口把只读的 `handoverGate` 提到占位之前，被拒请求零记账写入、不占用编号。
+2. **取消与最终确认的仲裁**（`tests/lost-found-phase2-cancel-arbitration.test.cjs`，6 项）：判据从
+   「帖子写法是否 resolved」改成**结案事实**（双方确认都在）。事实成立即拒绝取消并把结案补完到帖子上；
+   `reconcileSettlement` 读结案申请失败时返回 `false`，取消入口据此报 `internal` 让用户重试，
+   不再拿一次读失败推翻结案；`attemptConfirm` 的「申请已 completed」幂等分支每次都重跑
+   `closeOtherClaims`，赢家响应丢失后重试仍能把同帖其它申请收成终态。
+3. **页面保留原操作并可核对**（`tests/lost-found-phase2-page-unknown.test.cjs`，8 项）：服务端凡是不确定
+   的失败都带 `data.state: 'unknown'`（`unknownFailure`），页面用同一份 `isUnknownFailure` 分流，
+   不再把「处理中」渲染成「未提交 · 需修改」；交接页加 `reviewSeq`，只让最新审核回包改写页面状态；
+   发布页在结果待核实时拒绝存草稿（否则会另起一次写入并冲掉待核对编号）。
+
+验证：`npm run verify:lost-found-phase2` **25 项全通过**（新增 3 项）、`npm test` **1319 项全通过**
+（起点 1299）、`docs:check` 0 错误、`git diff --check` 退出码 0、`typecheck` 退出码 0。
+先红后绿的逐条结果、与起点的差异表、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md)。
+一处旧用例的前提随之改准（`tests/lost-found-phase2-write-durability.test.cjs` 的「占位后读回执超时」
+由只断言 `unknown` 改成「读不通 `unknown` → 读恢复 `absent` → 重试只生效一次」，是更严不是放宽）。
+
+## 2026年11月26日 失物招领受控体验阶段2（发布与认领）
+
+按[受控体验计划](planning/lost-found-controlled-experience-2026-11-26.md)在隔离分支
+`codex-lost-found-controlled-experience`（基线 `dd55984`）完成定稿收尾与阶段 2 两段实现。
+
+**定稿收尾**：设计从 13–24 共 12 屏重切为 **13–27 共 15 屏**——22/23/24 各一屏一份（双方均未确认 →
+一方已确认 → 已结案与已关闭），新增 25 屏做「五类写操作怎么核对」的权威表与两副失败面孔，
+26/27 是「我的发布 / 我的认领」的同页两态加紧凑状态索引。统一了口径：第一方确认成功只进入
+「等待对方」（本侧无按钮），第二方成功只进入结案；公开终态去掉分钟级时间；私密字段逐列写明读者；
+校验示例一律掩码；`png/` 放 390px 主审稿、`png-320/` 单独存放。
+
+**阶段 2 第一段**（入口 → 发布 → 列表/详情 → 规则候选）：新增 `access.ts` 受控入口（**默认关闭**，
+15 个 action 全部先过闸门，拒绝时 `data` 恒空）；`getPost` 拒绝非作者读草稿；发布带 `clientToken`
+幂等（重试只留一条）；两步写入改为先私密后公开并做失败补偿（不留孤儿帖）；`closePost` 的关闭原因
+过联系方式校验；校园页只在服务端放行时渲染第三张卡片。
+
+**阶段 2 第二段**（认领 → 重进查状态 → 补充/审核 → 双方确认）：新增 `getMyClaims` 与「我的认领」页签；
+活跃申请用槽位集合做原子占位（同帖同人恒为 1 条）；确认改成条件更新 + 写后重读（修掉「双方都确认
+却停在 accepted」的旧快照缺陷）；关闭与确认并发时只有一方成功；同方重复确认与「写成功但响应丢失」
+的重放都幂等；候选在结案/关闭/删除后立刻失效。
+
+**D4 规则评测**改为按案例隔离 + 合成账号走 `createPost` + 帖主身份走 `listMatches`，并加限额复核
+（同账号第 11 条必须被拒）。四类指标分开报：正例 Recall@1/3/5 = 3/3、相似干扰 1 条排在正例之后、
+无候选 1/1 正确、明确负样本漏入 0/2；`negative-01` 从阶段一的「候选 1 条」变成 0 条，是隔离生效的直接证据。
+
+验证：`typecheck`、`build`、**1090 项 `npm test` 全通过**、`eval:lost-found -- recall` 退出码 0、
+`docs:check` 0 错误；新增 `npm run verify:lost-found-phase2` 把九项关键复验收成一条命令，可从干净检出复跑。
+先红后绿的证据（access 20 项中 9 红、claim 18 项中 16 红）与双宽截图见
+[阶段 2 记录](evidence/lost-found-controlled-experience-phase2/README.md)。
+
+**阶段 2 修订（同日晚，基线 `2c139f8`）**：按负责人点名的五条修完并补了 69 项新回归
+（先写红用例：31 项失败 → 修实现 → 全绿）。四条实质缺陷：① 受控闸门原来从 `event.__gate` 读，
+客户端塞一个字段就能对自己开闸，现改为模块作用域，客户端送不上来，未知 action 也先过闸门；
+② 迁移表允许 `accepted → completed`，发布者一次审核就结案，现把「审核目标状态」与全量迁移表分开，
+结案只能由双方确认产生；槽位只在取消时释放导致被驳回的人再也申请不了，现按终态统一释放，
+并在无活跃申请时把帖子拨回 `open`；第二方确认改为先标申请再推进帖子，中断后重试可自愈；
+源帖失效时不再返回落库候选。③ 发布与编辑改用 `lost_found_write_tokens` 做原子占位，
+编辑与补充都带编号，「结果待核实」的解锁改为**认出原操作**而不是列表读成功就放行；
+存草稿后回填版本，紧接着发布不再撞乐观锁。④ `data-postId` 被模板编译器小写成 `dataset.postid`，
+三个按钮点了没反应，现统一 `data-post-id`；草稿「继续编辑」改走发布页编辑态；认领入口按
+拾获类型 + 活跃态 + 是否本人投影并在服务端拒绝丢失帖认领；列表接通区域与日期／时段四组筛选；
+列表与详情补 `onShow` 重读。
+
+验证：`npm test` **1161 项全通过**，`verify:lost-found-phase2` **13 项全通过**，
+`eval:lost-found recall` 四类指标不变，`docs:check` 0 错误。红绿对照与未覆盖项见
+[阶段 2 记录](evidence/lost-found-controlled-experience-phase2/README.md)。
+
+**停在阶段二复审，等 Codex 审查**。未部署云函数、未配云端开关变量、未建
+`lost_found_claim_slots` / `lost_found_write_tokens` 集合、未做双账号与真机——这些按计划属阶段 3。
+
+**阶段 2 定点修复（同日晚，基线 `1c50463`）**：按审查复现修四条，新增 49 项回归
+（先红 37 项 → 修实现 → 全绿）。① **一帖一条结案申请**：帖子上新增 `resolvedClaimId` 作为
+唯一权威事实，确认顺序改为「帖子先行」——只有抢到结案名额的申请才标 `completed`，
+同帖其它仍在流转的申请一并收成 `cancelled`；`deletePost` 从无条件写改成条件更新，
+补上关闭/删除/取消与最后一方确认的竞争口径。② **写入占位与回执分开**：拆成
+`lost_found_write_intents`（写前占位，写完全删）与 `lost_found_write_receipts`
+（写成功后落回执，永不删），键为「账号/操作类型/目标/编号」四元组；新增服务端
+`checkWrite` 路径，发布、草稿、补充、审核、确认五类写入都按原编号核对，
+页面刷新不再靠「列表里有没有相似帖子」去猜。③ **受控拒绝态包住认领页全部业务区**：
+业务区整块进 `wx:else`，并用新写的 `renderWxml` 按条件求值断言表单与写入按钮不出现。
+④ **旧响应不覆盖新结果**：列表页加 `requestSeq`，只让最后一次请求的结果落地。
+
+验证：`npm test` **1211 项全通过**，`verify:lost-found-phase2` **16 项全通过**，
+`eval:lost-found recall` 四类指标不变，`docs:check` 0 错误。红绿对照、未验项
+（含「未使用云数据库原生事务」这一条）见
+[阶段 2 记录](evidence/lost-found-controlled-experience-phase2/README.md) 第 11 节。
+
+**阶段 2 复审修复（同日夜，基线 `eae28a2`）**：按复审四条修完，新增 **48 项回归**
+（先写红用例：在 `eae28a2` 上实测 **29 红** → 修实现 → 全绿）。① **最后一方确认与取消
+竞争同一终态**：确认路径是「帖子先写 `resolved` + `resolvedClaimId`，再写申请 `completed`」，
+两步之间的窗口里帖子已宣布结案、申请还是 `accepted`，旧实现允许此刻取消，留下「帖子宣布由
+一条已取消的申请结案」。现立**结算不变量**（帖子记录的结案申请必须确实已结案），由三处维持：
+取消前置仲裁、`reconcileSettlement` 对账、`getPost` 读路径降级；结案事实成立时取消被拒，
+结案事实不成立时取消可以赢但帖子必须同时退出结案。② **同编号交错**：旧顺序「查回执 →
+抢占位」在「A 查不到回执后暂停 → B 提交并释放占位 → A 恢复」下会落两条帖（实测
+`posts=2 receipts=1`），现抢到占位后**再查一次回执**；业务写成功后**先把占位就地标记为
+已提交**再落回执，覆盖「响应丢失」与「回执写失败」两条最坏路径，重放时补写缺失回执。
+③ **核对区分明确不存在与读失败**：读操作返回 `found`/`missing`/`error` 三态，只有两份记录
+都明确不存在才算 `absent`，任一读失败报 `unknown` 并保持锁定；四元组取回后逐字段复核。
+④ **三处确认接入同一流程**：审核、交接页确认、「我的认领」卡片确认统一成
+「编号 → 传输失败 → `checkWrite` → 放行或锁定」，只有明确未提交才解锁并沿用原编号。
+
+验证：`npm test` **1259 项全通过**，`verify:lost-found-phase2` **19 项全通过**（新增三份用例），
+`eval:lost-found recall` 四类指标不变，`docs:check` 0 错误。红绿对照、未覆盖项与待复验点见
+[阶段 2 记录](evidence/lost-found-controlled-experience-phase2/README.md) 第 12 节。
+
+**阶段 2 第二次复审修复（2026-11-27，基线 `4d21fdb`）**：按复审三条修完，新增 **40 项回归**
+（先写红用例：在 `4d21fdb` 上实测 **20 红** → 修实现 → 全绿）。① **写入与核对的持久化缺口**：
+占位后读回执超时、发布已落库但回读超时、核对跨过占位转回执、业务成功后两个持久化结果均失败
+这四类窗口原先都会落到「确定没写」或永久 `unknown`。现**业务表成为第三方证据**
+（五类写入在业务行留操作编号与类型，`checkWrite` 按编号回查业务表）、残骸占位标记为可接手
+（确认没写才报 `absent`）、三态读贯彻到 `posts`/`claims`、下 `absent` 前复读一次避免
+「核对中途落地」被误报。② **交接仲裁**：起点把会写库的 `reconcileSettlement` 放在校验之前，
+陌生账号与不存在申请都能先改库再被拒；现改为**先只读校验（`handoverGate`）再对账**，
+对账读结案申请失败时不再推翻真实结案，最后一方确认的收尾不再把旧 `version` 当条件。
+③ **页面恢复**：待核实时核对按钮被禁用（唯一解除手段被锁掉）、核对现读页面状态（同页并行操作
+会问错一次）、核对成功后不释放锁（后续合法操作全被挡）；现改为发送时快照 `pendingWrite`、
+核对按钮不禁用、`committed` 后释放锁并丢掉已用编号。
+
+验证：`npm test` **1299 项全通过**，`verify:lost-found-phase2` **22 项全通过**（新增三份用例），
+`docs:check` 0 错误，`typecheck` 退出码 0。红绿对照、旧用例前提变更、未覆盖项与待复验点见
+[阶段 2 记录](evidence/lost-found-controlled-experience-phase2/README.md) 第 13 节。
+**停在阶段二等 Codex 复审**；本轮范围为本地代码与验证，未部署、未配云端开关、未做双账号真机。
+
+
+## 2026年11月26日 失物招领受控体验阶段1第二次修订（基线与设计）
+
+按[受控体验计划](planning/lost-found-controlled-experience-2026-11-26.md)在隔离分支
+`codex-lost-found-controlled-experience`（基线 `ef39d5e`）完成阶段 1 第二次修订：设计维持 13–24 共 12 屏，
+本轮修四处缺口。① B 重进路径：「我的认领」把已通过后的三个分支分开画——双方尚未确认、仅对方已确认、
+仅自己已确认；前两态可进交接并点「我已接收」，后一态只读，「我的发布」做 A 侧镜像，返回路径按角色区分，
+认领与补充表单改为默认留空（服务端对认领人视角把 `evidence` 投影为空）。② 公开信息范围：标题、描述、
+候选只到楼宇或片区，去掉楼层、座位、值班室与服务台代管表述，线下交接统一写「团队约定的公共见面点」。
+③ 写入失败：网络中断统一为「结果待核实」，先给刷新入口、服务端确认仍未提交才允许重试；服务端明确拒绝
+单列为「未提交 · 需修改」。④ 校园页底稿：13 屏改为现有校园页完整稿，只加受控第三张卡片，页头、学校卡、
+资讯、底栏与既有图标保留；320px 下逐类别实测可见可选，主要操作、输入与授权控件均 ≥44px。
+
+类型检查、构建、31 项失物招领专项测试与文档检查通过；`npm run eval:lost-found -- recall` 仍以退出码 1
+失败（评测账号触发生产日发布上限 10 条，按修订要求转入阶段 2，本轮只更新判据）。D3 的复现证据原样保留。
+已复现的阻断缺陷：认领人无重进查状态链路、`getPost` 不判状态致非作者可读草稿、并发交接停在中间态
+（两个确认时间都落库但状态推进被旧快照跳过）、两步写入失败留孤儿公开帖、关闭原因未过联系方式校验。
+本轮只交设计、文档与本地验证，**未改业务代码、未部署、未做双账号与真机**；逐项定位、命令与走读见
+[阶段 1 记录](evidence/lost-found-controlled-experience-phase1/README.md)。
 
 ## 2026年11月27日 国赛冲刺启动
 

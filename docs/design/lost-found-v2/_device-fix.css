@@ -1,0 +1,5 @@
+/* Keep the compact controls at content width. */
+.compact-head { margin-bottom: 18px; }
+.compact-head-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.equal-tabs { gap: 0; }
+.equal-tabs .tab { flex: 1 1 0; }

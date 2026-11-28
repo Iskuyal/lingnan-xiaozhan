@@ -9,15 +9,70 @@ import { LostFoundAction, LostFoundResponse } from './types';
 import * as posts from './posts';
 import * as claims from './claims';
 import * as matches from './matches';
+import * as writes from './writes';
+import { AccessGate, createGate, guard } from './access';
 import { record } from './audit';
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV as unknown as string });
 
 const db = cloud.database() as unknown as { collection(name: string): any };
 
+/**
+ * 受控入口配置。
+ *
+ * 默认关闭:没有配置就是不给任何人开放,宁可打不开也不误开放。
+ * - `LOST_FOUND_ENABLED`:只有 true / 'true' / '1' 才算开;
+ * - `LOST_FOUND_ALLOWLIST`:逗号分隔的受邀 OPENID 名单。
+ * 判定只用服务端从 `getWXContext()` 取到的 OPENID,不信任任何前端字段。
+ */
+function gateFromEnv(): AccessGate {
+  const env = typeof process !== 'undefined' && process.env !== undefined ? process.env : {};
+  return createGate({
+    enabled: env.LOST_FOUND_ENABLED,
+    allowlist: typeof env.LOST_FOUND_ALLOWLIST === 'string' ? env.LOST_FOUND_ALLOWLIST.split(',') : [],
+  });
+}
+
+/**
+ * 测试与本地演练用的闸门。
+ *
+ * 为什么是模块作用域而不是 event 字段:云函数收到的 `event` 由客户端
+ * `callFunction({ data })` 原样送达。闸门若从 event 读,任何客户端只要带一个
+ * `__gate: { enabled: true, allowlist: [自己] }` 就能把受控体验对自己打开——
+ * 默认关闭形同虚设。放在模块作用域里,客户端送不上来,只有同一个进程内的
+ * 测试装载器能设置。
+ */
+let testGate: AccessGate | null = null;
+
+/** 仅供测试与本地演练使用;传入 null 复原为「只读服务端配置」。 */
+export function __setAccessGateForTest(gate: AccessGate | null): void {
+  testGate = gate;
+}
+
+function currentGate(): AccessGate {
+  return testGate ?? gateFromEnv();
+}
+
+/**
+ * 入口级的兜底异常。
+ *
+ * 异常逃到这一层时,这次写入**可能已经落库**:数据层是「先写业务表、再补记账」的,
+ * 任何一步之后抛错都会留下一个已经生效的业务行。所以写操作一律带
+ * `data.state: 'unknown'`,让页面进「结果待核实」并锁住重试,而不是渲染成
+ * 「未提交 · 需修改」——后者会让人改完直接重交,正好撞上可能已经写进去的那一次。
+ *
+ * 只读动作没有这个顾虑(`getPost` / `listPosts` 之类改了也白改),但那几条路
+ * 由 `guard` 内各自的 try 兜住,走不到这里;真走到了,页面按「读取失败可重试」
+ * 处理即可,`unknown` 对它无害。
+ */
 function failInternal(error: unknown): LostFoundResponse {
   const message = error instanceof Error ? error.message : String(error);
-  return { ok: false, failureClass: 'internal', message: `服务开小差了(${message.slice(0, 120)})`, data: {} };
+  return {
+    ok: false,
+    failureClass: 'internal',
+    message: `服务开小差了(${message.slice(0, 120)})`,
+    data: { state: 'unknown' },
+  };
 }
 
 /** 入口签名供测试与部署调用(与 timetable/ai 云函数一致的 main 风格)。 */
@@ -31,43 +86,80 @@ export async function main(event: Record<string, unknown> = {}): Promise<LostFou
     return { ok: false, failureClass: 'forbidden', message: '无法取得用户身份', data: {} };
   }
 
+  // 受控闸门在 switch 之前,且未知 action 也要过闸门:未授权时任何 action
+  // (含深链直达、含拼错的 action)都走同一条拒绝路径,因此既拿不到帖子数量,
+  // 也无法通过「这个 action 报 invalid_request、那个报 forbidden」探测接口面。
+  const gate = currentGate();
+
   try {
     switch (action) {
       case 'createPost':
-        return await posts.createPost(db, openid, (event.input ?? {}) as never, { now });
+        return await guard(gate, openid, () => posts.createPost(
+          db, openid, (event.input ?? {}) as never, { now },
+          (event.status === 'draft' ? 'draft' : 'open'),
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+        ));
       case 'updatePost':
-        return await posts.updatePost(db, openid, String(event.postId ?? ''), (event.input ?? {}) as never, { now });
+        return await guard(gate, openid, () => posts.updatePost(
+          db, openid, String(event.postId ?? ''), (event.input ?? {}) as never, { now },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+        ));
       case 'closePost':
-        return await posts.closePost(db, openid, String(event.postId ?? ''), String(event.reason ?? ''), { now });
+        return await guard(gate, openid, () => posts.closePost(db, openid, String(event.postId ?? ''), String(event.reason ?? ''), { now }));
       case 'getPost':
-        return await posts.getPost(db, openid, String(event.postId ?? ''));
+        return await guard(gate, openid, () => posts.getPost(db, openid, String(event.postId ?? '')));
       case 'getMyPosts':
-        return await posts.getMyPosts(db, openid);
+        return await guard(gate, openid, () => posts.getMyPosts(db, openid));
       case 'listPosts':
-        return await posts.listPosts(db, (event.input ?? {}) as never);
+        return await guard(gate, openid, () => posts.listPosts(db, (event.input ?? {}) as never));
       case 'submitClaim':
-        return await claims.submitClaim(db, openid, String(event.postId ?? ''), (event.input ?? {}) as never, { now });
+        return await guard(gate, openid, () => claims.submitClaim(
+          db, openid, String(event.postId ?? ''), (event.input ?? {}) as never, { now },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+        ));
       case 'reviewClaim':
-        return await claims.reviewClaim(db, openid, String(event.claimId ?? ''), String(event.toStatus ?? ''), String(event.note ?? ''), { now });
+        return await guard(gate, openid, () => claims.reviewClaim(
+          db, openid, String(event.claimId ?? ''), String(event.toStatus ?? ''), String(event.note ?? ''), { now },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+        ));
       case 'cancelClaim':
-        return await claims.cancelClaim(db, openid, String(event.claimId ?? ''), { now });
+        return await guard(gate, openid, () => claims.cancelClaim(db, openid, String(event.claimId ?? ''), { now }));
       case 'listClaimsForPost':
-        return await claims.listClaimsForPost(db, openid, String(event.postId ?? ''));
+        return await guard(gate, openid, () => claims.listClaimsForPost(db, openid, String(event.postId ?? '')));
+      case 'getMyClaims':
+        return await guard(gate, openid, () => claims.getMyClaims(db, openid));
+      case 'listPendingRecoveries':
+        return await guard(gate, openid, () => claims.listPendingRecoveries(db, openid));
       case 'confirmHandover':
-        return await claims.confirmHandover(db, openid, String(event.postId ?? ''), String(event.claimId ?? ''), { now });
+        return await guard(gate, openid, () => claims.confirmHandover(
+          db, openid, String(event.postId ?? ''), String(event.claimId ?? ''), { now },
+          { clientToken: typeof event.clientToken === 'string' ? event.clientToken : '' },
+        ));
+      case 'checkWrite':
+        return await guard(gate, openid, () => writes.checkWrite(db, openid, {
+          kind: event.kind,
+          clientToken: event.clientToken,
+          postId: event.postId,
+          claimId: event.claimId,
+        }));
       case 'listMatches':
-        return await matches.listMatches(db, String(event.postId ?? ''), { now }, openid);
+        return await guard(gate, openid, () => matches.listMatches(db, String(event.postId ?? ''), { now }, openid));
       case 'feedbackMatch':
-        return await matches.feedbackMatch(db, String(event.matchId ?? ''), (event.feedback ?? '') as never, { now }, openid);
+        return await guard(gate, openid, () => matches.feedbackMatch(db, String(event.matchId ?? ''), (event.feedback ?? '') as never, { now }, openid));
       case 'reportPost': {
-        const postId = String(event.postId ?? '');
-        await record(db, { actorOpenId: openid, action: 'reportPost', postId, summary: String(event.summary ?? '').slice(0, 200) });
-        return { ok: true, failureClass: '', message: '', data: { postId } };
+        return await guard(gate, openid, async () => {
+          const postId = String(event.postId ?? '');
+          await record(db, { actorOpenId: openid, action: 'reportPost', postId, summary: String(event.summary ?? '').slice(0, 200) });
+          return { ok: true, failureClass: '' as const, message: '', data: { postId } };
+        });
       }
       case 'deletePost':
-        return await posts.deletePost(db, openid, String(event.postId ?? ''), { now });
+        return await guard(gate, openid, () => posts.deletePost(db, openid, String(event.postId ?? ''), { now }));
       default:
-        return { ok: false, failureClass: 'invalid_request', message: `未知动作:${action}`, data: {} };
+        // 未知动作同样先过闸门:否则「未受邀」与「动作不存在」的差异本身就是接口面探针。
+        return await guard(gate, openid, async () => ({
+          ok: false, failureClass: 'invalid_request', message: `未知动作:${action}`, data: {},
+        }));
     }
   } catch (error) {
     return failInternal(error);

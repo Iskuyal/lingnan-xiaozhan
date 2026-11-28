@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>25 写入核对 · 五类写操作与结果待核实</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
+<body><div class="mock">
+  <p class="doc-title">25 写入核对 · 五类写操作怎么核对，与两副失败面孔</p>
+  <p class="doc-caption">本屏是「同一次操作怎么核对」的权威表：<b>首次发布 / 存草稿 / 补充核验 / 审核 / 确认交接</b>五类写操作，各自写什么、成功后看到什么、为什么可能重复、该怎么核对。失败只有两副面孔，<b>不混用</b>：网络中断 →「结果待核实」（琥珀，先刷新）；服务端明确拒绝 →「未提交 · 需修改」（品牌红描边，改完直接重交）。<b>先刷新、保留已填内容、锁住重试</b>这三件事的顺序就是判据本身，五类写操作共用同一套。</p>
+
+  <div class="screen-tag">核对表 · 五类写操作</div>
+  <table class="act-table" style="table-layout:fixed;word-break:break-word;overflow-wrap:anywhere">
+    <colgroup><col style="width:27%"><col style="width:23%"><col style="width:24%"><col style="width:26%"></colgroup>
+    <tr><th>写的是什么</th><th>成功后看到</th><th>为何可能重复</th><th>核对动作</th></tr>
+    <tr>
+      <td><b>首次发布</b><br>新 <code>postId</code>；标题、描述、区域、时段 + 私密核验特征</td>
+      <td>跳本人帖详情，帖子 <code>open</code></td>
+      <td>提交超时后连点，或退出再点一次「发布」</td>
+      <td>刷新「我的发布」，按标题 + 日期时段对一遍；已有就不再发布</td>
+    </tr>
+    <tr>
+      <td><b>存草稿</b><br>同一 <code>postId</code> 的 <code>draft</code> 快照，不改他人可见性</td>
+      <td>「我的发布」出现只你可见的草稿卡</td>
+      <td>同一份内容反复保存；换页重进再存</td>
+      <td>刷新看草稿卡片数量，同一份内容只该有一条</td>
+    </tr>
+    <tr>
+      <td><b>补充核验</b><br><code>claimId</code> 的 <code>evidence</code>；状态回 <code>pending</code>，仍是同一 <code>claimId</code></td>
+      <td>「我的认领」卡片从「需补充」变回「待核验」</td>
+      <td>中断后重交，覆盖上一轮回答或再建一条申请</td>
+      <td>刷新看卡片是否已变「待核验」；变了就不再交</td>
+    </tr>
+    <tr>
+      <td><b>审核</b>（通过 · 要求补充 · 拒绝）<br><code>claimId.status</code> 与 <code>reviewerNote</code></td>
+      <td>卡片换成对应药丸；通过后才出现交接入口</td>
+      <td>一次操作被点两次；卡片与弹窗两处各点一次</td>
+      <td>刷新申请列表核对状态与 <code>reviewerNote</code>，已是目标态就停手</td>
+    </tr>
+    <tr>
+      <td><b>确认交接</b><br><code>ownerConfirmedAt</code>（A）或 <code>claimantConfirmedAt</code>（B）；两边齐才结案</td>
+      <td>本侧变「待对方确认」，或直接「已结案」</td>
+      <td>不知成败时重复点；双方并发确认</td>
+      <td>刷新看自己那一半是否已非空、按钮是否已消失</td>
+    </tr>
+  </table>
+  <div class="state-note">同一张表对五类都成立：<b>刷新是唯一判据来源</b>，页面自己不做「大概写进去了」的推断。五类里只有「存草稿」不推进状态机，其余四类都改状态，所以核对动作都带「看状态是否已变」。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">失败态 A · 结果待核实（网络中断，不知道写没写进去）</div>
+  <div class="card pending-verify">
+    <div class="card-head"><span class="pill pill-warn">结果待核实</span></div>
+    <div class="card-title">这次操作的结果还没确认</div>
+    <div class="card-desc"><b>先刷新。</b>刷新失败、或结果仍不明时，<b>保留已填内容并锁住重试按钮</b>——不要在不知道上次是否成功的情况下再交一遍。只有服务端明确「写入前拒绝」才允许改完直接重交（见下方失败态 B）。</div>
+    <div class="readonly-line">已填内容保留在本地草稿里，刷新不会清空。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">刷新查看</div><div class="btn btn-plain btn-locked">重新提交</div></div>
+  <div class="state-note">锁住重试的原因是代价不对称：漏写只是再点一次，重复写会多一条帖、多一条申请，或把两个人的确认顺序搞乱。确认服务端确实没有这次写入之后，才用同一份输入重试。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">失败态 B · 未提交 · 需修改（只有写入前被服务端拒绝才走这里）</div>
+  <div class="card valid-reject">
+    <div class="card-head"><span class="badge badge-warn">未提交 · 需修改</span></div>
+    <div class="card-desc">服务端在写入前就拒绝了这条内容，<b>内容确定没有写库</b>。按提示改完直接重交，不需要先刷新。</div>
+    <div class="form" style="margin:10px 0 0">
+      <div class="field" style="margin-bottom:0"><div class="field-label"><span class="req">*</span> 公开描述</div>
+        <textarea class="input textarea err">钥匙在一教，联系我 138****8000</textarea>
+        <div class="field-error">描述里出现了联系方式，请改为在见面点当面确认</div></div>
+    </div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">修改后重新提交</div></div>
+  <div class="state-note">两副面孔不准互借：琥珀底 +「结果待核实」= 结果未知，必须刷新；品牌红描边 +「未提交 · 需修改」= 结果已知为「没写」，可以直接重交。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">失败态 C · 已按最新状态处理（服务端拒绝了这个动作，但已经改了别的状态）</div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-status">已按最新状态处理</span></div>
+    <div class="card-desc">{{动作}}没有生效：{{服务端给出的原因}}。<b>但它已经把库里的状态对齐了</b>——页面已按最新状态重读，不需要再提交一次。</div>
+    <div class="readonly-line">三种情形都落在这里：① 取消一条已通过申请，撞上「双方确认都在」→ 先把结案补完再拒绝取消（申请变已完成）；② 取消撞上「帖子曾被中断写成结案、但事实不成立」→ 先把帖子退出结案（退回待核验）再拒绝；③ 取消落在「帖子已由另一条申请结案」→ 本条被收成终态。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">刷新查看</div></div>
+  <div class="state-note">这一支既不是「结果未知」也不是「内容没写库」：<b>结果确定，而且库已经变了</b>。把它渲染成「未提交 · 需修改」会直接说谎——用户以为改动没生效、还该去改内容重交，而库里其实已经结案或已退出结案。服务端用 <code>data.settledByServer</code>（取消已落库）与 <code>data.reconciled</code>（对账已改帖）两个标记表态，页面据此分派，不解析文案。</div>
+
+  <div class="state-note"><b>幂等是阶段二的验收目标，不是当前已有能力。</b>本轮把判据写进图面，作为验收对照：① 同一方重复确认不改对方字段、不再推进状态；② 同一草稿编号重试只落一条帖；③ 同帖同人并发申请只留一条活跃申请。</div>
+
+  <table class="act-table" style="table-layout:fixed;word-break:break-word;overflow-wrap:anywhere">
+    <colgroup><col style="width:22%"><col style="width:10%"><col style="width:28%"><col style="width:40%"></colgroup>
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>刷新查看</td><td>A/B</td><td>失败态 A（五类共用）</td><td>重查服务端真实状态</td></tr>
+    <tr><td>补完结案</td><td>A/B</td><td>半结案（23 屏态 ④′ / 27 屏态 C③），含<b>退出重进后</b></td><td>带<b>原编号</b>重放 <code>confirmHandover</code>；编号从服务端恢复清单取</td></tr>
+    <tr><td>重新提交（刷新后锁定）</td><td>A/B</td><td>失败态 A</td><td>确认未写入后才可用，用同一输入重试</td></tr>
+    <tr><td>修改后重新提交</td><td>A/B</td><td>失败态 B</td><td>写入前被拒绝，改完直接重交</td></tr>
+    <tr><td>关闭原因输入</td><td>A</td><td>关闭弹窗（24 屏态 ⑥）</td><td>过 <code>hasContactToken</code>；含联系方式即按 B 处理</td></tr>
+  </table>
+</div></body></html>

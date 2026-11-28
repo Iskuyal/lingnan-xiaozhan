@@ -1,1 +1,29 @@
 @import '../common.wxss';
+
+.tab-line {
+  display: flex;
+  margin: -20px -20px 0;
+  padding: 0 20px;
+  background: var(--surface, #ffffff);
+  border-bottom: 1px solid var(--line-soft, #ececef);
+}
+.tab {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 2px;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--text-2, #6b5d57);
+  font-size: 14px;
+}
+.tab.on { border-bottom-color: var(--brand, #c41c23); color: var(--brand, #c41c23); font-weight: 700; }
+.tab-badge { min-width: 18px; border-radius: 9px; padding: 1px 5px; background: var(--brand-soft, #fff0ef); color: var(--brand, #c41c23); font-size: 11px; }
+
+@media (max-width: 350px) {
+  .tab-line { margin-right: -16px; margin-left: -16px; padding: 0 16px; }
+}

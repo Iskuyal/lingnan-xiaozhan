@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>26 我的发布 · 已通过两态与状态索引</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
+<body><div class="mock">
+  <p class="doc-title">26 我的发布 · 已通过两态（<span class="role role-a">A 发布者</span>）与紧凑状态索引</p>
+  <p class="doc-caption">A 的重进落点，也是 22/23 屏「返回我的发布」的目标屏。只画<b>已通过之后真正会变的两态</b>：① 双方均未确认 → 可「去确认交接」；② 仅对方已确认 → 可「我已交付」。<b>「已通过 · 仅自己已确认」在本屏是只读、无按钮</b>——A 那一半已写进 <code>ownerConfirmedAt</code>，再给按钮等于诱导重复确认。其余状态压成底部<b>紧凑索引</b>，每行一句去向，不各占一张卡。</p>
+
+  <div class="nav"><div class="nav-title">我的失物招领</div><div class="nav-sub">发布与认领都在这里跟进</div></div>
+  <div class="tab-line"><div class="tab on">我的发布（6）</div><div class="tab">我的认领（2）</div></div>
+
+  <div class="screen-tag">态 ① · 已通过 · 双方均未确认</div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-ok">已通过</span></div>
+    <div class="card-title">在食堂捡到一副耳机</div>
+    <div class="card-desc">你的核验已通过，双方都还没确认交接。</div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>核验已通过</strong> · 11-24</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认交付</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>认领人尚未确认接收</span></div>
+    </div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">去确认交接</div><div class="mini-btn mini-ghost">查看详情</div></div>
+  </div>
+  <div class="state-note">指向 22 屏态 ①（A 视角，主按钮「我已交付」）。本屏不直接写 <code>ownerConfirmedAt</code>，确认动作只在交接确认页做，所以两处不会写出两种结果。</div>
+
+  <div class="screen-tag">态 ② · 已通过 · 仅对方已确认（B 已接收）</div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-brand">等你确认</span></div>
+    <div class="card-title">在食堂捡到一副耳机</div>
+    <div class="card-desc">认领人已确认接收，等你确认交付后结案。</div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>认领人已确认接收</strong> · 11-24</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>你尚未确认交付</span></div>
+    </div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">我已交付</div><div class="mini-btn mini-ghost">查看详情</div></div>
+  </div>
+  <div class="state-note">卡片直点「我已交付」与进 23 屏态 ④ 再点，写的是同一个 <code>ownerConfirmedAt</code>，不会产生第二条申请；成功即落 24 屏态 ⑤ 已结案。</div>
+
+  <div class="divider"></div>
+
+  <div class="state-note"><b>紧凑状态索引 · 其余状态各一行（状态 + 去向）</b></div>
+  <div class="card-meta" style="margin:8px 16px 0"><span><b>草稿</b> · 只有你可见 → 继续编辑（17 屏）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>待认领</b> · 等候选提交 → 处理申请（19 屏）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>待核验</b> · 已有申请等你审 → 申请列表（19 屏状态 A）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>已通过 · 仅自己已确认</b> · <b>只读、无按钮</b> → 查看详情（23 屏态 ③）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>已通过 · 双方已确认、结案未完成</b> · 半结案 → <b>补完结案</b>（23 屏态 ④′，带原编号重放；重进后仍可用）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>已结案</b> · 双方都确认过，只显示日期 → 查看详情（24 屏态 ⑤）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>已关闭</b> · 原因已记，详情只读 → 查看详情（24 屏态 ⑥）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>空态</b> · 还没有发布过 → 「+ 发布信息」（17 屏）</span></div>
+  <div class="card-meta" style="margin:6px 16px 0"><span><b>读取失败</b> · 可重试，保留旧内容 → 重新加载</span></div>
+  <div class="state-note">索引是<b>只读图例</b>，不是可点列表：每行只说「这个状态长什么样、去哪儿做」。行高只有一行文字，做成可点会低于 44px 触控下限，所以真正的入口留在各自屏里（进入方式：卡片 → 详情 → 对应动作）。「已通过 · 仅自己已确认」这一行<b>没有任何按钮</b>，是本屏与上一版最重要的差别。</div>
+
+  <table class="act-table" style="table-layout:fixed;word-break:break-word;overflow-wrap:anywhere">
+    <colgroup><col style="width:24%"><col style="width:9%"><col style="width:29%"><col style="width:38%"></colgroup>
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>去确认交接</td><td>A</td><td>态 ①（双方未确认）</td><td>22 屏态 ①，主按钮「我已交付」</td></tr>
+    <tr><td>我已交付</td><td>A</td><td>态 ②（仅对方已确认）</td><td>写 <code>ownerConfirmedAt</code> → 24 屏态 ⑤</td></tr>
+    <tr><td>查看详情</td><td>A</td><td>态 ①② 卡片</td><td>22、23、24 屏对应只读详情</td></tr>
+    <tr><td>我的认领 页签</td><td>A/B</td><td>页头 tab-line</td><td>我的认领（27 屏）</td></tr>
+    <tr><td>（索引行 · 只读）</td><td>A</td><td>紧凑状态索引</td><td>不可点；「仅自己已确认」行无按钮</td></tr>
+    <tr><td>重新加载</td><td>A</td><td>读取失败错误条</td><td>重查我的发布，保留旧内容</td></tr>
+  </table>
+</div></body></html>

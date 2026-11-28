@@ -12,9 +12,12 @@ import {
   PostType,
   PostView,
   TimeRange,
+  TimeSlot,
 } from './types';
 
-export { POST_CATEGORIES } from './types';
+export { POST_CATEGORIES, POST_TIME_SLOTS, TIME_SLOT_OPTIONS, LOCATION_AREAS, DATE_RANGE_OPTIONS } from './types';
+export { settlementOfResult, recoveriesOf, isReconciled } from './types';
+export type { SettlementSnapshot, PendingRecovery } from './types';
 
 export const LOST_FOUND_FUNCTION = 'lost-found';
 
@@ -87,6 +90,7 @@ function asPost(item: Record<string, unknown>): PostView | null {
     timeRange: item.timeRange !== null && typeof item.timeRange === 'object'
       ? item.timeRange as TimeRange
       : { start: '', end: '' },
+    timeSlot: isTimeSlot(item.timeSlot) ? item.timeSlot : 'all',
     locationArea: typeof item.locationArea === 'string' ? item.locationArea : '',
     status: typeof item.status === 'string' ? item.status as PostView['status'] : 'open',
     closeReason: typeof item.closeReason === 'string' ? item.closeReason : '',
@@ -96,6 +100,10 @@ function asPost(item: Record<string, unknown>): PostView | null {
     verificationTraits: typeof item.verificationTraits === 'string' ? item.verificationTraits : undefined,
     isOwner: item.isOwner === true,
   };
+}
+
+function isTimeSlot(value: unknown): value is TimeSlot {
+  return value === 'all' || value === 'morning' || value === 'noon' || value === 'afternoon' || value === 'evening';
 }
 
 function asClaim(item: Record<string, unknown>): ClaimView | null {
@@ -111,6 +119,9 @@ function asClaim(item: Record<string, unknown>): ClaimView | null {
     updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : 0,
     claimantConfirmedAt: typeof item.claimantConfirmedAt === 'number' ? item.claimantConfirmedAt : null,
     ownerConfirmedAt: typeof item.ownerConfirmedAt === 'number' ? item.ownerConfirmedAt : null,
+    postTitle: typeof item.postTitle === 'string' ? item.postTitle : undefined,
+    postStatus: typeof item.postStatus === 'string' ? item.postStatus : undefined,
+    postCategory: typeof item.postCategory === 'string' ? item.postCategory : undefined,
   };
 }
 
@@ -150,6 +161,7 @@ export interface PostInput {
   title: string;
   description: string;
   timeRange: TimeRange;
+  timeSlot: TimeSlot;
   locationArea: string;
   images: string[];
   verificationTraits: string;
@@ -158,22 +170,43 @@ export interface PostInput {
   status?: 'open' | 'draft';
 }
 
-export async function createPost(input: PostInput): Promise<LostFoundResult> {
-  return call('createPost', { input, status: input.status ?? 'open' });
+/**
+ * 发布编号:网络中断后的重试靠它认出「这是同一次发布」。
+ *
+ * 什么时候算同一次:调用方在提交前生成一次,重试时复用;成功之后必须丢掉。
+ * 用时间 + 随机后缀而不是纯随机,便于排查时从日志认出一条请求链。
+ */
+export function newClientToken(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export async function createPost(input: PostInput, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { input, status: input.status ?? 'open' };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('createPost', payload);
 }
 
 export interface PostUpdateInput {
   title: string;
   description: string;
   timeRange: TimeRange;
+  timeSlot?: TimeSlot;
   locationArea: string;
   version: number;
   /** 草稿转发布时传 open。 */
   status?: 'open';
 }
 
-export async function updatePost(postId: string, input: PostUpdateInput): Promise<LostFoundResult> {
-  return call('updatePost', { postId, input });
+/**
+ * 编辑帖子。
+ *
+ * `clientToken` 让「写完但响应丢了」的重放被认出来:重放时客户端手里的 `version`
+ * 已经旧了,只按版本判会得到「帖子已被修改」,用户会以为这次编辑没成功。
+ */
+export async function updatePost(postId: string, input: PostUpdateInput, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { postId, input };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('updatePost', payload);
 }
 
 export async function feedbackMatch(matchId: string, feedback: 'helpful' | 'irrelevant' | 'misleading'): Promise<LostFoundResult> {
@@ -192,20 +225,101 @@ export async function getMyPosts(): Promise<LostFoundResult> {
   return call('getMyPosts', {});
 }
 
-export async function listPosts(input: { type?: PostType; category?: string; page?: number; pageSize?: number }): Promise<LostFoundResult> {
+export type DateRangeFilter = 'recent' | 'today' | 'earlier';
+
+export interface ListFilter {
+  type?: PostType;
+  category?: string;
+  locationArea?: string;
+  dateRange?: DateRangeFilter;
+  timeSlot?: TimeSlot;
+  page?: number;
+  pageSize?: number;
+}
+
+export async function listPosts(input: ListFilter): Promise<LostFoundResult> {
   return call('listPosts', { input });
 }
 
-export async function submitClaim(postId: string, input: { relation: string; evidence: string }): Promise<LostFoundResult> {
-  return call('submitClaim', { postId, input });
+export async function submitClaim(postId: string, input: { relation: string; evidence: string }, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { postId, input };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('submitClaim', payload);
 }
 
-export async function reviewClaim(claimId: string, toStatus: string, note: string): Promise<LostFoundResult> {
-  return call('reviewClaim', { claimId, toStatus, note });
+export interface WriteCheckInput {
+  kind: 'create' | 'update' | 'claim' | 'review' | 'confirm';
+  clientToken: string;
+  postId?: string;
+  claimId?: string;
 }
 
-export async function confirmHandover(postId: string, claimId: string): Promise<LostFoundResult> {
-  return call('confirmHandover', { postId, claimId });
+/** 写入结果的三种状态:`committed` 已落库、`absent` 确定没写、`unknown` 仍不明。 */
+export type WriteState = 'committed' | 'absent' | 'unknown';
+
+/**
+ * 按原操作编号核对写入结果。
+ *
+ * 这是「这次写入到底有没有落地」的唯一可信来源。页面不该用「列表里有没有相似帖子」
+ * 去猜——同标题的旧草稿、同帖的旧申请都会让猜测给出错答案。
+ */
+export async function checkWrite(input: WriteCheckInput): Promise<LostFoundResult> {
+  return call('checkWrite', {
+    kind: input.kind,
+    clientToken: input.clientToken,
+    postId: input.postId ?? '',
+    claimId: input.claimId ?? '',
+  });
+}
+
+/** 从核对结果里取状态;形状不对时按 `unknown` 处理(不明就继续锁)。 */
+export function writeStateOf(result: LostFoundResult): WriteState {
+  const state = result.data.state;
+  if (state === 'committed' || state === 'absent' || state === 'unknown') return state;
+  return 'unknown';
+}
+
+/**
+ * 这次失败是「结果未知」还是「确定没写」。
+ *
+ * 判据是服务端给的 `data.state`,不看 `failureClass`:两者都用 `conflict`,
+ * 区别只在「服务端知不知道那一次写没写进去」。`state === 'unknown'` 是服务端
+ * 明确表态「我也不确定」——此时页面必须进「结果待核实」并锁住重试;
+ * 其余失败都是写入前就被拒,内容确定没落库,改完可以直接重交。
+ *
+ * 为什么值得单独成函数:三处写路径(发布 / 审核与确认 / 卡片确认)都要判同一件事,
+ * 各写一份必然漂移,而漂移的后果是「把未知当确定」——那正是重复写入的来源。
+ */
+export function isUnknownFailure(result: LostFoundResult): boolean {
+  return result.ok === false && result.data.state === 'unknown';
+}
+
+/**
+ * 这次拒绝是不是「**同时写了库**」。
+ *
+ * 设计 25 屏的两副失败面孔只覆盖两种情形:结果未知(先刷新)与写入前被拒(改完重交)。
+ * 还有第三种:服务端在拒绝这个动作的同时**推进了别的状态**——「取消一条已通过申请」
+ * 撞上「双方确认都在」时会先把结案补完(帖子 resolved、申请 completed),再回来告诉你
+ * 不能取消。它既不是结果未知,也不是「内容没写库」。
+ *
+ * 把它渲染成「未提交 · 需修改」会直接说谎:用户会以为改动没生效、还该去改内容重交,
+ * 而库里其实已经结案了。服务端用 `data.settledByServer` 明确表态,页面据此走「已按结案
+ * 处理,刷新看最新状态」这一支。
+ */
+export function isSettledByServer(result: LostFoundResult): boolean {
+  return result.ok === false && result.data.settledByServer === true;
+}
+
+export async function reviewClaim(claimId: string, toStatus: string, note: string, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { claimId, toStatus, note };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('reviewClaim', payload);
+}
+
+export async function confirmHandover(postId: string, claimId: string, clientToken = ''): Promise<LostFoundResult> {
+  const payload: Record<string, unknown> = { postId, claimId };
+  if (clientToken !== '') payload.clientToken = clientToken;
+  return call('confirmHandover', payload);
 }
 
 export async function listMatches(postId: string): Promise<LostFoundResult> {
@@ -214,6 +328,21 @@ export async function listMatches(postId: string): Promise<LostFoundResult> {
 
 export async function listClaimsForPost(postId: string): Promise<LostFoundResult> {
   return call('listClaimsForPost', { postId });
+}
+
+/** 我的认领:认领人重进查状态的唯一入口(设计 27 屏)。 */
+export async function getMyClaims(): Promise<LostFoundResult> {
+  return call('getMyClaims', {});
+}
+
+/**
+ * 可补完的确认操作(半结案恢复)。
+ *
+ * 退出重进之后页面上没有任何内存编号,而「补完结案」必须带**原编号**重放——所以编号
+ * 只能由服务端按本侧从业务行认回来。只读接口。
+ */
+export async function pendingRecovery(): Promise<LostFoundResult> {
+  return call('listPendingRecoveries', {});
 }
 
 export async function deletePost(postId: string): Promise<LostFoundResult> {

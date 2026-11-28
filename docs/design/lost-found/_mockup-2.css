@@ -1,0 +1,90 @@
+/* 阶段 1 增补（13–26 屏）：窄屏自适应 + 组件 + 44px 触控目标。
+ *
+ * 为什么单独成文件：01–12 的既有样张已评审归档，本文件只在新增屏里引入，
+ * 不改动 _mockup.css 的任何既有选择器，旧 PNG 因此保持不变。
+ *
+ * 窄屏：_mockup.css 把 .mock 写死 390px；render-mockups.mjs 会校验
+ * 「body 宽 = 设计宽」，写死宽度在 320px 下必然报错。这里改成 100%/max-width，
+ * 让同一份 HTML 既能在 390px 出评审图，也能在 320px 验证主操作可用。
+ */
+.mock { width: 100%; max-width: 390px; }
+
+/* 触控目标下限：可点元素的盒高 ≥ 44px（微信与 iOS 的通行下限）。 */
+.tap { min-height: 44px; box-sizing: border-box; }
+.btn { min-height: 44px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.mini-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.chip { min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; padding: 0 12px; }
+.nav-action { min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
+.seg-item { min-height: 44px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.tab { min-height: 44px; display: flex; align-items: center; box-sizing: border-box; }
+.tile { min-height: 132px; box-sizing: border-box; }
+.tl-tap { min-height: 44px; display: flex; align-items: center; gap: 8px; box-sizing: border-box; }
+
+/* 角色标注：A 发布者 / B 认领人 / C 旁观者 */
+.role { display: inline-block; font-size: 10px; font-weight: 600; border-radius: 999px; padding: 2px 8px; margin-right: 6px; }
+.role-a { background: rgba(196,28,35,0.12); color: var(--brand); }
+.role-b { background: rgba(46,107,62,0.14); color: #2e6b3e; }
+.role-c { background: rgba(148,134,127,0.18); color: var(--text-2); }
+
+/* 分段说明 */
+.screen-tag { margin: 22px 16px 0; font-size: 11px; font-weight: 700; color: var(--text-3); letter-spacing: .04em; }
+.state-note { margin: 6px 16px 0; font-size: 11px; color: var(--text-3); line-height: 1.6; }
+
+/* 校园页：沿用现有 2 列 grid（.campus-tools），磁贴为纵向 flex（.campus-tile） */
+.campus-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 16px 0; }
+.campus-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  min-height: 132px; padding: 18px; box-sizing: border-box;
+  background: var(--glass-strong); border: 1px solid var(--glass-line); border-radius: 16px;
+}
+.campus-tile .tile-icon { width: 36px; height: 36px; margin-bottom: 8px; border-radius: 10px; }
+.tile-icon { display: flex; align-items: center; justify-content: center; background: rgba(196,28,35,0.10); font-size: 16px; flex: none; }
+.tile-title { font-size: 15px; font-weight: 650; line-height: 1.5; }
+.tile-sub { font-size: 12px; color: var(--text-2); line-height: 1.65; margin-top: 2px; }
+.entry-off { margin: 12px 16px 0; border: 1px dashed var(--glass-line); border-radius: 12px; padding: 10px 12px; font-size: 11px; color: var(--text-3); line-height: 1.6; }
+
+/* 页头右侧动作（「我的」入口 = 认领人回来查状态的路径） */
+.nav-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.nav-action { font-size: 12px; background: rgba(255,255,255,0.22); border-radius: 999px; padding: 0 12px; white-space: nowrap; }
+
+/* 页签 */
+.tab-line { display: flex; gap: 16px; margin: 14px 16px 0; border-bottom: 1px solid var(--glass-line); }
+.tab { font-size: 13px; padding-bottom: 2px; color: var(--text-2); }
+.tab.on { color: var(--brand); font-weight: 600; border-bottom: 2px solid var(--brand); }
+
+/* 状态药丸 */
+.pill { font-size: 10px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.pill-ok { background: rgba(46,107,62,0.14); color: #2e6b3e; }
+.pill-warn { background: var(--warn-soft); color: var(--warn); }
+.pill-brand { background: rgba(196,28,35,0.12); color: var(--brand); }
+.pill-grey { background: rgba(148,134,127,0.16); color: var(--text-2); }
+.pill-gold { background: rgba(198,154,40,0.18); color: var(--gold-deep); }
+
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* 键值行 */
+.kv { font-size: 12px; color: var(--text-2); margin-top: 6px; line-height: 1.6; }
+.kv b { color: var(--text); font-weight: 600; }
+
+/* 私密框：核验特征只在本人视角出现 */
+.private-box { margin-top: 10px; border: 1px dashed var(--warn-line); background: var(--warn-soft); border-radius: 10px; padding: 8px 10px; font-size: 11px; color: var(--warn); line-height: 1.6; }
+
+/* 时间线 */
+.timeline { margin-top: 10px; }
+.tl-item { display: flex; gap: 8px; font-size: 12px; color: var(--text-2); align-items: baseline; margin-bottom: 6px; }
+.tl-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(148,134,127,0.5); margin-top: 5px; flex-shrink: 0; }
+.tl-dot.done { background: #2e6b3e; }
+.tl-dot.now { background: var(--gold); }
+.tl-item strong { color: var(--text); font-weight: 600; }
+
+.divider { height: 1px; background: var(--glass-line); margin: 14px 16px 0; }
+
+/* 按钮说明表：每个可点元素的入口 / 角色 / 目标状态 */
+.act-table { margin: 10px 16px 0; font-size: 11px; line-height: 1.6; border-collapse: collapse; width: calc(100% - 32px); }
+.act-table th, .act-table td { border: 1px solid var(--glass-line); padding: 5px 7px; text-align: left; vertical-align: top; color: var(--text-2); }
+.act-table th { background: var(--glass-strong); color: var(--text); font-weight: 600; }
+.act-table code { font-size: 10px; color: var(--brand-ink); }
+
+/* 筛选行（日期与时段） */
+.filter-row { display: flex; gap: 8px; margin: 10px 16px 0; overflow: hidden; align-items: center; }
+.filter-label { font-size: 11px; color: var(--text-3); flex: none; }

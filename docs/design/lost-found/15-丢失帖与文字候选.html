@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 丢失帖与文字候选 · 路径二</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
+<body><div class="mock">
+  <p class="doc-title">15 丢失帖详情与文字规则候选 · 路径二：B 从本人丢失帖进入候选</p>
+  <p class="doc-caption"><span class="role role-b">B 认领人</span>的第二条入口：B 先发一条丢失帖，再从列表打开它，看规则召回出的拾获候选，点候选进入对方帖子认领。<b>丢失帖本身不接受认领</b>（领域文档：仅拾获帖接受认领），所以 B 的操作发生在候选指向的拾获帖上。候选解释用文字三段（相符 / 冲突 / 不确定），并明确标注「未经 AI 比对」。样本与 14、16 屏同一组：蓝色挂绳、三把钥匙，区域「一教」，时间「11-25 · 下午」。</p>
+
+  <div class="screen-tag">状态 A · 丢失列表（B 的入口位置：丢失页签）</div>
+  <div class="nav"><div class="nav-row"><div><div class="nav-title">失物招领</div><div class="nav-sub">只做线索与核验，不代判归属</div></div><div class="nav-action">我的</div></div></div>
+  <div class="seg"><div class="seg-item">拾获</div><div class="seg-item on">丢失</div></div>
+  <div class="chip-row"><span class="filter-label">类别</span><span class="chip on">全部</span><span class="chip">校园卡</span><span class="chip">证件</span><span class="chip">电子设备</span><span class="chip">钥匙</span><span class="chip">其他</span></div>
+  <div class="chip-row"><span class="filter-label">日期</span><span class="chip on">近 7 天</span><span class="chip">今天</span><span class="chip">更早</span></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-lost">丢失</span><span class="badge badge-status">钥匙</span><span class="pill pill-grey">待匹配</span></div>
+    <div class="card-title">在一教丢了一串钥匙</div>
+    <div class="card-desc">蓝色挂绳，三把，其中一把是车钥匙。</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span><span>这是我发布的</span></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-lost">丢失</span><span class="badge badge-status">校园卡</span><span class="pill pill-brand">有候选 1</span></div>
+    <div class="card-title">在食堂丢了校园卡</div>
+    <div class="card-desc">卡套透明磨砂，卡面有轻微划痕。</div>
+    <div class="card-meta"><span>11-22 · 中午</span><span>食堂</span><span>这是我发布的</span></div>
+  </div>
+  <div class="state-note">同一张列表里，B 自己的帖子带「这是我发布的」标记；只有本人帖子会出现「查看候选」入口。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 B · 本人丢失帖详情（公开视图 + 候选入口）</div>
+  <div class="nav"><div class="nav-title">帖子详情</div><div class="nav-sub">这是我发布的</div></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-lost">丢失</span><span class="badge badge-status">钥匙</span><span class="pill pill-grey">待匹配</span></div>
+    <div class="card-title">在一教丢了一串钥匙</div>
+    <div class="card-desc">蓝色挂绳，三把，其中一把是车钥匙。</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span></div>
+    <div class="private-box">仅你可见的核验特征：挂绳内侧写着两个字。公开列表、详情与候选解释都不显示这条。</div>
+  </div>
+  <div class="note-info">丢失帖用于登记与查看拾获候选，不接受他人认领。若发现了你的物品，请到那条拾获帖提交认领。</div>
+  <div class="btn-row"><div class="btn btn-primary">查看候选（1）</div><div class="btn btn-plain">关闭帖子</div></div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 C · 文字规则候选（有候选）</div>
+  <div class="nav"><div class="nav-title">候选线索</div><div class="nav-sub">按类别、区域、时间规则召回 · 未经 AI 比对</div></div>
+  <div class="card">
+    <div class="row-between"><span class="pill pill-gold">第 1 条</span><span class="pill pill-grey">置信度低</span></div>
+    <div class="card-title">在一教捡到一串钥匙</div>
+    <div class="card-meta"><span>拾获 · 11-25 下午 · 一教</span></div>
+    <div class="evidence">
+      <div class="evidence-line"><span class="evidence-tag evidence-sim">相符</span>类别一致（钥匙）、区域一致（一教）、时间范围相近（同日下午）</div>
+      <div class="evidence-line"><span class="evidence-tag evidence-con">冲突</span>暂无已知冲突</div>
+      <div class="evidence-line"><span class="evidence-tag evidence-unc">不确定</span>未经过 AI 图文比对；挂绳颜色等细节需自行核对</div>
+    </div>
+    <div class="claim-actions" style="margin-top:10px"><div class="mini-btn mini-primary">查看这条帖子</div><div class="mini-btn mini-ghost">不是这个</div></div>
+  </div>
+  <div class="note-info">候选解释只含公开特征；规则版本 <code>rules-v1</code>、无模型版本。归属由人工核验判定，不出现「已确认是你的物品」。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 D · 无候选（空态，讲清为什么不给结论）</div>
+  <div class="nav"><div class="nav-title">候选线索</div><div class="nav-sub">按类别、区域、时间规则召回</div></div>
+  <div class="empty">
+    <div class="empty-icon">🧭</div>
+    <div class="empty-text">暂时没有相符的拾获信息</div>
+    <div class="state-note" style="margin:8px 0 0">规则只在「类别相同 + 区域相同 + 时间范围重叠」的拾获帖里找。可以放宽筛选或稍后再看。</div>
+    <div class="btn-row" style="margin-top:16px"><div class="btn btn-ghost">查看全部拾获</div></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 E · 候选读取失败（可重试）</div>
+  <div class="note">候选暂时没读到，请稍后重试</div>
+  <div class="btn-row"><div class="btn btn-plain">重新加载候选</div><div class="btn btn-ghost">返回帖子</div></div>
+  <div class="state-note">候选是<b>读取</b>，失败可直接重试。帖子公开信息与「关闭帖子」仍可用；与 08 屏旧稿的降级口径一致。</div>
+
+  <table class="act-table">
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>丢失 页签</td><td>A/B/C</td><td>列表页头</td><td>切到丢失列表（状态 A）</td></tr>
+    <tr><td>我的帖子卡片</td><td>B（帖主）</td><td>丢失列表项</td><td>本人丢失帖详情（状态 B）</td></tr>
+    <tr><td>查看候选（N）</td><td>B（帖主）</td><td>本人丢失帖详情</td><td>候选线索（状态 C/D/E）；非帖主 <code>forbidden</code></td></tr>
+    <tr><td>查看这条帖子</td><td>B</td><td>候选卡片</td><td>对方拾获帖详情 → 认领提交（16 → 18 屏）</td></tr>
+    <tr><td>不是这个</td><td>B（帖主）</td><td>候选卡片</td><td>写反馈 <code>irrelevant</code>，卡片就地收起</td></tr>
+    <tr><td>查看全部拾获</td><td>B</td><td>无候选空态</td><td>切到拾获页签的未筛选列表（14 屏状态 A）</td></tr>
+    <tr><td>重新加载候选</td><td>B（帖主）</td><td>候选失败态</td><td>重跑 <code>listMatches</code>，保留帖子上下文</td></tr>
+  </table>
+</div></body></html>

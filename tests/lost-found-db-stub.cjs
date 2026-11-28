@@ -11,7 +11,7 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-/** 内存集合:支持 add / doc().get/update/remove / where().get/orderBy().get。 */
+/** 内存集合:支持 add / doc().get/update/remove / where().get/update/remove/orderBy().get。 */
 function createCollection() {
   const rows = [];
   const collection = {
@@ -19,6 +19,13 @@ function createCollection() {
     async add({ data }) {
       const record = clone(data);
       record._id = data._id === undefined ? `auto-${rows.length + 1}` : data._id;
+      // 真实云数据库对显式 `_id` 重复会报错而不是追加第二行；唯一性判定依赖这一点
+      // （认领槽位、幂等发布都靠它做原子占位），桩必须同语义，否则并发用例测不出来。
+      if (rows.some((item) => item._id === record._id)) {
+        const error = new Error(`collection.add:fail duplicate key _id: ${record._id}`);
+        error.errCode = -502001;
+        throw error;
+      }
       rows.push(record);
       return { _id: record._id };
     },
@@ -59,6 +66,20 @@ function createCollection() {
         },
         async count() {
           return { total: filtered().length };
+        },
+        // 条件更新：命中 0 行是正常返回值，不是异常——乐观锁靠 stats.updated 判断。
+        async update({ data }) {
+          const hits = filtered();
+          for (const row of hits) Object.assign(row, clone(data));
+          return { stats: { updated: hits.length } };
+        },
+        async remove() {
+          const hits = filtered();
+          for (const row of hits) {
+            const index = rows.indexOf(row);
+            if (index >= 0) rows.splice(index, 1);
+          }
+          return { stats: { removed: hits.length } };
         },
         orderBy() {
           return {

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 拾获帖详情与认领入口</title>
+<link rel="stylesheet" href="_tokens.css"><link rel="stylesheet" href="_mockup.css"><link rel="stylesheet" href="_mockup-2.css"><link rel="stylesheet" href="_mockup-3.css"></head>
+<body><div class="mock">
+  <p class="doc-title">16 拾获帖详情 · 认领入口与三种可见性</p>
+  <p class="doc-caption">两条入口在这里汇合：从 14 屏列表点卡片、从 15 屏候选点「查看这条帖子」。同一页面按角色投影三种视图——C 旁观者只看公开信息；B 认领人可提交认领并看到自己的申请状态；A 发布者看得到核验特征与申请列表入口。核验特征、认领回答、发布者身份都不进公开视图；<b>公开地点只到楼宇</b>，交接点不进公开区。</p>
+
+  <div class="screen-tag">状态 A · <span class="role role-c">C 旁观者</span> / 未申请者公开视图</div>
+  <div class="nav"><div class="nav-title">帖子详情</div><div class="nav-sub">失物招领</div></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">钥匙</span><span class="pill pill-gold">待认领</span></div>
+    <div class="card-title">在一教捡到一串钥匙</div>
+    <div class="card-desc">蓝色挂绳，共三把，其中一把是车钥匙。</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span></div>
+  </div>
+  <div class="note-info">公开信息只有以上内容：没有核验特征、没有申请列表、没有发布者身份与联系方式，也不写具体保管位置。任何人可提交认领，但看不到别人的申请。</div>
+  <div class="btn-row"><div class="btn btn-ghost">这是我的，去认领</div><div class="btn btn-plain">举报</div></div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 B · <span class="role role-b">B 认领人</span>已提交申请（回显本人进度，不再给表单）</div>
+  <div class="nav"><div class="nav-title">帖子详情</div><div class="nav-sub">失物招领</div></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">钥匙</span><span class="pill pill-warn">需补充</span></div>
+    <div class="card-title">在一教捡到一串钥匙</div>
+    <div class="card-desc">蓝色挂绳，共三把，其中一把是车钥匙。</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span></div>
+    <div class="timeline">
+      <div class="tl-item"><span class="tl-dot done"></span><span><strong>你已提交认领</strong> · 11-25 14:20</span></div>
+      <div class="tl-item"><span class="tl-dot now"></span><span>发布者要求补充：请再描述一个只有失主才知道的细节</span></div>
+    </div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">补充核验信息</div><div class="btn btn-plain">去我的认领</div></div>
+  <div class="state-note">同一帖同人只保留一条活跃申请：已提交后不再显示表单，改为回显状态 + 补充入口，避免重复申请。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 C · <span class="role role-a">A 发布者</span>本人视图（含核验特征与申请入口）</div>
+  <div class="nav"><div class="nav-title">帖子详情</div><div class="nav-sub">这是我发布的</div></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="badge badge-status">钥匙</span><span class="pill pill-warn">待核验</span></div>
+    <div class="card-title">在一教捡到一串钥匙</div>
+    <div class="card-desc">蓝色挂绳，共三把，其中一把是车钥匙。</div>
+    <div class="card-meta"><span>11-25 · 下午</span><span>一教</span></div>
+    <div class="private-box">仅你可见的核验特征：挂绳内侧写着「安宁」。候选人看不到这条，候选解释也不含它。</div>
+  </div>
+  <div class="btn-row"><div class="btn btn-primary">处理申请（2）</div><div class="btn btn-plain">关闭帖子</div></div>
+  <div class="state-note">发布者不会看到「我要认领」入口（不得认领自己的帖子）；该动作在服务端也会被 <code>forbidden</code> 拒绝。</div>
+
+  <div class="divider"></div>
+
+  <div class="screen-tag">状态 D · 已结案终态（三种角色同一结果）</div>
+  <div class="nav"><div class="nav-title">帖子详情</div><div class="nav-sub">失物招领</div></div>
+  <div class="card">
+    <div class="card-head"><span class="badge badge-found">拾获</span><span class="pill pill-ok">已结案</span></div>
+    <div class="card-title">在一教捡到一串钥匙</div>
+    <div class="card-desc">双方已确认交接，帖子已结案，不再出现在可认领列表与候选里。</div>
+    <div class="card-meta"><span>11-25 结案</span><span>一教</span></div>
+  </div>
+  <div class="btn-row"><div class="btn btn-plain">回到列表</div></div>
+
+  <table class="act-table">
+    <tr><th>可点元素</th><th>角色</th><th>入口</th><th>目标状态</th></tr>
+    <tr><td>这是我的，去认领</td><td>B/C（非帖主）</td><td>拾获帖详情</td><td>认领提交表单（18 屏状态 A）</td></tr>
+    <tr><td>补充核验信息</td><td>B（已申请 · 需补充）</td><td>帖内状态块</td><td>补充表单（20 屏状态 B）</td></tr>
+    <tr><td>去我的认领</td><td>B</td><td>帖内状态块</td><td>我的认领页签（27 屏）</td></tr>
+    <tr><td>处理申请（N）</td><td>A（帖主）</td><td>本人帖详情</td><td>申请处理页（19 屏）</td></tr>
+    <tr><td>关闭帖子</td><td>A（帖主）</td><td>本人帖详情</td><td>确认后 <code>open/verifying → closed</code></td></tr>
+    <tr><td>举报</td><td>A/B/C</td><td>公开详情</td><td>写审计事件（无处理队列，后续）</td></tr>
+  </table>
+</div></body></html>
