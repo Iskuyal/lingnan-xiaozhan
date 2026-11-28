@@ -153,9 +153,12 @@ Page({
   refresh() {
     // 只清「与数据相关」的错误:待核实状态(锁、编号、待核对快照)属于页面自己的
     // 进行中操作,不能被一次重读冲掉——冲掉了用户就没法再核对那一次写入。
-    // 「已按最新状态处理」同理:它是服务端刚给出的解释,而它出现后会立刻触发重读,
-    // 冲掉就等于那句解释从未出现过。
-    const keepActionError = this.data.failure === 'pending' || this.data.failure === 'settled';
+    // 「已按最新状态处理」与「未提交 · 需修改」同理:它们是服务端刚给出的解释,
+    // 而两者出现后都会立刻触发重读,冲掉就等于那句解释从未出现过——
+    // 「未提交 · 需修改：」后面跟一片空白正是这样来的。
+    const keepActionError = this.data.failure === 'pending'
+      || this.data.failure === 'settled'
+      || this.data.failure === 'rejected';
     this.setData({ loading: true, error: '', actionError: keepActionError ? this.data.actionError : '' });
     return getPost(this.data.postId)
       .then((result) => {
@@ -198,11 +201,18 @@ Page({
    * 快照比服务端清单更贴近「刚才这一次」,不能被覆盖成同帖的另一笔。
    *
    * 恢复项只挑本条页面对应的那一项:同一账号可能有多条半结案,别把另一条的编号绑到本页。
+   *
+   * **没有 `claimId` 时按「帖子 + 本侧」匹配。** 真实入口(「处理申请」、「去详情认领」)
+   * 只带 `postId` 与 `role`,页面原本没有编号可用;而 `restorePending` 若坚持按
+   * `item.claimId === this.data.claimId` 过滤,过滤必然落空——重进后按钮在、点了不发请求。
+   * 帖子是已知的,本侧(`owner` / `claimant`)也是已知的,这两项足以唯一确定「我这一笔
+   * 待补完的确认」;匹配成功后把编号与快照一并绑上,后续只认快照。
    */
   restorePending() {
     const existing = this.data.pendingWrite;
     if (existing.kind === 'confirm' && existing.clientToken !== '') return undefined;
     if (this.data.clientToken !== '') return undefined;
+    const side: 'owner' | 'claimant' = this.data.isOwner ? 'owner' : 'claimant';
     return pendingRecovery()
       .then((result) => {
         if (!result.ok) {
@@ -212,15 +222,19 @@ Page({
           this.setData({ actionError: userMessage(result) });
           return;
         }
-        const mine = recoveriesOf(result).filter(
-          (item) => item.claimId === this.data.claimId && item.postId === this.data.postId,
-        );
+        const mine = recoveriesOf(result).filter((item) => {
+          if (item.postId !== this.data.postId) return false;
+          // 有编号时按编号精确认回;没有编号(真实入口)时按本侧认。
+          if (this.data.claimId !== '') return item.claimId === this.data.claimId;
+          return item.side === side;
+        });
         const item = mine.length > 0 ? mine[0] : null;
         if (item === null) return;
-        this.setData({
+        const patch: Record<string, unknown> = {
           clientToken: item.clientToken,
           pendingKind: 'confirm',
           pendingClaimId: item.claimId,
+          claimId: item.claimId,
           pendingWrite: {
             kind: 'confirm',
             clientToken: item.clientToken,
@@ -232,7 +246,19 @@ Page({
           failure: 'pending',
           settlementPending: true,
           retryLocked: true,
-        });
+        };
+        // 焦点没指向这一条时一并绑过去:半结案卡片与药丸都按 `myClaim` 渲染,
+        // 只补编号会让页面显示另一条申请的状态。但 `replayConfirm` 只认 `pendingWrite`,
+        // 换焦点不会把补完写到别处。
+        if (this.data.myClaim === null || this.data.myClaim.claimId !== item.claimId) {
+          const focus = this.data.claims.find((claim) => claim.claimId === item.claimId) ?? null;
+          if (focus !== null) {
+            patch.myClaim = focus;
+            patch.handoverAction = handoverAction(focus, side);
+            patch.claimStatusLabel = CLAIM_STATUS_LABEL[focus.status] ?? focus.status;
+          }
+        }
+        this.setData(patch);
       })
       .catch(() => {
         // 恢复清单属于**增强**入口:读失败(含测试桩里没挂这个接口)不该往页面上写错误,
@@ -241,7 +267,20 @@ Page({
       });
   },
 
-  /** 发布者视角:帖内全部申请。 */
+  /**
+   * 发布者视角:帖内全部申请。
+   *
+   * **选主申请不能只看「列表第一条」。** 真实入口(`mine/index.wxml` 的「处理申请」、
+   * `detail/index.ts` 的 `goClaim`)只传 `postId` + `role=owner`,不传 `claimId`;
+   * 帖主名下又可能同时有多条已通过申请。取第一条会让页面把「焦点」与「半结案那条」
+   * 错开:半结案按钮渲染得出来,`replayConfirm` 却拿不到编号(它只认快照),
+   * 或者更糟——把补完写到另一条申请上。
+   *
+   * 所以按优先级选,并在 `claimId` 尚空时回填:
+   * 1. URL 显式传入的 `claimId`(从「我的发布」卡片带着编号进来的那条路);
+   * 2. 双方都已确认的半结案 `accepted`——这是唯一还需要人动手的那一态;
+   * 3. 其余 `accepted` / `completed`(按服务端给的顺序,最新的在前)。
+   */
   loadClaimsForOwner() {
     return listClaimsForPost(this.data.postId)
       .then((result) => {
@@ -254,15 +293,29 @@ Page({
           return;
         }
         const claims = claimsOf(result);
-        const accepted = claims.find((claim) => claim.status === 'accepted' || claim.status === 'completed') ?? null;
+        const chosen = this.pickOwnerClaim(claims);
         this.setData({
           claims,
-          myClaim: accepted,
-          handoverAction: accepted === null ? 'readonly' : handoverAction(accepted, 'owner'),
-          claimStatusLabel: accepted === null ? '' : (CLAIM_STATUS_LABEL[accepted.status] ?? accepted.status),
+          myClaim: chosen,
+          // 空串才回填:URL 带来的焦点不被列表顺序改写,页面上的既有焦点也不被一次重读冲掉。
+          claimId: this.data.claimId === '' && chosen !== null ? chosen.claimId : this.data.claimId,
+          handoverAction: chosen === null ? 'readonly' : handoverAction(chosen, 'owner'),
+          claimStatusLabel: chosen === null ? '' : (CLAIM_STATUS_LABEL[chosen.status] ?? chosen.status),
         });
       })
       .catch((error) => this.setData({ actionError: transportMessage(error) }));
+  },
+
+  /** 帖主视角的主申请:显式编号 → 半结案 → 其余已通过/已结案。 */
+  pickOwnerClaim(claims: ClaimView[]): ClaimView | null {
+    const explicit = this.data.claimId === ''
+      ? null
+      : claims.find((claim) => claim.claimId === this.data.claimId) ?? null;
+    if (explicit !== null) return explicit;
+    const halfClosed = claims.find((claim) => claim.status === 'accepted'
+      && claim.ownerConfirmedAt !== null && claim.claimantConfirmedAt !== null);
+    if (halfClosed !== undefined) return halfClosed;
+    return claims.find((claim) => claim.status === 'accepted' || claim.status === 'completed') ?? null;
   },
 
   /** 认领人视角:自己那条申请。 */
@@ -278,7 +331,12 @@ Page({
           return;
         }
         const claims = claimsOf(result).filter((claim) => claim.postId === this.data.postId);
-        const mine = claims.length > 0 ? claims[0] : null;
+        // URL 带了 `claimId` 时优先匹配那一条:本人名下同帖可能有多条申请历史,
+        // 取第一条会把页面焦点落到别的记录上。
+        const explicit = this.data.claimId === ''
+          ? undefined
+          : claims.find((claim) => claim.claimId === this.data.claimId);
+        const mine = explicit ?? (claims.length > 0 ? claims[0] : null);
         this.setData({
           claims,
           myClaim: mine,
@@ -674,13 +732,37 @@ Page({
       .then((result) => {
         this.setData({ confirming: false });
         if (!result.ok) {
-          // 重放没成:结果仍不明,编号与锁一律保留,让用户还能再核对、再补一次。
-          this.setData({
-            failure: 'pending',
-            settlementPending: true,
-            retryLocked: true,
-            actionError: userMessage(result),
-          });
+          // **落败有两种，不能一律锁死。** 重放的失败不是「都是结果不明」:
+          // 帖子已被别人结案、已关闭、已删除都是**确定性拒绝**——库里已经变了，
+          // 再重放一百次结果一样。若一律保持 `settlementPending + retryLocked`，
+          // 页面就永久停在「结案未完成」，编号还留着，用户没有任何出口。
+          if (isUnknownFailure(result)) {
+            // 真的判不出来:编号与锁一律保留,让用户还能再核对、再补一次。
+            this.setData({
+              failure: 'pending',
+              settlementPending: true,
+              retryLocked: true,
+              actionError: userMessage(result),
+            });
+            return;
+          }
+          const cleared = {
+            clientToken: '',
+            pendingKind: '' as PendingKind,
+            pendingClaimId: '',
+            pendingWrite: { ...NO_PENDING },
+            settlementPending: false,
+            retryLocked: false,
+          };
+          if (isSettledByServer(result)) {
+            // 服务端在拒绝的同时把库改了(收终态、释槽位):走「已按最新状态处理」。
+            this.setData({ ...cleared, failure: 'settled', actionError: userMessage(result) });
+            this.refresh();
+            return;
+          }
+          // 其余确定性拒绝(帖子已关闭 / 已删除 / 状态已变化):确定没写库,如实拒绝并重读终态。
+          this.setData({ ...cleared, failure: 'rejected', actionError: userMessage(result) });
+          this.refresh();
           return;
         }
         // 补完了:这一次待核实到此结束,编号可以丢掉(下一次是新的一次确认)。

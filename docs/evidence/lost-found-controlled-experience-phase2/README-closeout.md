@@ -1,4 +1,4 @@
-﻿# 失物招领受控体验 · 阶段 2 收口记录
+# 失物招领受控体验 · 阶段 2 收口记录
 
 日期：2026-11-27。分支 `codex-lost-found-controlled-experience`，起点 `5f8056f`
 （第二次复审修复提交）。沿用[阶段二记录](README.md)与[受控体验计划](../../planning/lost-found-controlled-experience-2026-11-26.md)，
@@ -870,3 +870,191 @@ $ node --test tests/lost-found-phase2-recovery-binding.test.cjs
 4. **`reconciled` 与 `state: 'unknown'` 同时出现**：页面必须让 `isReconciled` 先命中,
    否则「原帖结案状态已对齐」会被渲染成「网络中断」。请确认这个优先级在
    `doReview` 与 `confirm` 两处都成立（`confirm` 不走 `reconciled`，取消只在 `doReview`）。
+
+## 15. 第八轮（起点 `e81ee62`，本轮最终收口）：真实入口的半结案恢复、重放落败收敛与取消对账的返回
+
+本轮仍是阶段二收口，**不进入阶段三、不部署云函数、不改阶段三配置、不新增页面、不新增云函数 action**。
+七轮复审确认 `e81ee62` 的设计图、`typecheck`、`verify:lost-found-phase2`（36/36）、
+`npm test`（1414/1414）、`docs:check` 全部通过，但检出 4 处改动面内的真实缺陷（3 项阻断 +
+1 项对称遗漏）与 2 项顺带一致性小修。本节逐条记录修法与实测。
+
+起点是独立提交 `e81ee624b845560fb082d6ee6e22d2a6fc429b01`，红绿因此不靠回退推测：
+在**真正的起点检出**（`git worktree add --detach … e81ee62`，只把本轮新用例拷进去）上
+构建后实测红；主工作树（本提交）实测绿。两次测量用的是同一份用例文件与同一个 `node --test` 命令。
+
+### 15.1 修的四处与两处顺带一致性
+
+| # | 阻断项 | 起点行为 | 修法 |
+| --- | --- | --- | --- |
+| F-1 | **帖主从真实入口重进时半结案恢复漏绑。** 页面渲染出「补完结案」，点了不发请求 | `mine/index.wxml:77` 的「处理申请」与 `detail/index.ts:182` 的 `goClaim` 都只传 `postId` + `role=owner`，**不传 `claimId`**。`loadClaimsForOwner()` 不写 `data.claimId`，且多条已通过申请时取列表第一条（`createdAt` 倒序，未必是半结案那条）。`restorePending()` 用 `item.claimId === this.data.claimId` 过滤必然落空，`replayConfirm()` 读到空编号直接 `return undefined`——实测重进后 `claimId=''`、`clientToken=''`，库内 `claim=accepted` / `post=verifying` 一点没动 | `loadClaimsForOwner()` 新增 `pickOwnerClaim()`，按 **URL 显式 `claimId` → 双方已确认的半结案 `accepted` → 其余 `accepted`/`completed`** 选主申请，并在 `data.claimId === ''` 时回填；`loadMyClaim()` 在 URL 带 `claimId` 时优先匹配该条。`restorePending()` 改为：`claimId !== ''` 时按 `claimId + postId` 精确匹配，`claimId === ''` 时按 `postId + 本侧（`owner`/`claimant`）`匹配，并把 `clientToken` / `pendingWrite` / `claimId` 一并绑上；若 `myClaim` 未指向该条则同步焦点（药丸与时间轴依赖它），但 `replayConfirm` 仍**只认 `pendingWrite`**，换焦点不会把补完写到别的申请上 |
+| F-2 | **`listPendingRecoveries` 漏判「帖子已 resolved 由本条结案、申请仍 accepted」。** 退出重进无法恢复 | `attemptConfirm` 先写帖子 `resolved + resolvedClaimId=本条`、再写申请 `completed`；第二步失败时 `settlementSnapshotOf` 判 `closedOut: false`，而 `claims.ts:1743` 的 `postStatus === 'closed' \|\| postStatus === 'resolved'` 把这一态直接跳过。同一函数 L1735 认领人侧用两态 `readPost` 吞掉读错误，返回**空清单**而不是 `internal` | L1735 改用 `readPostStrict`，遇 `state === 'error'` 返回 `fail('internal', '暂时无法读取待补完的确认，请稍后重试')`；L1743 起只跳过 `postStatus === 'closed'` 与「`postStatus === 'resolved'` 且 `resolvedBy !== claim.claimId`」。`claim.status !== 'accepted'` 已在前面过滤，所以已完全收尾的记录不会混进来 |
+| F-3 | **`finishReplay` 两处落败出口漏带 `settledByServer`，页面因此死锁。** | 两处落败分支已执行 `closeLosingClaim` + `releaseSlot` 写库，响应却不带标记；`replayConfirm()` 对所有 `!result.ok` 无条件保留 `failure:'pending'` / `settlementPending:true` / `retryLocked:true` 且不 `refresh()`——帖子已被他人结案或已关闭时页面**永久停在「结案未完成」**；`replayFromCard()` 对确定性拒绝不刷新，卡片上残留过期的「补完结案」 | `finishReplay` 两处（进门即见他人结案、对账之后才发现他人结案）都补 `settledByServer: true`；`replayConfirm()` 按三种回答分流——`isUnknownFailure` 或 `catch` 保持锁定与原编号，`isSettledByServer` 清编号与快照并置 `failure:'settled'` + 解锁 + `refresh()`，其余确定性拒绝（帖子已关闭/已删除）清编号与快照并置 `failure:'rejected'` + 解锁 + 保留可读原因 + `refresh()`；`replayFromCard()` 对非 `isUnknownFailure` 的确定性拒绝调 `loadClaims({ keepActionError: true })` |
+| F-4 | **`cancelClaim` 对账后读失败缺 `reconciled` + `state: 'unknown'`。** | `cancelClaim` L766–L780 的两个读失败出口返回不带标记的 `internal`，与 `cancelAcceptedClaim` L875–L896 不一致：对账**已经改了帖**，页面却说不出这件事 | 两处对齐：都带 `reconciled: true` + `state: 'unknown'`，文案写明「这次取消没有提交。原帖的结案状态已按最新事实对齐（可能已退出结案、也可能已补完结案），请刷新后重试」；读帖那一处仍带 `claim` 视图 |
+| S-1 | 顺带一致性：`attemptConfirm` 的 `status === 'completed'` 幂等分支把 `closeOtherClaims` 的返回值丢了 | 结案当下与重放都带 `pendingCloseout`，只有幂等分支不带——同一个缺口在第三条路径上不可见 | 用 `withPendingCloseout(...)` 带出，与 `finishReplay:1244`、`attemptConfirm:1505` 三者同口径 |
+| S-2 | 顺带一致性：`restoreRecoveries().catch()` 覆盖已有 `actionError` | `.catch` 无条件写 `transportMessage(error)`，把列表读取已有的结论冲成一句网络错误（与 L112 的空串保护不一致） | `.catch` 与 L112 同口径：`actionError` 为空时才写入 |
+
+**设计图差异已按「补按钮」这一支收口（二选一已选定，不留暗账）。**
+设计 27 屏态 C③ 的卡片画了两个按钮：「补完结案」与「刷新核对结果」，而起点实现只有前者。
+本轮选**第一支：在卡片上真的补一个只读 `checkWrite` 的「刷新核对结果」按钮**，而不是说明沿用
+「查看详情」+ 页首待核实条。理由：卡片在半结案态下本来就是「用户要决定要不要补」的地方，
+把核对入口挪到详情页会多一次导航，而核对是判断「该不该补」的唯一只读手段。
+实现细节：
+- 两个按钮包在**同一个 `block wx:elif`** 里（不是并列两个 `wx:elif`——条件链命中第一个分支后就停，
+  并列写会让第二个按钮永远不渲染）；
+- 新增 `mine/index.ts` 的 `checkRecovery()`：按 `recoveryOf[claimId]` 的原编号走 `checkWrite`，
+  `committed + 未收尾` 提示「点补完结案可以收尾」、`absent` 提示「没有写入，可回交接页重新确认」、
+  `unknown` 保持编号并提示稍后再核对、真收尾则重读让卡片落位；
+- 有整库指纹比对的用例守着「核对一次写库都没有」（`tests/lost-found-phase2-final-closeout.test.cjs`
+  的「我的认领 · 半结案卡片的「刷新核对结果」只读,不改库」）。
+
+**页面上多了一处保留分支，不是放宽断言。** `claim/index.ts` 的 `refresh()` 原本只在
+`failure === 'pending' | 'settled'` 时保留 `actionError`。F-3 让确定性拒绝也走
+`failure:'rejected'` + `refresh()`，而 `rejected` 的文案模板是「未提交 · 需修改：{{actionError}}」——
+重读把它清掉就只剩一个空冒号。所以 `keepActionError` 增加 `'rejected'`，与「服务端刚给出的解释
+不该被自己触发的重读冲掉」这条既有理由一致。
+
+### 15.2 先红后绿：实测输出
+
+一份新用例 `tests/lost-found-phase2-final-closeout.test.cjs`，**17 项**。
+起点上 **14 红 / 3 绿**，本提交上 **17 绿**。3 项在起点就绿的是**故意保留的对照**，
+防止为修一处而把既有口径改坏（尤其「他人结案仍不给补完入口」与「结果未知仍保持锁定」这两条
+最容易被顺手放宽）。
+
+```
+=== 红：起点 e81ee62（独立 worktree 检出 + 本轮新用例，起点实现原样）
+$ node --test tests/lost-found-phase2-final-closeout.test.cjs
+✖ 真实入口重进 · 单申请：不带 claimId 也要认回原编号并能补完结案
+✖ 真实入口重进 · 多申请：焦点必须落在半结案那条,补完也写在那一条上
+✖ 恢复清单 · 帖子已 resolved 由本条结案、申请仍 accepted 时必须仍可补完
+✔ 恢复清单 · 帖子已由他人结案时仍不给补完入口（对照,不得放宽成一律可恢复）
+✖ 恢复清单 · 认领人侧读帖失败必须报 internal,不得返回空清单
+✖ 重放落败 · 进门即见他人结案：收尾写库,响应必须带 settledByServer
+✖ 重放落败 · 对账之后才发现他人结案：同一套收尾,同样带 settledByServer
+✖ 页面重放落败 · settledByServer：清编号与快照、解锁、走「已按最新状态处理」并刷新
+✖ 页面重放落败 · 帖子已关闭（确定性 conflict）：解锁清编号,并给出可读原因
+✔ 页面重放落败 · 结果未知（unknownFailure）：编号与锁一律保留
+✖ 我的认领 · 卡片重放落败后刷新列表，去掉过期的「补完结案」
+✖ 我的认领 · 半结案卡片的「刷新核对结果」只读,不改库
+✖ 取消对账后 · 读申请失败：响应必须带 reconciled 与 state=unknown
+✖ 取消对账后 · 读帖失败：同样带 reconciled 与 state=unknown
+✖ 幂等分支 · 申请已 completed 时重试：收尾缺口必须如实带出 pendingCloseout
+✖ 我的认领 · 恢复清单抛错不得覆盖已有错误条（与列表读取失败同一口径）
+✔ 我的认领 · 恢复清单读取失败时,空错误条才写入提示
+ℹ tests 17
+ℹ pass 3
+ℹ fail 14
+
+=== 绿：本提交主工作树，同一份文件
+$ node --test tests/lost-found-phase2-final-closeout.test.cjs
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0
+```
+
+起点就绿的 3 项（对照，不是新能力）：
+
+- `恢复清单 · 帖子已由他人结案时仍不给补完入口`：F-2 收窄跳过条件时**没有**顺手放宽成
+  「一律可恢复」，这一项守着它；
+- `页面重放落败 · 结果未知（unknownFailure）`：F-3 新增确定性拒绝分支时**没有**把未知分支
+  一起解锁，这一项守着它；
+- `我的认领 · 恢复清单读取失败时,空错误条才写入提示`：S-2 只加「不覆盖非空」，
+  空串时仍要写入提示，这一项守着它。
+
+红的四条核心失败原文（起点，均为实测输出）：
+
+```
+✖ 真实入口重进 · 单申请：不带 claimId 也要认回原编号并能补完结案
+    重进后必须把焦点落到半结案那条申请上  actual: ''  expected: 'claim-…'
+✖ 恢复清单 · 帖子已 resolved 由本条结案、申请仍 accepted 时必须仍可补完
+    帖子已由本条结案、申请还没收尾——这一态必须出现在可恢复清单里,否则重进无法补完
+✖ 重放落败 · 进门即见他人结案：收尾写库,响应必须带 settledByServer
+    这一支已经 closeLosingClaim + releaseSlot 写库了,响应必须表态  actual: undefined  expected: true
+✖ 取消对账后 · 读申请失败：响应必须带 reconciled 与 state=unknown
+    结果未知必须显式表态,页面据此保持锁定  actual: undefined  expected: 'unknown'
+```
+
+### 15.3 用例本身被修正的两处（不是放宽断言）
+
+先红阶段有 3 项一开始红在**测试写法**上，不是实现上；这三处已在提交前改对，记录如下：
+
+1. **页面桩没接真实服务端**：`replayConfirm` 的三项用例最初用返回固定 `{ok:false, data:{settledByServer:true}}`
+   的桩，而 `refresh()` 会用真库重读把 `failure` 冲掉，于是断言测的其实是桩。改为
+   **在真库上造出真实落败**（赢家结案 + 输家补齐本侧确认 → 带编号重放必然落败且服务端自己收终态），
+   `confirmHandover` 直接接 `claims.confirmHandover`。
+2. **`onLoad` 自己已经读过一次**：mine 卡片用例在 `onLoad` 后再 `loadClaims()` 并计数，
+   首屏那次读把计数推到了 2，前置条件断言拿到 `undefined`。改为先 `await page.refresh()`
+   读完首屏，再清零计数。
+3. **`data.claimId` 的回填位置**：`restorePending` 第一版写成两个一模一样的 `if/else` 分支
+   （都是 `patch.claimId = item.claimId`）——等价于无条件回填，但读起来像有条件。已合并为
+   `patch` 字面量里的一个字段。
+
+### 15.4 本轮验证结果
+
+| 命令 | 结果 |
+| --- | --- |
+| 新用例在起点 `e81ee62` 检出（独立 worktree） | **14 红 / 3 绿**,共 17 项 |
+| 新用例在本提交 | **17 全绿** |
+| `npm run typecheck` | 退出码 0（含 `cloudfunctions/tsconfig.json`） |
+| `npm run verify:lost-found-phase2` | **37 项全通过**（步数 36 → 37,新增 17 项一步） |
+| `npm test` | **1431 项全通过**,0 失败（起点 1414,本轮 +17） |
+| `npm run docs:check` | 245 个 Markdown、1672 个本地引用、**0 个错误** |
+| `git diff --check e81ee62..HEAD` | 退出码 0 |
+| `git status --short` | 提交后为空 |
+
+四条本轮验收判据逐条复跑（均为本地内存桩实测,非云端）：
+
+1. **不带 `claimId` 的帖主重进能认回原编号**：单申请与多申请两种情形下 `data.claimId` 都等于
+   半结案那条、`clientToken` 等于本侧原编号、`pendingWrite` 四元组与实际操作一致；
+   点一次 `replayConfirm` 即 `claim=completed` / `post=resolved` / `resolvedClaimId=本条` / 槽位 0 行。
+   多申请时同帖另一条被收成 `cancelled`,焦点被刻意切到另一条后补完仍落在原申请上；
+2. **「帖子已 resolved 由本条结案、申请仍 accepted」可被认回**：`listPendingRecoveries` 给出该项,
+   带原编号重放后 `claim=completed` 且槽位释放；**他人结案的同形数据仍不给入口**（对照项）；
+   认领人侧读帖失败返回 `failureClass='internal'` 而非 `ok([])`，读恢复后同一项又出现；
+3. **落败不再死锁**：`finishReplay` 两处落败响应都带 `settledByServer: true`；
+   页面拿到该标记后清编号与快照、`settlementPending=false`、`retryLocked=false`、走
+   `failure:'settled'` 并重读，渲染里不再出现「结案还没完成」与 `replayConfirm` 按钮；
+   帖子已关闭时走 `failure:'rejected'` 且保留可读原因；`unknownFailure` 时编号与锁全部保留；
+   卡片侧确定性落败后重读列表，`replayFromCard` 按钮消失；
+4. **取消对账后的返回补齐**：`cancelClaim` 的两个读失败出口都带 `reconciled: true` +
+   `state: 'unknown'`，且**不带** `settledByServer`（取消本身没落库），帖子确实已退回
+   `verifying` 且 `resolvedClaimId` 清空、申请仍 `accepted`。
+
+### 15.5 仍是内存桩 + 页面桩：真实云与双账号真机待验
+
+**本轮所有结论都来自 `tests/lost-found-db-stub.cjs`（内存 db 桩）与
+`tests/lost-found-page-harness.cjs`（vm 页面桩）,没有一条是云上验证过的。** 具体未覆盖项：
+
+- 云函数**未部署**,未回读线上版本。本轮**没有新增 action**，只在既有
+  `listPendingRecoveries` 的返回集合、`confirmHandover` 的 `data.settledByServer`、
+  `cancelClaim` 的 `data.reconciled` / `state` 上做补齐,但仍是「线上旧版本不会返回」的字段:
+  部署顺序必须**先后端后前端**；
+- F-2 把可恢复集合从「帖子必须还不是 `resolved`」放宽到「`resolved` 但由本条结案」。
+  这会让 `listPendingRecoveries` 对**每一条 `accepted + 双方已确认`** 的申请都走一次读帖,
+  真实云未建索引时的读放大没有测量；
+- 双账号并发确认（两个真实微信身份同时点）未测。本轮仍用「让某一步条件更新持续落空」
+  确定性造出两种半结案形态（帖子未跟上 / 申请未跟上），证明的是**判据与恢复路径正确**，
+  不覆盖真实时钟下的每一种交错；
+- 真机渲染未验：27 屏态 C③ 现在是**两个 `mini-btn` 并排**（主按钮 + 次按钮），320px 下的换行、
+  点击热区、`mini-ghost` 的对比度都只在 WXML 渲染断言与 PNG 层面验证过；
+- 「处理申请」从真实入口（`mine/index.wxml`）点击到重进补完的**整条真机链路**没有走过一遍——
+  本轮是分别断言「入口不传 `claimId`」与「不传 `claimId` 也能认回」两段。
+
+### 15.6 请复审本轮重点复验
+
+1. **`pickOwnerClaim` 的优先级是否够稳**：显式 `claimId` → 半结案 → 其余。请确认
+   「多条已通过、半结案不是最新那条」时不会把焦点落到错的申请上；也请确认
+   「URL 带 `claimId` 但该条已不是 `accepted`」时退回半结案/其余分支而不会空手。
+2. **`restorePending` 的无编号匹配会不会认错**：`claimId === ''` 时按
+   `postId + 本侧` 匹配，取清单第一项。请确认同一帖子同一侧**最多只有一条**可补完项
+   （`claim.status === 'accepted'` + `settledInFact` + 本侧有编号，同帖同侧只可能有一条活跃申请——
+   槽位唯一性守着）；若这条前提被打破，这里需要改成显式冲突处理。
+3. **F-2 的跳过条件是否过宽**：现在只跳过 `closed` 与「`resolved` 且 `resolvedBy` 不是本条」。
+   请确认 `resolvedBy === ''`（帖子 `resolved` 但没记结案申请）不会被误当成可补完——
+   这一态由 `reconcileSettlement` 的 `rollbackSettlement` 处理，给入口会不会让用户点出一个
+   「补完也补不上」的按钮。
+4. **F-3 的三分法是否有漏网**：`isUnknownFailure` → 锁定；`isSettledByServer` → `settled`；
+   其余 → `rejected`。请确认「帖子已删除」（`not_found`）走 `rejected` 是对的，
+   以及 `catch`（传输失败）确实留在锁定分支。
+5. **卡片上真的补了按钮**：设计 27 屏态 C③ 的两个按钮现在都在实现里，`checkRecovery` 只调
+   `checkWrite`、一次写库都没有（有整库指纹用例）。请确认这个选择比「沿用查看详情 + 页首待核实条」
+   更符合设计意图，且两个按钮并排在 320px 下可读。

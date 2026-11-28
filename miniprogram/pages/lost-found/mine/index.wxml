@@ -126,14 +126,27 @@
             半结案(态 C③):双方都已确认、帖子还没收尾。这里给的是「补完结案」而不是
             「我已接收」——本侧已确认过,再点会撞幂等分支。编号由服务端恢复清单认回,
             所以退出重进之后这一支仍然成立。
+
+            两个按钮包在同一个 `block wx:elif` 里,而不是并列两个 `wx:elif`:
+            条件链命中第一个分支后就停,并列写会让第二个按钮永远不渲染。
+            只读核对(设计 27 屏 C③ 的第二个按钮)与「补完结案」严格分开:
+            补完会写库,核对一次写库都没有;用户要先看清状态才知道该不该补——
+            帖子可能已被别人结案,也可能只是只差收尾。
           -->
-          <button
-            wx:elif="{{item.status === 'accepted' && item.ownerConfirmedAt !== null && item.claimantConfirmedAt !== null && recoveryOf[item.claimId]}}"
-            class="mini-btn mini-primary"
-            data-post-id="{{item.postId}}"
-            data-claim-id="{{item.claimId}}"
-            catchtap="replayFromCard"
-          >补完结案</button>
+          <block wx:elif="{{item.status === 'accepted' && item.ownerConfirmedAt !== null && item.claimantConfirmedAt !== null && recoveryOf[item.claimId]}}">
+            <button
+              class="mini-btn mini-primary"
+              data-post-id="{{item.postId}}"
+              data-claim-id="{{item.claimId}}"
+              catchtap="replayFromCard"
+            >补完结案</button>
+            <button
+              class="mini-btn mini-ghost"
+              data-post-id="{{item.postId}}"
+              data-claim-id="{{item.claimId}}"
+              catchtap="checkRecovery"
+            >刷新核对结果</button>
+          </block>
           <!-- 双方均未确认:先进交接页看双方进度,由那页的按钮写入 -->
           <button
             wx:elif="{{item.status === 'accepted' && handoverOf[item.claimId] === 'confirm' && item.ownerConfirmedAt === null}}"

@@ -1,5 +1,59 @@
 # 项目当前状态
 
+## 2026年11月27日 失物招领受控体验阶段2 收口（第八轮·最终：真实入口的半结案恢复、重放落败收敛与取消对账的返回）
+
+在 `codex-lost-found-controlled-experience`（起点 `e81ee624b845560fb082d6ee6e22d2a6fc429b01`）
+完成阶段二收口的第八轮（最终）修复，仍交付到阶段二复审。本轮不进入阶段三：
+**不部署云函数、不改阶段三配置、不新增页面、不新增云函数 action**。
+设计 27 屏态 C③ 与实现的按钮差异按「在卡片上补一个只读核对的『刷新核对结果』按钮」这一支收口，
+已在收口记录写清，没有留暗账。一份新用例、**17 项**回归。
+
+起点是独立提交，因此红绿不是推测：在**真正的起点检出**（`git worktree add --detach … e81ee62`，
+只把本轮新用例拷进去）上构建后实测 `tests 17 / pass 3 / fail 14`；主工作树（本提交）
+同一份文件 `tests 17 / pass 17 / fail 0`。起点就绿的 3 项是**故意保留的对照**。
+
+1. **帖主从真实入口重进时半结案恢复漏绑**（`miniprogram/pages/lost-found/claim/index.ts`）。
+   「处理申请」与详情页的 `goClaim` 都只传 `postId` + `role=owner`，而
+   `loadClaimsForOwner()` 既不回填 `claimId`、又取列表第一条；`restorePending()` 按
+   `claimId` 过滤必然落空——**页面渲染出「补完结案」，点了不发任何请求**。
+   现在选主申请按「URL 显式 `claimId` → 双方已确认的半结案 → 其余已通过/已结案」，
+   无编号时按 `postId + 本侧` 认回并绑定快照；`replayConfirm` 仍只认快照，换焦点不漂移。
+2. **可恢复清单漏判「帖子已由本条结案、申请仍 `accepted`」**（`cloudfunctions/lost-found/claims.ts`）。
+   这一态正是 `attemptConfirm` 五段写入中断在第四段留下的形状，「补完结案」恰恰为它而设，
+   起点却因为 `postStatus === 'resolved'` 一律跳过；同一处认领人侧还用两态 `readPost`
+   把读错误吞成空清单。现在改用 `readPostStrict`（读失败报 `internal`），并只跳过
+   `closed` 与「`resolved` 且不是本条结案」。
+3. **`finishReplay` 两处落败出口漏带 `settledByServer`，页面永久死锁**。
+   两处已写库（收终态 + 释槽位）却不表态，`replayConfirm()` 对所有失败一律保持
+   `settlementPending + retryLocked`，帖子被他人结案或已关闭时用户停在「结案未完成」出不去。
+   现在按「未知 → 锁定 / 服务端已改库 → `settled` + 解锁 + 重读 / 确定性拒绝 → `rejected`
+   + 解锁 + 重读」三分法收敛；卡片 `replayFromCard()` 对确定性拒绝刷新列表，
+   去掉过期的「补完结案」。
+4. **`cancelClaim` 对账后读失败缺 `reconciled` + `state: 'unknown'`**，与
+   `cancelAcceptedClaim` 不一致：对账**已经把帖子改回可流转态**，页面却说不出这件事。
+   两处对齐，文案写明「这次取消没有提交，原帖结案状态已按最新事实对齐」。
+
+顺带两处一致性：`attemptConfirm` 的 `status === 'completed'` 幂等分支用
+`withPendingCloseout(...)` 带出收尾缺口（与结案当下、重放同口径）；
+「我的认领」的 `restoreRecoveries().catch()` 不再覆盖已有非空 `actionError`。
+
+**收敛仍然只有两条路。** `checkWrite` 与 `listPendingRecoveries` 都是只读（有整库指纹比对的
+用例守着，本轮新增的卡片「刷新核对结果」也一样）；半结案只能靠带**原编号**重放
+`confirmHandover` 收敛。
+
+验证：`npm run verify:lost-found-phase2` **37 项全通过**（步数 36 → 37）；
+`npm test` **1431 项全通过**（起点 1414，本轮 +17）；`npm run typecheck` 退出码 0；
+`npm run docs:check` 0 错误（245 个 Markdown / 1672 个本地引用）；
+`git diff --check e81ee62..HEAD` 退出码 0；`git status --short` 为空。
+
+**仍是内存桩 + 页面桩，真实云与双账号真机待验**：云函数未部署、未回读线上版本；
+本轮没有新增 action，但 `settledByServer` / `reconciled` / `state` 仍是线上旧版本不返回的字段，
+部署顺序必须先后端后前端；放宽后的可恢复清单会对每条「双方已确认的 accepted」多读一次帖，
+真实云未建索引时的读放大未测；双账号并发确认未测（本轮仍用「让某一步条件更新持续落空」
+确定性造出两种半结案形态）；27 屏态 C③ 两个按钮并排的 320px 渲染与真机手感未验。
+红绿证据、缺陷与修法逐条对照、未覆盖项见
+[阶段二收口记录](evidence/lost-found-controlled-experience-phase2/README-closeout.md#15-第八轮起点-e81ee62本轮最终收口真实入口的半结案恢复重放落败收敛与取消对账的返回)。
+
 ## 2026年11月27日 失物招领受控体验阶段2 收口（第七轮：半结案跨重进恢复、核对六态与取消对账后的返回）
 
 在 `codex-lost-found-controlled-experience`（起点 `d893b4d66deaeaf0f4f37f81991484781cf2933b`）

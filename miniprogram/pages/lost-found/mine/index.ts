@@ -119,7 +119,9 @@ Page({
         }
         this.setData({ recoveryOf });
       })
-      .catch((error) => this.setData({ actionError: transportMessage(error) }));
+      .catch((error) => this.setData({
+        actionError: this.data.actionError === '' ? transportMessage(error) : this.data.actionError,
+      }));
   },
 
   /** 统一处理受控拒绝:一旦被拒就整页说明,不再保留半份数据。 */
@@ -355,9 +357,12 @@ Page({
       .then((result) => {
         this.setData({ confirming: '' });
         if (!result.ok) {
-          // 没补完:原编号继续留着(服务端清单下次还会给),如实告知并保持可重试。
+          // 没补成:结果未知时编号与入口都留着(服务端清单下次还会给);但**确定性拒绝**
+          // 必须重读——帖子已被他人结案或已关闭时,卡片上那句「补完结案」已经过期,
+          // 留着它等于给用户一个点了必然失败的按钮。
           this.setData({ actionError: userMessage(result) });
-          return;
+          if (isUnknownFailure(result)) return;
+          return this.loadClaims({ keepActionError: true });
         }
         wx.showToast({ title: '结案已补完', icon: 'none' });
         return this.loadClaims();
@@ -366,6 +371,55 @@ Page({
         // 网络中断:编号在服务端清单里,重进还能再补,不锁死这一页。
         this.setData({ confirming: '', actionError: transportMessage(error) });
       });
+  },
+
+  /**
+   * 半结案卡片的「刷新核对结果」（设计 27 屏态 C③ 的第二个按钮）。
+   *
+   * 与「补完结案」分开:补完是一次写入(带原编号重放),核对**一次写库都没有**——
+   * 它只按原编号问服务端「这一笔确认和结案现在是什么状态」。界面上两个按钮并存,
+   * 是因为用户需要先看清状态、再决定要不要补:只有先核对才知道帖子是被别人结案了、
+   * 还是只差收尾。
+   *
+   * 核对结论直接落进错误条那一行(与交接页同一口径):`committed + 未收尾` 说明还差
+   * 收尾,`absent` 说明这一笔其实没落库,`unknown` 说明这次判不出来。
+   */
+  checkRecovery(event: DatasetEvent) {
+    const { postId, claimId } = event.currentTarget.dataset;
+    if (typeof postId !== 'string' || postId === '' || typeof claimId !== 'string' || claimId === '') return undefined;
+    const clientToken = this.data.recoveryOf[claimId] ?? '';
+    if (clientToken === '') return undefined;
+    return checkWrite({ kind: 'confirm', clientToken, postId, claimId })
+      .then((result) => {
+        if (!result.ok) {
+          if (this.handleGate(result)) return undefined;
+          // 核对本身失败:结论仍不明,不动编号。
+          this.setData({ actionError: userMessage(result) });
+          return undefined;
+        }
+        const state = writeStateOf(result);
+        if (state === 'committed') {
+          const snapshot = settlementOfResult(result);
+          if (snapshot === null || snapshot.known !== true) {
+            this.setData({ actionError: '这次确认已经记下，但结案状态暂时核对不到。原编号已保留，请稍后再核对一次。' });
+            return undefined;
+          }
+          if (snapshot.bothConfirmed === true && snapshot.closedOut !== true) {
+            this.setData({ actionError: '这次确认已经记下，但结案还没完成：帖子仍停在待核验。原编号已保留，点「补完结案」可以收尾。' });
+            return undefined;
+          }
+          // 已收尾:这次待核实到此结束,重读让卡片落到终态。
+          this.setData({ actionError: '' });
+          return this.loadClaims();
+        }
+        if (state === 'absent') {
+          this.setData({ actionError: '这次确认没有写入，可以回到交接页重新确认一次。' });
+          return undefined;
+        }
+        this.setData({ actionError: '这次确认的结果暂时无法核对，原编号已保留，请稍后再试。' });
+        return undefined;
+      })
+      .catch((error) => this.setData({ actionError: transportMessage(error) }));
   },
 
   goPublish() {

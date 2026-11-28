@@ -764,7 +764,14 @@ export async function cancelClaim(db: Db, openid: string, claimId: string, ctx: 
     // 一次数据库抖动被说成一个业务结论,而这次取消其实什么都没写。
     const afterRead = await readClaimStrict(db, claimId);
     if (afterRead.state === 'error') {
-      return fail('internal', '暂时无法核对交接结果，请稍后重试');
+      // **但上面的对账可能已经改了帖。** 与 `cancelAcceptedClaim` 同一口径:
+      // 假结案被退回可流转态、或真实的结案被补完,都是这一轮写进库的确定事实。
+      // 只报「结果不明」会让页面把一次**已经发生的状态变更**说成「什么都没发生」,
+      // 用户重读时突然发现帖子已不在结案态,却没有任何解释。
+      return fail('internal', '这次取消没有提交。原帖的结案状态已按最新事实对齐（可能已退出结案、也可能已补完结案），请刷新后重试', {
+        reconciled: true,
+        state: 'unknown',
+      });
     }
     const after = afterRead.state === 'found' ? afterRead.claim : null;
     // **对账之后的二次确认同样必须区分读失败。**
@@ -774,7 +781,10 @@ export async function cancelClaim(db: Db, openid: string, claimId: string, ctx: 
     // 「这次没判出来」,不能当成「帖子没结案」。
     const postAfterRead = await readPostStrict(db, claim.postId);
     if (postAfterRead.state === 'error') {
-      return fail('internal', '暂时无法核对交接结果，请稍后重试', {
+      // 取消本身没落库(确定没写),但对账已经动过帖子:同样要把这次状态变更说出来。
+      return fail('internal', '这次取消没有提交。原帖的结案状态已按最新事实对齐（可能已退出结案、也可能已补完结案），请刷新后重试', {
+        reconciled: true,
+        state: 'unknown',
         claim: after === null ? undefined : claimView(after, false),
       });
     }
@@ -1125,6 +1135,9 @@ async function finishReplay(
     await releaseSlot(db, slotIdOf(postId, claim.claimantOpenId));
     const latest = await readClaim(db, claimId);
     return fail('conflict', '帖子已由另一条申请结案', {
+      // **这次拒绝同时写了库。** 上面两步把本条收成终态、释放了槽位——页面据此
+      // 刷新终态并解锁,而不是把它渲染成「未提交 · 需修改」。
+      settledByServer: true,
       claim: claimView(latest ?? claim, isOwner),
     });
   }
@@ -1181,6 +1194,9 @@ async function finishReplay(
     await releaseSlot(db, slotIdOf(postId, fresh.claimantOpenId));
     const loser = await readClaim(db, claimId);
     return fail('conflict', '帖子已由另一条申请结案', {
+      // 这一支同样写了库(收终态 + 释槽位):不带标记,页面会把一次已经生效的
+      // 状态变更说成「内容确定没写库」。
+      settledByServer: true,
       claim: claimView(loser ?? fresh, isOwner),
     });
   }
@@ -1345,9 +1361,12 @@ async function attemptConfirm(
     // ——两个人各自的「我的认领」都显示还能交接,而结案其实已经完成了。
     // 所以每次走到这里都重跑一次收尾:它幂等,该关的关掉、已关的跳过。
     await releaseSlot(db, slotIdOf(postId, claim.claimantOpenId));
-    await closeOtherClaims(db, postId, claimId, now);
+    const pendingCloseout = await closeOtherClaims(db, postId, claimId, now);
     const settledClaim = await readClaim(db, claimId);
-    return { kind: 'done', response: ok({ claim: claimView(settledClaim ?? claim, isOwner) }) };
+    return {
+      kind: 'done',
+      response: ok(withPendingCloseout({ claim: claimView(settledClaim ?? claim, isOwner) }, pendingCloseout)),
+    };
   }
   if (claim.status !== 'accepted') {
     // 帖子已由别的申请结案时,这条申请会被关成 cancelled:如实告知,不返回成功。
@@ -1732,16 +1751,31 @@ export async function listPendingRecoveries(db: Db, openid: string): Promise<Los
     if (!settledInFact(claim)) continue;
 
     const isClaimant = claim.claimantOpenId === openid;
-    const post = ownerPosts.get(claim.postId) ?? await readPost(db, claim.postId);
+    // **认领人侧读帖同样必须三态。** 两态读把一次瞬时失败吞成 `null`,这一条就被
+    // `continue` 掉——用户拿到的是一份「没有可补完项」的确定性清单,而结案其实还差一步。
+    // 读失败就如实报 `internal`,把判断留给下一次。
+    let post: Record<string, unknown> | null = ownerPosts.get(claim.postId) ?? null;
+    if (post === null) {
+      const postRead = await readPostStrict(db, claim.postId);
+      if (postRead.state === 'error') return fail('internal', '暂时无法读取待补完的确认，请稍后重试');
+      post = postRead.state === 'found' ? postRead.post : null;
+    }
     if (post === null || post.deleted === true) continue;
     const isOwner = post.ownerOpenId === openid;
     if (!isClaimant && !isOwner) continue;
 
-    // 帖子已关闭 / 已解案都不是「可补完」：前者这条交接不可能结案，后者是落败
-    // （本条会被收成终态，由核对路径回答，不该再给重放入口）。
+    // 帖子已关闭、已由**别人**结案都不是「可补完」:前者这条交接不可能结案,后者是落败
+    // （本条会被收成终态,由核对路径回答,不该再给重放入口）。
+    //
+    // **但「帖子已 resolved 且就是本条结案、申请仍 accepted」是可补完的那一态。**
+    // `attemptConfirm` 先写帖子 `resolved + resolvedClaimId=本条`、再写申请 `completed`:
+    // 第二步失败时,`checkWrite` 的快照报 `closedOut: false`,而这里若因为
+    // `postStatus === 'resolved'` 一律跳过,退出重进就再也恢复不了——恰好是这一态最需要
+    // 「补完结案」。所以只按 `resolvedBy` 区分:不是本条才跳过。
     const postStatus = typeof post.status === 'string' ? post.status : '';
-    if (postStatus === 'closed' || postStatus === 'resolved') continue;
+    if (postStatus === 'closed') continue;
     const resolvedBy = typeof post.resolvedClaimId === 'string' ? post.resolvedClaimId : '';
+    if (postStatus === 'resolved' && resolvedBy !== claim.claimId) continue;
     if (resolvedBy !== '' && resolvedBy !== claim.claimId) continue;
 
     const token = isClaimant
