@@ -1,5 +1,61 @@
 # 项目当前状态
 
+## 2026年11月27日 失物招领受控体验阶段3：依赖锁定、可执行离线门禁与受控体验手册（真实云/双账号/真机待验）
+
+阶段二终版冻结为 **`94a1a5e8789ddfafc5a725cc2a6897534aff336e`**，阶段三以它为起点，
+在 `codex-lost-found-controlled-experience` 隔离工作树推进，**未合入 `main`**，主工作区赛事材料未触碰。
+
+**已完成（本机可验证的部分）**
+
+1. **函数级依赖锁定**。`cloudfunctions/lost-found` 此前是四个云函数里唯一没有
+   `package-lock.json` 的（`ai` / `timetable` / `newsSync` 都有）。本轮补齐：
+   锁 **104** 个传递依赖，`wx-server-sdk` 固定 **4.0.2**；并在 `package.json` 补上与另外三函数
+   **同口径**的 `overrides`（`axios` 0.34.0 / `qs` 6.16.1 / `lodash.set→set-value@4.1.0` /
+   `lodash.unset` 4.18.0）。不加 `overrides` 时实测 `npm audit` 报 **6 个通告**
+   （1 moderate / 5 high），加后 **0 漏洞**；`dist` 上 `npm ci --ignore-scripts` 后
+   `npm audit --audit-level=low` 仍为 0，锁文件 104 条与磁盘实际安装 **104/104 一致**，
+   无 `*.node` / `binding.gyp`（可安全上传 Linux 运行时）。
+2. **可执行的离线门禁** `npm run verify:lost-found-phase3`（`scripts/verify-lost-found-phase3.cjs`）：
+   **离线通过 23 项 · 失败 0 项 · 待真云/真机 10 项（打印为 `BLOCKED`，不计通过）**。
+   覆盖：开关关闭时三角色各 18 个 action + 1 个拼错 action 全拒且 `data` 为空；
+   开关打开但 C 未受邀全拒、A 受邀正常进入；`event` 内塞 `__gate`/`enabled`/`allowlist` 无法开闸；
+   开关字符串 8 个非 true 取值一律按关闭；代码实际引用 **8** 个集合与手册逐项一致；
+   小程序端无任何集合名字面量；五个页面深链直达均为受控拒绝态且无写入口；
+   主路径 8 步（含「单方确认后申请仍 `accepted`」与「双方确认后申请 `completed` + 帖子 `resolved`
+   + `resolvedClaimId` 三者一致」）；C 读申请列表被拒、B 不能自审、同编号重复确认幂等。
+3. **受控体验运行与验收手册**：
+   [阶段三手册](evidence/lost-found-controlled-experience-phase3/README.md)
+   与[实跑结果与证据分层](evidence/lost-found-controlled-experience-phase3/README-phase3-delivery.md)。
+   手册逐项写明环境变量（`LOST_FOUND_ENABLED` 默认关闭、`LOST_FOUND_ALLOWLIST` 只填 A/B、C 不在名单）、
+   8 个集合的安全规则（一律 `{"read": false, "write": false}`，全部读写经云函数管理端；
+   并说明为何**不采用**领域文档里「`posts` 公开只读」的写法）、建议索引（逐条对应真实查询调用点）、
+   三角色走查表、`build → npm ci → 不再二次 build → 不加 --remote-npm-install`
+   的部署命令与**先后端后前端**顺序、样本清理与即时回退、关闭开关后的复测。
+
+**未完成（缺资源，未执行、未伪造）**
+
+真实云函数部署与版本回读、8 个集合在云端的创建与安全规则、索引生效与读放大、
+客户端直读/直写被拒（平台权限）、A/B 双账号真实身份主路径、C 真实身份越权、
+并发确认、弱网/断网核对、样本清理残余核对、关闭开关后的真实链路复测——共 **10 项**，
+逐项缺什么、谁能提供见手册第 7、8 节。**本机未安装微信开发者工具**（三个常见路径均不存在），
+无 CLI、无模拟器、无登录态；也没有隔离环境 ID、CLI 令牌、A/B/C 测试账号与真机。
+
+**已知边界（不改，只记）**：`listPosts` 与 `ruleRecall` 的候选池都是 `where({deleted:false})`
+后在内存过滤分页、没有 `.limit()`，而云数据库单次 `get()` 有返回条数上限。
+**受控体验的样本量必须压在 100 条以内**，否则列表与候选会静默丢数据；真实试点前需改为服务端分页。
+
+验证：`npm run typecheck` 退出码 0；`npm run build` 退出码 0；
+`npm run verify:lost-found-phase2` **37 项全通过**；`npm run verify:lost-found-phase3`
+**离线 23 项通过 / 0 失败 / 10 待验**；`npm test` **1432 项全通过**；
+`npm run eval:lost-found -- recall` 正例 Recall@1/3/5 = **3/3**、相似干扰排在正例之前 **0** 条、
+无候选 1/1 正确、明确负样本漏入 **0/2**、样本入库触发限额 **0** 次；
+`npm run docs:check` 0 错误（247 个 Markdown / 1682 个本地引用）；
+`git diff --check 94a1a5e..HEAD` 退出码 0。
+
+**建议**：离线部分已无可再推的项。不建议在缺 A/B 双账号与真机时宣称受控体验已完成——
+计划第 3 阶段的进入条件原文要求「A/B 两个独立微信账号完成主路径，C 复核越权拒绝；
+验证入口关闭后直接访问仍受控」，三条都需要真实身份。
+
 ## 2026年11月27日 失物招领受控体验阶段2 收口（第九轮：重放拒绝的措辞与「没有结案」这句假话）
 
 在 `codex-lost-found-controlled-experience`（起点 `0de28ee2708af3bcba0409798c0e7230541ee53f`）
