@@ -69,7 +69,7 @@ const WEEKDAY_COLUMNS = new Map([[2, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 6],
 const CELL_LINE = /^(.*?)\s+([\d.]+)\s+(\S+?)\s+\[([^\]]+)\]周\s+(\d+)-(\d+)节\s+(.*)$/u;
 
 function parseArgs(argv) {
-  const options = { source: '', out: DEFAULT_OUT, scale: 2 };
+  const options = { source: '', out: DEFAULT_OUT, scale: 2, maxCourses: 0 };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--source') options.source = argv[(index += 1)] ?? '';
@@ -78,6 +78,12 @@ function parseArgs(argv) {
     else if (arg.startsWith('--out=')) options.out = path.resolve(arg.slice('--out='.length));
     else if (arg === '--scale') options.scale = Number(argv[(index += 1)] ?? 2);
     else if (arg.startsWith('--scale=')) options.scale = Number(arg.slice('--scale='.length));
+    // `--max-courses=N`：只保留前 N 门课（按星期与节次排序后取）。
+    // 为什么需要：`ai` 云函数的 `AI_MAX_TOKENS` 硬钳在 8192，而当前模型每门课约 900 完成 token，
+    // 72 门课（约 64800 token）单次调用根本装不下；实测纯模型跑整表要 88.3 秒且输出被截断。
+    // 想拿到真实字段准确率，样本规模必须落在模型能力内，并在证据里写明降规模的理由。
+    else if (arg === '--max-courses') options.maxCourses = Number(argv[(index += 1)] ?? 0);
+    else if (arg.startsWith('--max-courses=')) options.maxCourses = Number(arg.slice('--max-courses='.length));
     else if (arg === '--help' || arg === '-h') options.help = true;
     else throw new Error(`未知参数：${arg}`);
   }
@@ -239,17 +245,33 @@ function escapeHtml(value) {
 }
 
 /** 某格（星期 + 节次区间）里的全部课程。 */
+/**
+ * 某格（星期 + 节次区间）里的全部课程。
+ *
+ * **按起始节归行，一门课只出现一次**：源表里有一批跨节的大块课（周六的 `1-4`、`5-8`、`9-12`）。
+ * 1. 用 `startSection===start && endSection===end` 精确匹配会让它们在每行都落空——
+ *    图上不显示、真值却计入分母，2026-11-29 首评把周六 16 门判成「模型漏识别」；
+ * 2. 改成「起始节落在本行」后又能匹配多行，同一课在 1-2 与 3-4 行各画一次，模型会重复识别。
+ * 现在收窄为首行渲染：只在这一门课**起始节所属的那一行**出现，块内另标完整节次范围。
+ */
 function cellCourses(courses, weekday, start, end) {
   return courses.filter((course) => course.weekday === weekday
-    && course.startSection === start && course.endSection === end);
+    && course.startSection >= start && course.startSection <= end
+    // 每门课只画在起始节所属的那一行：跨节块课（1-4/5-8/9-12）若按区间匹配会在多行各画一次。
+    && course.startSection === start);
 }
 
 function courseBlock(course, variant) {
+  // 跨节块课（start≠end）要标出完整范围：否则同一门课在多行里长得一样，模型与人工都无法判断归属。
+  const span = course.startSection === course.endSection
+    ? ''
+    : `<span class="s">第${course.startSection}-${course.endSection}节</span>`;
   if (variant === 'card') {
     return `<div class="card">
       <div class="card-name">${escapeHtml(course.name)}</div>
       <div class="card-meta">${escapeHtml(course.teacher)}</div>
       <div class="card-meta">${escapeHtml(course.weekText)}</div>
+      ${span === '' ? '' : `<div class="card-meta">${span}</div>`}
       <div class="card-meta">${escapeHtml(course.location)}</div>
     </div>`;
   }
@@ -257,6 +279,7 @@ function courseBlock(course, variant) {
     <span class="n">${escapeHtml(course.name)}</span>
     <span class="t">${escapeHtml(course.teacher)}</span>
     <span class="w">${escapeHtml(course.weekText)}</span>
+    ${span}
     <span class="l">${escapeHtml(course.location)}</span>
   </div>`;
 }
@@ -539,7 +562,17 @@ async function run() {
   }
 
   const anonymizer = buildAnonymizer(courses);
-  const safeCourses = courses.map((course) => anonymizeCourse(course, anonymizer));
+  let safeCourses = courses.map((course) => anonymizeCourse(course, anonymizer));
+  if (options.maxCourses > 0 && safeCourses.length > options.maxCourses) {
+    // 按「星期 → 起始节 → 课程名」排序后取前 N 门，保证跨版式选中的是同一批课（图与图可比）。
+    safeCourses = safeCourses
+      .slice()
+      .sort((a, b) => a.weekday - b.weekday || a.startSection - b.startSection || a.name.localeCompare(b.name))
+      .slice(0, options.maxCourses)
+      .sort((a, b) => a.weekday - b.weekday || a.startSection - b.startSection || a.name.localeCompare(b.name));
+    console.log(`按 --max-courses=${options.maxCourses} 截取样本：${courses.length} 门 → ${safeCourses.length} 门`);
+    console.log('（原因：AI_MAX_TOKENS 硬钳 8192，当前模型每门课约 900 token，整表装不下）');
+  }
 
   fs.mkdirSync(options.out, { recursive: true });
 
@@ -645,4 +678,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseSchedule, buildAnonymizer, anonymizeCourse, expandWeeks, SECTION_ROWS, WEEKDAY_COLUMNS };
+module.exports = { parseSchedule, buildAnonymizer, anonymizeCourse, expandWeeks, cellCourses, SECTION_ROWS, WEEKDAY_COLUMNS };

@@ -149,8 +149,8 @@ test('国赛vision首评:bands 必须走 evaluate 的 payload，不能闭包引�
   // 2026-11-28 首跑的真实缺陷：automator 序列化函数体后在模拟器执行，
   // 闭包里的 bands 变成 ReferenceError，整条链一句都没写回，表现成「无响应」。
   const source = fs.readFileSync(path.resolve(__dirname, '../scripts/eval-national-vision.cjs'), 'utf8');
-  assert.match(source, /const \{ base64, system, feature, bands \} = payload;/u);
-  assert.match(source, /\}, \{ base64, system: VISION_SYSTEM, feature: FEATURE, bands \}\);/u);
+  assert.match(source, /const \{ base64, system, feature, bands, maxTokens \} = payload;/u);
+  assert.match(source, /\}, \{ base64, system, feature: FEATURE, bands, maxTokens \}\);/u);
 });
 
 test('国赛vision首评:管线失败要留下阶段与错误，不能只取 result.detail', () => {

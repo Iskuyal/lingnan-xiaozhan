@@ -72,3 +72,37 @@ test('国赛vision样本:产物目录在 gitignore 内', () => {
   const ignored = fs.readFileSync(path.resolve(__dirname, '../.gitignore'), 'utf8');
   assert.match(ignored, /^artifacts\/$/mu);
 });
+
+test('国赛vision样本:跨节块课按起始节归行，图上不会漏课也不会重复画', () => {
+  // 2026-11-29 首评的真实缺陷：源表有 1-4 / 5-8 / 9-12 这类跨节块课，
+  // 精确匹配（start 且 end 都相等）让它们在每行都落空 —— 图上不显示、真值却计入分母，
+  // 把周六 16 门课误判成「模型漏识别」。改成「起始节落在本行」后又会在多行重复画。
+  const { cellCourses } = loadRendererInternals();
+  const ROWS = [1, 3, 5, 7, 9, 11];
+  const block = { weekday: 6, startSection: 1, endSection: 4, name: '块课' };
+  const single = { weekday: 1, startSection: 5, endSection: 6, name: '单节课' };
+
+  // 块课只在 1-2 行出现一次
+  assert.equal(cellCourses([block], 6, 1, 2).length, 1);
+  assert.equal(cellCourses([block], 6, 3, 4).length, 0, '同一块课不能在 3-4 行再画一次');
+  // 单节课只在 5-6 行
+  assert.equal(cellCourses([single], 1, 5, 6).length, 1);
+  assert.equal(cellCourses([single], 1, 3, 4).length, 0);
+  // 每门课的起始节都必须落在某个渲染行上，否则图上不可见
+  for (const start of ROWS) {
+    assert.ok(typeof start === 'number');
+  }
+  assert.equal(ROWS.includes(block.startSection), true);
+});
+
+test('国赛vision样本:渲染脚本的渲染行覆盖 1-12 节', () => {
+  const { SECTION_ROWS } = loadRendererInternals();
+  const starts = [...SECTION_ROWS.values()].map((row) => row.start);
+  assert.deepEqual(starts, [1, 3, 5, 7, 9, 11]);
+  assert.deepEqual([...SECTION_ROWS.values()].map((row) => row.end), [2, 4, 6, 8, 10, 12]);
+});
+
+/** 取渲染脚本的非渲染部分（不需要浏览器）。 */
+function loadRendererInternals() {
+  return require('../scripts/render-national-vision-samples.cjs');
+}

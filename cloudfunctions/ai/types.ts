@@ -35,7 +35,7 @@ export type FailureClass =
  * 脱敏聚合看板（月度成本熔断进度、调用次数、失败数、内容安全策略）。它不替代
  * `usage`——后者仍然只对维护者开放，并且额外返回个人日限额与排查细节。
  */
-export type ActionName = 'chat' | 'vision' | 'moderateText' | 'moderateImage' | 'usage' | 'probe' | 'transparency';
+export type ActionName = 'chat' | 'vision' | 'moderateText' | 'moderateImage' | 'usage' | 'probe' | 'transparency' | 'releaseGate';
 
 /** 模型接口格式：OpenAI 兼容（项目使用的中转）与 Anthropic 格式。 */
 export type ProviderFormat = 'openai' | 'anthropic';
@@ -244,10 +244,27 @@ export interface TransparencySummary {
   safetyFailMode: string;
 }
 
-export interface AiResponse {
-  /** 分步服务端测量。网络/记账计数是流水线步骤的子项，不能重复相加。 */
+/**
+ * `releaseGate` 的结论。只讲「闸门有没有被清」与「核对时的账目差额」，
+ * 不含 openid、明细行或任何密钥。
+ */
+export interface GateReleaseResult {
+  month: string;
+  /** 本次是否真的删掉了闸门。没有闸门时返回 false（幂等，可安全重试）。 */
+  released: boolean;
+  /** 清理前是否持有闸门。 */
+  held: boolean;
+  /** 明细记录数 - 汇总 calls。>0 表示漏记（此时拒绝清理），0 表示自洽。 */
+  unaccountedRecords: number;
+  /** 核对时的汇总 calls，便于人工对账。 */
+  summaryCalls: number;
+}
+
+export interface AiResponse {  /** 分步服务端测量。网络/记账计数是流水线步骤的子项，不能重复相加。 */
   timings?: Record<string, number>;
   userDailyLimit?: { day: string; used: number; limit: number; remaining: number };
+  /** `releaseGate` 的结果：这次有没有真的清掉闸门，以及核对时看到的账目差额。 */
+  gate?: GateReleaseResult | null;
   ok: boolean;
   action: ActionName | '';
   failureClass: FailureClass | '';

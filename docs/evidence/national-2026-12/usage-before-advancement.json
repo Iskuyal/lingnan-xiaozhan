@@ -93,5 +93,6 @@
   "sourceCodeCommit": "5a27ce9",
   "probedAt": "2026-11-29T03:33:05.473Z",
   "probeSource": "node scripts/probe-ai-raw-response.cjs --payload-file=<usage>（小程序端发起，ai 云函数 usage 动作）",
-  "deployedCloudNote": "ai / lost-found 已于 2026-11-28 部署并 download 回读，根文件哈希逐字节一致，依赖 106/104 条与锁文件零差异"
+  "deployedCloudNote": "ai / lost-found 已于 2026-11-28 部署并 download 回读，根文件哈希逐字节一致，依赖 106/104 条与锁文件零差异",
+  "note": "真实首评执行中（2026-11-29）：安全通道修复后 chat/vision 均实测可用；样本按 12 门课渲染（AI_MAX_TOKENS 8192 硬钳，整表 72 门装不下）。"
 }

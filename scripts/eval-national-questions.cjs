@@ -160,15 +160,31 @@ function preflight({ scene, budget, questions, files }) {
 }
 
 /** 升学题的段落正文由服务端取，客户端只传 id；这里按题集给的 expectedPassages 组装。 */
-function advancementEvent(question, scene, bank) {
+function advancementEvent(question, scene, bank, corpus) {
   return {
     action: 'chat',
     feature: scene.feature,
-    scope: question.scope,
+    // 服务端要求 scope 三字段齐全，而题集只给了 year/region：category 必须由**语料**推导，
+    // 不能猜（写死会随语料换版失配）。段落 id → 所属文档 category，与服务端校验口径同源。
+    scope: { ...question.scope, category: categoryOfPassages(question.expectedPassages, corpus) },
     passageIds: (question.expectedPassages ?? []).slice(0, 3),
     messages: [{ role: 'user', text: question.question }],
     maxTokens: bank.maxTokens ?? 600,
   };
+}
+
+/**
+ * 由段落 id 反查其所属文档的 `category`。
+ * 多个段落分属不同类别时返回空串（让服务端按 invalid_request 拒绝），
+ * 不做「取第一个」这种猜测——那会把两套规则混答。
+ */
+function categoryOfPassages(passageIds, corpus) {
+  const byPassage = new Map();
+  for (const document of corpus?.documents ?? []) {
+    for (const passage of document.passages ?? []) byPassage.set(passage.id, document.category);
+  }
+  const categories = new Set((passageIds ?? []).map((id) => byPassage.get(id)).filter(Boolean));
+  return categories.size === 1 ? [...categories][0] : '';
 }
 
 /** 课表助手：把冻结快照按可读文本注入系统提示，与产品页同一路径。 */
@@ -196,9 +212,9 @@ function timetableEvent(question, scene, fixture) {
 }
 
 /** 按场景组装请求事件。 */
-function buildEvent(sceneName, question, { bank, fixture }) {
+function buildEvent(sceneName, question, { bank, fixture, corpus }) {
   const scene = SCENES[sceneName];
-  if (sceneName === 'advancement') return advancementEvent(question, scene, bank);
+  if (sceneName === 'advancement') return advancementEvent(question, scene, bank, corpus);
   if (sceneName === 'timetable') return timetableEvent(question, scene, fixture);
   return {
     action: 'chat',
@@ -293,6 +309,10 @@ async function runScene(options, loaded) {
   const fixture = scene.kind === 'chat-with-fixture'
     ? readJson(path.join(EVIDENCE_DIR, 'timetable-fixture-20261128.json'))
     : null;
+  // 升学语料只用来**反查 category**（正文仍由服务端从自己那份语料取）。
+  const corpus = scene.kind === 'chat-with-scope'
+    ? readJson(path.join(ROOT, 'docs/evidence/advancement-poc/corpus.json'))
+    : null;
 
   const targets = scene.kind === 'chat-with-scope'
     ? questions.filter((question) => String(question.type).startsWith('fact_'))
@@ -316,7 +336,7 @@ async function runScene(options, loaded) {
         rows.push({ id: question.id, skipped: true, skippedReason: stopped });
         continue;
       }
-      const event = buildEvent(options.scene, question, { bank, fixture });
+      const event = buildEvent(options.scene, question, { bank, fixture, corpus });
       const { result, error, wallMs } = await callOnce(mini, event);
       const reason = error ? 'call_error' : stopReason(result);
       const verdict = machineVerdict(options.scene, question, result, fixture);

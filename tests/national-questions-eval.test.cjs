@@ -118,17 +118,43 @@ test('国赛首评:日余量不足与快照非当日都要挡住', () => {
 
 test('国赛首评:升学事件只带 passageIds，不带段落正文', () => {
   const loaded = loadScene('advancement');
+  const corpus = JSON.parse(fs.readFileSync(
+    path.resolve(__dirname, '../docs/evidence/advancement-poc/corpus.json'), 'utf8',
+  ));
   const question = loaded.questions.find((item) => String(item.type).startsWith('fact_'));
-  const event = buildEvent('advancement', question, { bank: loaded.bank, fixture: null });
+  const event = buildEvent('advancement', question, { bank: loaded.bank, fixture: null, corpus });
   assert.equal(event.action, 'chat');
   assert.equal(event.feature, 'advancement-qa');
-  assert.deepEqual(event.scope, question.scope);
+  // scope 三字段必须齐全：题集只给 year/region，category 由语料反查（服务端会按自己的语料复核）。
+  assert.equal(event.scope.year, question.scope.year);
+  assert.equal(event.scope.region, question.scope.region);
+  assert.ok(typeof event.scope.category === 'string' && event.scope.category !== '', 'category 必须能推导出来');
   assert.deepEqual(event.passageIds, question.expectedPassages.slice(0, 3));
   assert.deepEqual(event.messages, [{ role: 'user', text: question.question }]);
   // 正文绝不能出现在事件里：客户端只允许给 id。
   const serialized = JSON.stringify(event);
   assert.equal(serialized.includes(question.expectedAnswer), false);
   assert.ok(event.passageIds.length >= 1 && event.passageIds.length <= 3);
+});
+
+test('国赛首评:升学 category 由段落所属文档推导，跨类别时不猜', () => {
+  const loaded = loadScene('advancement');
+  const corpus = JSON.parse(fs.readFileSync(
+    path.resolve(__dirname, '../docs/evidence/advancement-poc/corpus.json'), 'utf8',
+  ));
+  // 同一题集里三类事实各自对应不同文档类别
+  const seen = new Set();
+  for (const question of loaded.questions.filter((item) => String(item.type).startsWith('fact_'))) {
+    const event = buildEvent('advancement', question, { bank: loaded.bank, fixture: null, corpus });
+    assert.ok(event.scope.category !== '', `${question.id} 推导不出 category`);
+    seen.add(event.scope.category);
+  }
+  assert.equal(seen.size, 3, `应覆盖三类报考通道，实际 ${[...seen].join('、')}`);
+
+  // 跨类别（同句引用两份不同文档）时返回空串，让服务端按 invalid_request 拒绝，不做「取第一个」的猜测。
+  const mixed = { scope: { year: 2026, region: '广东省' }, expectedPassages: ['gd-zsb-2026#1', 'gd-segmented-2026#1'], question: 'q' };
+  const mixedEvent = buildEvent('advancement', mixed, { bank: loaded.bank, fixture: null, corpus });
+  assert.equal(mixedEvent.scope.category, '');
 });
 
 test('国赛首评:课表助手把冻结快照注入系统提示，题干原样下发', () => {

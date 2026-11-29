@@ -41,11 +41,13 @@ import {
 } from './types';
 import {
   UsageDb,
+  accountingGateHeld,
   acquireAccountingGate,
   applyRecord,
   assertWithinCap,
   assertNoUnaccountedRecords,
   capWarningFor,
+  countUnaccountedRecords,
   newRequestId,
   readUsageSummary,
   releaseAccountingGate,
@@ -82,7 +84,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV as unknown as string });
 
 const db = cloud.database() as unknown as UsageDb;
 
-const ALLOWED_ACTIONS: ActionName[] = ['chat', 'vision', 'moderateText', 'moderateImage', 'usage', 'probe', 'transparency'];
+const ALLOWED_ACTIONS: ActionName[] = ['chat', 'vision', 'moderateText', 'moderateImage', 'usage', 'probe', 'transparency', 'releaseGate'];
 /** 一次请求最多带多少消息：防止调用方把整段历史塞进来把成本放大。 */
 const MAX_MESSAGES = 20;
 /** 单条消息最大长度（字符）：超出按参数错误处理，让调用方自己截断比默默截断可控。 */
@@ -1128,7 +1130,7 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
   let gateMonth = '';
   try {
     if (action === null) fail('invalid_request', `未知动作「${safeString(event.action)}」，可用动作：${ALLOWED_ACTIONS.join('、')}`);
-    if (action === 'usage' || action === 'moderateText' || action === 'moderateImage') {
+    if (action === 'usage' || action === 'moderateText' || action === 'moderateImage' || action === 'releaseGate') {
       assertAdmin(openid);
     } else if (action === 'transparency') {
       // 只读聚合看板：免管理员校验，但仍要真实身份（避免无身份也能读成本数字）。
@@ -1142,7 +1144,8 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
     secrets.push(...secretsOf(config));
     // 成本读取与上限判断也必须串行；否则等闸门时拿着旧汇总的请求会越过上限。
     // `transparency` 同样不占闸门：只读动作排队等闸门会让看板在高峰期打不开。
-    if (action !== 'usage' && action !== 'transparency') {
+    // `releaseGate` 更不能占闸门：它本身就是解锁动作，占了就永远解不开。
+    if (action !== 'usage' && action !== 'transparency' && action !== 'releaseGate') {
       gateMonth = shanghaiMonth(now);
       await acquireAccountingGate(db, gateMonth, requestId, now);
       gateHeld = true;
@@ -1183,6 +1186,34 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
       response.transparency = transparencyOf(summary, log.config);
       response.detail = `当月 ${summary.calls} 次调用、${summary.failures} 次失败、${summary.costYuan} 元`
         + `（上限 ${summary.capYuan} 元）；内容安全 ${log.config.safety.provider} / fail-${log.config.safety.failMode}`;
+      return response;
+    }
+
+    // 维护者核账后清理记账闸门。**先核对再清**：明细记录数多于汇总说明有漏记，
+    // 这时必须拒绝（让人先查账），而不是顺手把闸门放掉让费用继续走。
+    // 没有闸门时返回 released=false 而不是报错，保证可安全重试（幂等）。
+    if (action === 'releaseGate') {
+      const held = await accountingGateHeld(db, summary.month);
+      const unaccounted = await countUnaccountedRecords(db, summary);
+      if (unaccounted === null) {
+        fail('internal', '无法核对本月 AI 调用记录数，不能清理闸门；请先查集合权限与索引');
+      }
+      if (unaccounted > 0) {
+        fail('internal', `本月 AI 调用记录多于月度汇总 ${unaccounted} 条，存在漏记；`
+          + '不得清理闸门，请先核对第三方账单、明细与汇总后再处理');
+      }
+      if (held) await releaseAccountingGate(db, summary.month);
+      const response = successResponse(log, action, startedAt);
+      response.gate = {
+        month: summary.month,
+        released: held,
+        held,
+        unaccountedRecords: unaccounted,
+        summaryCalls: summary.calls,
+      };
+      response.detail = held
+        ? `已清理 ${summary.month} 记账闸门；核对结果：明细与汇总一致（差额 0），汇总 ${summary.calls} 次`
+        : `${summary.month} 当前没有记账闸门，无需清理；汇总 ${summary.calls} 次`;
       return response;
     }
 

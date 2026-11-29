@@ -60,6 +60,9 @@ function parseArgs(argv) {
   const options = {
     plan: false, run: false, usage: DEFAULT_USAGE, out: DEFAULT_OUT,
     only: [], maxCalls: 6, dryRun: false,
+    // 缺省不分段（单次调用）；`--segments=1-4,5-8,9-12` 按节次拆成多次调用。
+    // 60 秒硬顶下这是唯一能稳定跑完整张表的方式，见 runSegmented 的说明。
+    segments: [], bands: 'auto', maxTokens: 8192,
   };
   for (const arg of argv) {
     if (arg === '--plan') options.plan = true;
@@ -67,7 +70,19 @@ function parseArgs(argv) {
     else if (arg === '--dry-run') options.dryRun = true;
     else if (arg.startsWith('--usage=')) options.usage = path.resolve(arg.slice('--usage='.length));
     else if (arg.startsWith('--out=')) options.out = path.resolve(arg.slice('--out='.length));
-    else if (arg.startsWith('--only=')) options.only = arg.slice('--only='.length).split(',').filter(Boolean);
+    else if (arg.startsWith('--bands=')) {
+      const raw = arg.slice('--bands='.length);
+      options.bands = raw === 'auto' ? 'auto' : Number(raw);
+    } else if (arg.startsWith('--max-tokens=')) options.maxTokens = Number(arg.slice('--max-tokens='.length));
+    else if (arg.startsWith('--segments=')) {
+      options.segments = arg.slice('--segments='.length).split(',').filter(Boolean).map((piece) => {
+        const [from, to] = piece.split('-').map(Number);
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to > 12 || from > to) {
+          throw new Error(`--segments 需要形如 1-4,5-8,9-12 的节次区间，收到：${piece}`);
+        }
+        return [from, to];
+      });
+    } else if (arg.startsWith('--only=')) options.only = arg.slice('--only='.length).split(',').filter(Boolean);
     else if (arg.startsWith('--max-calls=')) options.maxCalls = Number(arg.slice('--max-calls='.length));
     else if (arg === '--help' || arg === '-h') options.help = true;
     else throw new Error(`未知参数：${arg}`);
@@ -160,7 +175,7 @@ function preflight(options, samples) {
 }
 
 /** 通过小程序端跑一次 vision：上传 → 识别 → 清理临时云图。 */
-async function runOne(mini, sample, { bands = 'auto', waitMs = 120000 } = {}) {
+async function runOne(mini, sample, { bands = 'auto', waitMs = 120000, system = VISION_SYSTEM, maxTokens = 8192 } = {}) {
   const base64 = fs.readFileSync(sample.absolute).toString('base64');
   const startedAt = Date.now();
 
@@ -170,7 +185,7 @@ async function runOne(mini, sample, { bands = 'auto', waitMs = 120000 } = {}) {
     // 闭包里的 bands 变成 ReferenceError，整条链一句都没写出来，表现成「无响应」）。
     globalThis.__visionEval = { stage: 'started' };
     const write = (value) => { globalThis.__visionEval = value; };
-    const { base64, system, feature, bands } = payload;
+    const { base64, system, feature, bands, maxTokens } = payload;
     const filePath = `${wx.env.USER_DATA_PATH}/national-vision-${Date.now()}.png`;
     try {
       wx.getFileSystemManager().writeFileSync(filePath, base64, 'base64');
@@ -206,7 +221,10 @@ async function runOne(mini, sample, { bands = 'auto', waitMs = 120000 } = {}) {
           messages: [{ role: 'user', text: '请识别这张课表截图，按系统提示的 JSON 结构输出。' }],
           image: { fileID: uploaded.fileID },
           bands,
-          maxTokens: 2048,
+          // 2026-11-29 实测：当前审核/识别模型（deepseek-v4.1-flash）每门课约 800-1000 完成 token，
+          // 服务端按旧画像（300/门）算出的每带上限 4306 会把 9 门课的带截断（finish_reason=length）。
+          // 这里显式要满 8192，服务端取 max(asked, wanted) 所以只会更大不会更小。
+          maxTokens,
         };
         return wx.cloud.callFunction({ name: 'ai', data: event })
           .then((response) => ({ fileID: uploaded.fileID, result: response?.result }))
@@ -218,23 +236,93 @@ async function runOne(mini, sample, { bands = 'auto', waitMs = 120000 } = {}) {
         write({ stage: 'upload-chain', error: String(error && (error.errMsg || error.message)) });
         return undefined;
       });
-  }, { base64, system: VISION_SYSTEM, feature: FEATURE, bands });
+  }, { base64, system, feature: FEATURE, bands, maxTokens });
 
   // 长任务不能挂在一次 evaluate 里等：automator 对单次调用有响应上限，改为轮询。
+  // `started` 只是「管线已在模拟器里跑起来」的标记，**不是结果**；
+  // 必须等到非 started 的终态才算拿到结果（2026-11-29 踩过：把 started 当结果会 2.7 秒就退出）。
   const deadline = Date.now() + waitMs;
   let captured = null;
   while (Date.now() < deadline) {
     await sleep(2000);
     const raw = await mini.evaluate(() => JSON.stringify(globalThis.__visionEval ?? null));
     const value = JSON.parse(raw);
-    if (value !== null) { captured = value; break; }
+    if (value === null) continue;
+    if (value.stage === 'started') {
+      captured = value; // 记下「已启动」，但继续等终态
+      continue;
+    }
+    captured = value;
+    break;
   }
   return { captured, wallMs: Date.now() - startedAt };
 }
 
+/**
+ * 一张图按节次分段跑：每段只让模型识别一段节次，结果合并。
+ *
+ * **为什么必须分段**（2026-11-29 实测）：云函数执行上限是 60 秒且**不可调高**，
+ * 而一次识别 72 门课实测要 55-66 秒（模型 26-33s + 图片检测与记账约 22s + 输出检测 4s），
+ * 每次都在临界点，稍有波动就被 `-504003` 强制切断，还会留下记账闸门要人工清。
+ * 分段后每段课程数降到 1/3，模型时间同步下降，整段稳定落在限内。
+ *
+ * 合并规则：按 `startSection` 去重（同一门课跨段重复出现时保留先到的），
+ * 任一段失败即整体失败——**不把部分结果当成完整结果**，否则准确率会被虚高。
+ */
+async function runSegmented(mini, sample, options) {
+  const bounds = options.segments ?? [];
+  if (bounds.length <= 1) {
+    const single = await runOne(mini, sample, { bands: options.bands, maxTokens: options.maxTokens });
+    return { ...single, segments: [{ from: 1, to: 12, ok: single.captured?.stage === 'vision' }] };
+  }
+  const startedAt = Date.now();
+  const merged = [];
+  const segments = [];
+  let lastResult = null;
+  let lastCaptured = null;
+  for (const [from, to] of bounds) {
+    const system = `${VISION_SYSTEM}\n本次**只识别并输出 startSection 在 ${from} 到 ${to} 之间（含两端）**的课程；`
+      + `startSection 不在这个范围的课程一律不要放进 courses 数组。其余字段照常。`;
+    const { captured } = await runOne(mini, sample, {
+      bands: options.bands, maxTokens: options.maxTokens, system,
+    });
+    const result = captured?.result ?? null;
+    const ok = captured?.stage === 'vision' && result?.ok === true;
+    segments.push({
+      from,
+      to,
+      ok,
+      failureClass: result?.failureClass ?? '',
+      serverElapsedMs: Number.isFinite(result?.elapsedMs) ? result.elapsedMs : null,
+      detail: result?.detail ?? captured?.error ?? '',
+      usage: result?.usage ?? null,
+    });
+    lastCaptured = captured;
+    lastResult = result;
+    if (!ok) return { captured: lastCaptured, wallMs: Date.now() - startedAt, segments };
+    const { courses } = extractCourses(result);
+    for (const course of courses) {
+      // 跨段重复：同一门课在两个段都被识别出来时只保留一条。
+      const key = `${course.name}|${course.weekday}|${course.startSection}`;
+      if (!merged.some((item) => `${item.name}|${item.weekday}|${item.startSection}` === key)) merged.push(course);
+    }
+  }
+  // 合成一个与单段同形状的返回，下游判分无需区分模式。
+  const synthetic = {
+    stage: 'vision',
+    result: {
+      ...(lastResult ?? {}),
+      ok: true,
+      text: JSON.stringify({ courses: merged }),
+      usage: null,
+      elapsedMs: Date.now() - startedAt,
+    },
+  };
+  return { captured: synthetic, wallMs: Date.now() - startedAt, segments };
+}
+
 /** 从云函数返回里取模型 JSON；取不到就把原文留着便于人工核对。 */
-function extractCourses(result) {
-  if (!result || result.ok !== true) return { courses: [], raw: null };
+function extractCourses(result) {  if (!result || result.ok !== true) return { courses: [], raw: null };
   const text = typeof result.text === 'string' ? result.text : '';
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/u);
   const candidate = fenced ? fenced[1] : text;
@@ -289,7 +377,7 @@ async function runReal(options, samples) {
         rows.push({ file: sample.file, skipped: true, skippedReason: stopped });
         continue;
       }
-      const { captured, wallMs } = await runOne(mini, sample);
+      const { captured, wallMs, segments } = await runSegmented(mini, sample, options);
       const result = captured?.result ?? null;
       const { courses, raw } = extractCourses(result);
       const scored = scoreBatch([{ image: sample.file, truth: sample.truth, actual: { courses } }]);
@@ -301,6 +389,7 @@ async function runReal(options, samples) {
         sha256: sample.sha256,
         bytes: sample.bytes,
         wallMs,
+        segments,
         serverElapsedMs: Number.isFinite(result?.elapsedMs) ? result.elapsedMs : null,
         ok: result?.ok === true,
         failureClass: result?.failureClass ?? '',
@@ -311,6 +400,9 @@ async function runReal(options, samples) {
         detail: result?.detail ?? captured?.error ?? captured?.callError ?? '',
         message: result?.message ?? '',
         safety: result?.safety ?? null,
+        // 服务端分阶段耗时（preflightMs / safetyNetworkMs / accountingMs / outputSafetyMs …）。
+        // 60 秒硬顶下排查超时全靠它：只报总耗时看不出是图片检测还是模型贵。
+        timings: result?.timings ?? null,
         usage: result?.usage ?? null,
         bands: result?.bands ?? null,
         warnings: result?.warnings ?? [],

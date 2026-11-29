@@ -244,16 +244,29 @@ export async function readUsageSummary(db: UsageDb, config: Config, now: Date): 
  * 只检查“记录多于汇总”：历史记录清理后，汇总较大仍是保守的上限口径。
  */
 export async function assertNoUnaccountedRecords(db: UsageDb, summary: UsageSummary): Promise<void> {
+  const unaccounted = await countUnaccountedRecords(db, summary);
+  if (unaccounted === null) {
+    fail('internal', '无法核对本月 AI 调用记录数，已暂停调用');
+  }
+  if (unaccounted > 0) {
+    fail('internal', '本月 AI 调用记录多于月度汇总，存在漏记；已暂停调用，请维护者核对并修复账目');
+  }
+}
+
+/**
+ * 本月明细记录数减去汇总 `calls`：>0 表示有漏记，0 表示账目自洽。
+ * 读不到记录数时返回 `null`（调用方按「无法核对」处理，不能当成 0）。
+ *
+ * 抽成纯查询是为了让 `releaseGate` 能**先看到结论再决定要不要清闸门**，
+ * 而不是只拿到一句抛出的错误。
+ */
+export async function countUnaccountedRecords(db: UsageDb, summary: UsageSummary): Promise<number | null> {
   const records = db.collection(USAGE_RECORD_COLLECTION) as unknown as {
     where(condition: { month: string }): { count(): Promise<{ total?: unknown }> };
   };
   const result = await records.where({ month: summary.month }).count();
-  if (!Number.isSafeInteger(result.total) || (result.total as number) < 0) {
-    fail('internal', '无法核对本月 AI 调用记录数，已暂停调用');
-  }
-  if ((result.total as number) > summary.calls) {
-    fail('internal', '本月 AI 调用记录多于月度汇总，存在漏记；已暂停调用，请维护者核对并修复账目');
-  }
+  if (!Number.isSafeInteger(result.total) || (result.total as number) < 0) return null;
+  return (result.total as number) - summary.calls;
 }
 
 /**
@@ -277,6 +290,19 @@ export async function acquireAccountingGate(db: UsageDb, month: string, requestI
 
 export async function releaseAccountingGate(db: UsageDb, month: string): Promise<void> {
   await db.collection(USAGE_MONTH_COLLECTION).doc(accountingGateId(month)).remove();
+}
+
+/**
+ * 闸门文档当前是否还在。读不到（含「文档不存在」）一律按 `false` 处理：
+ * 这是清理动作的前置探测，不该因为一次读失败就把「没有闸门」误报成「有闸门」。
+ */
+export async function accountingGateHeld(db: UsageDb, month: string): Promise<boolean> {
+  try {
+    const snapshot = await db.collection(USAGE_MONTH_COLLECTION).doc(accountingGateId(month)).get();
+    return snapshot?.data !== undefined && snapshot?.data !== null;
+  } catch {
+    return false;
+  }
 }
 
 /** 把一条子调用记录累加进汇总（纯函数，返回新的汇总对象）。 */

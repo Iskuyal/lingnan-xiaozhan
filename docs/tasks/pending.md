@@ -1,5 +1,45 @@
 # 待办总表
 
+## 2026年11月29日 批次2首评执行完毕：vision 达标，问答待补跑与人工复核
+
+**已完成**（详见[首评结果](../evidence/national-2026-12/first-eval-results-20261129.md)）：
+
+- **vision 3/3 成功、字段准确率 100.00%（252/252）、达标**，P50 38.2s / P95 38.8s，0.008030 元；
+- **部门问答 14/14 链路全通**，P50 12.3s / P95 28.0s，0.002474 元；
+- 修掉 5 个前置故障（密钥无模型权限 / 模型名前缀截断 / 输出检测超时 / **记账闸门卡死→新增 `releaseGate`** / 整表超时）；
+- 修掉样本生成缺陷（跨节大块课漏渲染，曾把周六 16 门误判成模型漏识别）。
+
+**待补跑**（个人日限额 60 次已用尽，`remaining: 0`，需次日恢复）：
+
+```powershell
+# 1) 先确认日限额已恢复
+node scripts/probe-ai-raw-response.cjs --payload-file=<{"action":"usage"}> --out=<临时文件>
+
+# 2) 升学问答剩余题（f05 空输出 + f08-f10 未执行）
+node scripts/eval-national-questions.cjs --scene=advancement --run --only=f05,f08,f09,f10
+
+# 3) 课表助手 12 题（本轮完全未执行）
+node scripts/eval-national-questions.cjs --scene=timetable --run
+```
+
+**待人工复核**（执行器按设计不自动判语义，未复核保持 `null`）：
+
+- 部门 14 题的 `supportedAnswer` / `missingExplained` / `unsupportedDisplay`：
+  原始回答在 `artifacts/verify/national-department-first-eval.json` 的 `rows[].answerText`；
+  **`unsupportedDisplay` 必须为 0** 是硬线。
+- 升学问答 f01–f04、f06 的事实正确性；守门题 g01–g04 本轮未跑（执行器只跑 `fact_`）。
+- 课表助手 t05–t09 改动类需核对「确认前不变、确认后生效」，t11/t12 拒答题需核对边界话术。
+
+**能力边界（不是待办，是现状）**：
+
+- `AI_MAX_TOKENS` 硬钳 **8192**，云函数执行上限 **60 秒不可调高**；
+  实测纯模型识别整表 72 门课要 **88.3 秒且输出截断**。因此样本规模固定为 **12 门课**。
+  要测整表需要提高 token 上限或换吞吐更快的模型——已记录在证据文档第 8 节。
+- `AI_SAFETY_PROVIDER=openai`（第三方审核），**不消耗**微信 `msgSecCheck` 的 100 次/天配额；
+  但 `AI_USER_DAILY_LIMIT=60` 是本轮真正的瓶颈，如需更多轮次请确认是否调整。
+
+**边界不变**：多微信号真机双账号并发交接仍为**受限未验**，不伪造真机证据。
+
 ## 2026年11月28日 批次2真实云闭环：部署已收口，首评被内容安全 403 阻断
 
 **已收口**：`ai` 与 `lost-found` 已部署并 download 回读——根文件逐字节一致（22/22、16/16），
