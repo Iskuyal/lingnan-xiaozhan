@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>部门动态问答 · 回答被截断</title>
+  <link rel="stylesheet" href="_tokens.css">
+  <link rel="stylesheet" href="_mockup.css">
+  <style>
+    .qa-note { margin-top:14px; padding:11px 12px; border-left:3px solid var(--gold); background:var(--paper-shade); color:var(--text-2); font-size:12px; line-height:1.75; }
+    .qa-strong { color:var(--warn); font-weight:700; }
+    .qa-ask { margin-top:16px; display:flex; gap:8px; }
+    .qa-ask-input { flex:1; min-height:48px; padding:0 12px; display:flex; align-items:center; border:1px solid rgba(43,36,34,.18); background:#fff; color:var(--text-3); font-size:14px; }
+    .qa-ask-btn { flex:none; width:76px; min-height:48px; display:flex; align-items:center; justify-content:center; background:var(--brand); color:#fff; font-size:14px; font-weight:700; }
+
+    /* 对话区：与 pages/departments/qa.wxss 的 .qa-bubble 同值（13px 15px、14px 圆角、14px/1.85 正文）。 */
+    .qa-transcript { margin-top:18px; display:grid; gap:10px; }
+    .qa-bubble { padding:13px 15px; border-radius:14px; }
+    .qa-bubble-user { background:var(--brand-soft); border-bottom-right-radius:4px; font-size:14px; line-height:1.85; }
+    .qa-bubble-assistant { background:var(--canvas); font-size:14px; line-height:1.85; }
+
+    /* 截断提示条：气泡内的最后一块，气泡宽度与内边距不变，只往下长。 */
+    .qa-cut { margin-top:9px; padding:9px 11px; border:1px solid var(--warn-line); border-left:3px solid #c68a32; border-radius:3px; background:var(--warn-soft); }
+    .qa-cut-text { color:var(--warn); font-size:12px; line-height:1.7; }
+    .qa-cut-hint { margin-top:3px; color:var(--text-2); font-size:11px; line-height:1.65; }
+    .qa-cut-foot { margin-top:5px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .qa-cut-why { color:var(--text-3); font-size:10px; line-height:1.6; }
+    .qa-cut-retry { flex:none; min-height:32px; display:flex; align-items:center; color:var(--brand-ink); font-size:12px; font-weight:700; }
+
+    /* 已检索到的原文条目：截断时不收起，这是本屏最强的一句。 */
+    .qa-citations { margin-top:10px; padding-top:9px; border-top:1px solid rgba(43,36,34,.14); }
+    .qa-citations-head { color:var(--text-3); font-size:10px; }
+    .qa-citation { margin-top:7px; }
+    .qa-citation-title { color:var(--brand-deep); font-size:12.5px; line-height:1.6; font-weight:700; }
+    .qa-citation-meta { color:var(--text-3); font-size:10px; }
+
+    .qa-input-row { display:flex; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid rgba(43,36,34,.15); }
+    .qa-input { flex:1; min-height:44px; padding:0 12px; display:flex; align-items:center; border:1px solid rgba(43,36,34,.18); background:#fff; color:var(--text-3); font-size:13px; }
+    .qa-send { flex:none; width:64px; min-height:44px; display:flex; align-items:center; justify-content:center; background:var(--brand); color:#fff; font-size:13px; font-weight:700; }
+    .qa-foot { margin-top:16px; }
+  </style>
+</head>
+<body>
+  <div class="statusbar"><span>9:41</span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="battery"></span></span></div>
+  <div class="navbar"><span class="nav-back">‹</span><span class="nav-title">学生部门</span><span class="nav-capsule"><i></i><i></i><b></b></span></div>
+  <main class="page">
+    <div class="eyebrow">回答只用随包资料 · 核查 2026-10-30</div>
+    <h1 class="page-title">学生部门</h1>
+
+    <div class="qa-note">部门动态这类问题，回答会同时给<span class="qa-strong">已检索到的原文条目</span>；即使 AI 这次没写完，条目也照常列出，可以直接看原文。</div>
+
+    <div class="qa-ask">
+      <div class="qa-ask-input">最近校学生会有什么活动？</div>
+      <div class="qa-ask-btn">发送</div>
+    </div>
+
+    <div class="qa-transcript">
+      <div class="qa-bubble qa-bubble-user">最近校学生会有什么活动？</div>
+      <div class="qa-bubble qa-bubble-assistant">
+        近期校学生会公布的活动中，比较靠前的有迎新志愿服务、校园歌手大赛初赛，还有
+        <div class="qa-cut">
+          <div class="qa-cut-text">回答可能不完整，可点重试</div>
+          <div class="qa-cut-hint">已检索到的原文条目仍可查看，就在下面</div>
+          <div class="qa-cut-foot">
+            <span class="qa-cut-why">上面是这次已经写出来的部分</span>
+            <span class="qa-cut-retry">重试 ›</span>
+          </div>
+        </div>
+        <div class="qa-citations">
+          <div class="qa-citations-head">参考来源 · 部门动态</div>
+          <div class="qa-citation">
+            <div class="qa-citation-title">校学生会 2026 年秋季学期活动安排</div>
+            <div class="qa-citation-meta">2026-09-18 · 点击复制原文链接</div>
+          </div>
+          <div class="qa-citation">
+            <div class="qa-citation-title">迎新志愿服务招募通知</div>
+            <div class="qa-citation-meta">2026-09-05 · 点击复制原文链接</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="qa-input-row">
+      <div class="qa-input">继续问这个部门…</div>
+      <div class="qa-send">发送</div>
+    </div>
+
+    <div class="quiet qa-foot">文案差别：这里强调「原文条目仍可查看」。课表助手没有原文条目，只说「可点重试」。</div>
+  </main>
+</body>
+</html>
