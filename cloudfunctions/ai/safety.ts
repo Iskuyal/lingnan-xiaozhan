@@ -19,7 +19,7 @@
 import { Config, ModelTarget, resolveSafetyTarget } from './config';
 import { AiFailure, describeError, fail, failTimeout, redactSecrets, safetyQuotaMessage } from './errors';
 import { isTimeoutError, withTimeout } from './http';
-import { ConversationMessage, NormalizedImage, SafetyReport, TokenUsage } from './types';
+import { AiFailureStage, ConversationMessage, NormalizedImage, SafetyReport, TokenUsage } from './types';
 import { callModel, requestJson } from './providers';
 
 /**
@@ -182,14 +182,20 @@ export interface SafetyOutcome {
   rejected: boolean;
 }
 
-export interface TextCheckInput {
+/**
+ * 检测失败时归到哪一段流水线。由调用方给：检测层自己分不清这一遍是用户输入还是模型输出，
+ * 猜一个会把「输出上屏前被拦」标成输入问题。
+ */
+type CheckStage = { stage?: AiFailureStage };
+
+export interface TextCheckInput extends CheckStage {
   text: string;
   openid?: string;
   timeoutMs?: number;
   wechat?: WechatSecurityApi;
 }
 
-export interface ImageCheckInput {
+export interface ImageCheckInput extends CheckStage {
   image: NormalizedImage;
   openid?: string;
   timeoutMs?: number;
@@ -243,9 +249,13 @@ function unavailable(
   api: string,
   detail: string,
   durationMs: number,
-  options: { timedOut?: boolean; quotaExhausted?: boolean } = {},
+  options: { timedOut?: boolean; quotaExhausted?: boolean; stage?: AiFailureStage } = {},
 ): SafetyOutcome {
   const timedOut = options.timedOut === true;
+  // 阶段在**抛错源头**就带上，而不是只靠 failureResponse 的兜底：
+  // 额度兜底只会落到 quota（那是本项目月度上限的语义），内容安全这一步的 quota_exhausted
+  // 其实是「审核接口当天配额用尽」，属于检测阶段，必须写明，不能被兜底改成 quota。
+  const stage = options.stage === undefined ? '' : options.stage;
   const note = `内容安全检测不可用：${detail}`;
   if (config.safety.failMode === 'open') {
     return outcome({
@@ -257,12 +267,13 @@ function unavailable(
   if (options.quotaExhausted === true) {
     throw new AiFailure('quota_exhausted', `${note}（AI_SAFETY_FAIL_MODE=closed，拒绝调用）`, {
       message: safetyQuotaMessage(),
+      stage,
     });
   }
   if (timedOut) {
-    failTimeout('model_unavailable', `${note}（AI_SAFETY_FAIL_MODE=closed，拒绝调用；超时属可重试失败，稍后重试即可）`);
+    failTimeout('model_unavailable', `${note}（AI_SAFETY_FAIL_MODE=closed，拒绝调用；超时属可重试失败，稍后重试即可）`, stage);
   }
-  fail('internal', `${note}（AI_SAFETY_FAIL_MODE=closed，拒绝调用；可切换第三方适配器或改为 open，见 docs/development/cloud/ai.md）`);
+  fail('internal', `${note}（AI_SAFETY_FAIL_MODE=closed，拒绝调用；可切换第三方适配器或改为 open，见 docs/development/cloud/ai.md）`, { stage });
 }
 
 function reviewPolicy(config: Config): { rejected: boolean; detail: string } {
@@ -302,7 +313,7 @@ async function wechatText(config: Config, input: TextCheckInput): Promise<Safety
   const startedAt = Date.now();
   const api = input.wechat;
   if (api === undefined) {
-    return unavailable(config, 'wechat', 'security.msgSecCheck', '云函数未拿到 cloud.openapi.security（检查 wx-server-sdk 版本与函数 config.json 的 openapi 声明）', 0);
+    return unavailable(config, 'wechat', 'security.msgSecCheck', '云函数未拿到 cloud.openapi.security（检查 wx-server-sdk 版本与函数 config.json 的 openapi 声明）', 0, { stage: input.stage });
   }
   const openid = typeof input.openid === 'string' ? input.openid : '';
   const timeoutMs = safetyTimeoutMs(config, input.timeoutMs);
@@ -319,6 +330,7 @@ async function wechatText(config: Config, input: TextCheckInput): Promise<Safety
     return unavailable(config, 'wechat', 'security.msgSecCheck', `${form}｜${judged.detail}`, durationMs, {
       timedOut: judged.timedOut,
       quotaExhausted: isQuotaErrcode(judged.errCode),
+      stage: input.stage,
     });
   }
   if (judged.verdict === 'reject') {
@@ -346,7 +358,7 @@ async function wechatImage(config: Config, input: ImageCheckInput): Promise<Safe
   const startedAt = Date.now();
   const api = input.wechat;
   if (api === undefined) {
-    return unavailable(config, 'wechat', 'security.imgSecCheck', '云函数未拿到 cloud.openapi.security（检查 wx-server-sdk 版本与函数 config.json 的 openapi 声明）', 0);
+    return unavailable(config, 'wechat', 'security.imgSecCheck', '云函数未拿到 cloud.openapi.security（检查 wx-server-sdk 版本与函数 config.json 的 openapi 声明）', 0, { stage: input.stage });
   }
   const call = await invokeWechat(() => api.imgSecCheck({
     media: { contentType: input.image.mimeType, value: Buffer.from(input.image.base64, 'base64') },
@@ -357,6 +369,7 @@ async function wechatImage(config: Config, input: ImageCheckInput): Promise<Safe
     return unavailable(config, 'wechat', 'security.imgSecCheck', judged.detail, durationMs, {
       timedOut: judged.timedOut,
       quotaExhausted: isQuotaErrcode(judged.errCode),
+      stage: input.stage,
     });
   }
   return outcome({
@@ -407,7 +420,7 @@ const THIRD_PARTY_TIMEOUT_SLACK_MS = 1000;
 async function thirdPartyCheck(
   config: Config,
   target: ModelTarget,
-  input: { text?: string; image?: NormalizedImage; timeoutMs?: number },
+  input: { text?: string; image?: NormalizedImage; timeoutMs?: number } & CheckStage,
   api: string,
 ): Promise<SafetyOutcome> {
   const startedAt = Date.now();
@@ -429,11 +442,14 @@ async function thirdPartyCheck(
     return unavailable(config, target.format, api, redactSecrets(detail, [target.apiKey]), Date.now() - startedAt, {
       timedOut: isTimeoutError(error),
       quotaExhausted: isQuotaFailure(error),
+      stage: input.stage,
     });
   }
   const parsed = parseModerationJson(result.text);
   if (parsed === null) {
-    return unavailable(config, target.format, api, `审核模型未返回可解析的判定 JSON：${result.text.slice(0, 120)}`, Date.now() - startedAt);
+    return unavailable(config, target.format, api, `审核模型未返回可解析的判定 JSON：${result.text.slice(0, 120)}`, Date.now() - startedAt, {
+      stage: input.stage,
+    });
   }
   return outcome({
     provider: target.format,
@@ -451,7 +467,7 @@ async function thirdPartyCheck(
 async function openAiModerations(
   config: Config,
   target: ModelTarget,
-  input: { text?: string; image?: NormalizedImage; timeoutMs?: number },
+  input: { text?: string; image?: NormalizedImage; timeoutMs?: number } & CheckStage,
   api: string,
   startedAt: number,
 ): Promise<SafetyOutcome> {
@@ -477,6 +493,7 @@ async function openAiModerations(
     return unavailable(config, target.format, api, redactSecrets(detail, [target.apiKey]), Date.now() - startedAt, {
       timedOut: isTimeoutError(error),
       quotaExhausted: isQuotaFailure(error),
+      stage: input.stage,
     });
   }
   const results = payload !== null && typeof payload === 'object' ? (payload as { results?: unknown }).results : undefined;
@@ -484,7 +501,7 @@ async function openAiModerations(
     ? (results[0] as { flagged?: unknown; categories?: unknown })
     : null;
   if (first === null || typeof first.flagged !== 'boolean') {
-    return unavailable(config, target.format, api, '审核接口返回缺少 flagged 字段', Date.now() - startedAt);
+    return unavailable(config, target.format, api, '审核接口返回缺少 flagged 字段', Date.now() - startedAt, { stage: input.stage });
   }
   const categories = first.categories !== null && first.categories !== undefined && typeof first.categories === 'object'
     ? Object.entries(first.categories as Record<string, unknown>)
@@ -505,8 +522,8 @@ async function openAiModerations(
   });
 }
 
-function thirdPartyUnavailable(config: Config, provider: string, api: string): SafetyOutcome {
-  return unavailable(config, provider, api, '第三方审核适配器未配置完整（需要 AI_SAFETY_BASE_URL / AI_SAFETY_API_KEY / AI_SAFETY_MODEL）', 0);
+function thirdPartyUnavailable(config: Config, provider: string, api: string, stage: AiFailureStage = ''): SafetyOutcome {
+  return unavailable(config, provider, api, '第三方审核适配器未配置完整（需要 AI_SAFETY_BASE_URL / AI_SAFETY_API_KEY / AI_SAFETY_MODEL）', 0, { stage });
 }
 
 /** 「检测被跳过」的统一说明：写明模式、原因与 checked=false，便于调用方与日志识别。 */
@@ -549,8 +566,8 @@ export async function checkText(config: Config, input: TextCheckInput): Promise<
   const provider = config.safety.provider;
   if (provider === 'wechat') return wechatText(config, input);
   const target = resolveSafetyTarget(config);
-  if (target === null) return thirdPartyUnavailable(config, provider, 'text-moderation');
-  return thirdPartyCheck(config, target, { text: input.text, timeoutMs: input.timeoutMs }, 'text-moderation');
+  if (target === null) return thirdPartyUnavailable(config, provider, 'text-moderation', input.stage);
+  return thirdPartyCheck(config, target, { text: input.text, timeoutMs: input.timeoutMs, stage: input.stage }, 'text-moderation');
 }
 
 /**
@@ -562,6 +579,6 @@ export async function checkImage(config: Config, input: ImageCheckInput): Promis
   const provider = config.safety.provider;
   if (provider === 'wechat') return wechatImage(config, input);
   const target = resolveSafetyTarget(config);
-  if (target === null) return thirdPartyUnavailable(config, provider, 'image-moderation');
-  return thirdPartyCheck(config, target, { image: input.image, timeoutMs: input.timeoutMs }, 'image-moderation');
+  if (target === null) return thirdPartyUnavailable(config, provider, 'image-moderation', input.stage);
+  return thirdPartyCheck(config, target, { image: input.image, timeoutMs: input.timeoutMs, stage: input.stage }, 'image-moderation');
 }

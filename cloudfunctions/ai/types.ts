@@ -214,6 +214,32 @@ export interface DepartmentActivityCitation {
   score: number;
 }
 
+/**
+ * 失败发生在哪一段流水线（短代码，供调用方决定「换动作重试」还是「改输入」）。
+ *
+ * 只描述阶段，不新增失败分类：failureClass 说「为什么失败」，stage 说「哪一步失败」。
+ * 空串表示没到任何可归因阶段（例如入口参数校验、管理员权限校验）。
+ */
+export type AiFailureStage =
+  | 'quota'
+  | 'input_length'
+  | 'input_safety'
+  | 'image'
+  | 'model'
+  | 'output_safety'
+  | 'citation'
+  | 'defense'
+  | 'budget'
+  | '';
+
+/**
+ * 输出被单次 max_tokens 截断时追加的告警。
+ *
+ * 短代码放在开头，调用方能按前缀识别（不必解析中文）；后半句是给维护者看的原因。
+ * 与失败无关：正文仍返回，只是「可能不完整」需要被看见。
+ */
+export const OUTPUT_TRUNCATED_WARNING = 'output_truncated：回答达到单次输出上限（finish_reason=length），可能不完整。';
+
 export interface AiResponse {
   /** 分步服务端测量。网络/记账计数是流水线步骤的子项，不能重复相加。 */
   timings?: Record<string, number>;
@@ -241,6 +267,14 @@ export interface AiResponse {
   capWarning: string;
   /** 非致命问题（如用量记账失败）：调用本身成功，但维护者需要知道。 */
   warnings: string[];
+  /**
+   * 模型输出是否因单次 max_tokens 上限被截断（finish_reason='length'）。
+   *
+   * 与失败无关：正文仍然返回，调用方据此把「可能不完整」提示给用户，而不是当成错误。
+   */
+  truncated?: boolean;
+  /** 失败所在阶段（见 AiFailureStage）；成功时为空串，probe 等不调模型的动作为空串。 */
+  stage?: string;
   /** 部门动态检索注入的引用清单；仅 department-qa 的 chat 动作可能有值，其余恒为空数组。 */
   citations: DepartmentActivityCitation[];
   /**

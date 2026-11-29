@@ -87,7 +87,7 @@ function createReport(o) {
     const departments = require(path.join(root, 'dist/services/departments.js')).departments;
     const qa = require(path.join(root, 'dist/pages/departments/qa.js'));
     const bank = loadBank(file, Boolean(o.questions), departments);
-    return { startedAt: new Date().toISOString(), gitSha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), datasetId: bank.datasetId || 'legacy-department-10', frozenAt: bank.frozenAt || null, questionSetSha256: hash(file), collectorSha256: hash(__filename), buildHashes: buildHashes(), judgeRules: bank.judgeRules || null, proofBoundary: '真实产品qaChatEvent/guardTurn；guardTurn重算页面数据不是真实截图。检索、安全通过、标题安全不等于问题回答正确。', cloudAttempts: 0, stoppedReason: o.blockedReason || '', humanReview: 'pending', rows: bank.questions.map(q => ({ ...q, event: qa.qaChatEvent([{ role: 'user', text: q.q }]), execution: 'not_called', done: false, scores: { supportedAnswer: null, missingExplained: null, unsupportedDisplay: null } })) };
+    return { startedAt: new Date().toISOString(), gitSha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), datasetId: bank.datasetId || 'legacy-department-10', frozenAt: bank.frozenAt || null, questionSetSha256: hash(file), collectorSha256: hash(__filename), buildHashes: buildHashes(), judgeRules: bank.judgeRules || null, proofBoundary: '真实产品qaChatEvent/guardTurn；guardTurn重算页面数据不是真实截图。检索、安全通过、标题安全不等于问题回答正确。部门限定为每题expectedDepartmentId（与产品选定部门后追问一致）；不带部门限定的历史口径见departmentScoped=false的旧报告。', departmentScoped: true, departmentScopeNote: '每题按其expectedDepartmentId发起，与产品在部门详情/列表页选定部门后追问一致；不限定部门的历史口径见departmentScoped=false的旧报告', cloudAttempts: 0, stoppedReason: o.blockedReason || '', humanReview: 'pending', rows: bank.questions.map(q => ({ ...q, event: qa.qaChatEvent([{ role: 'user', text: q.q }], q.expectedDepartmentId), execution: 'not_called', done: false, scores: { supportedAnswer: null, missingExplained: null, unsupportedDisplay: null } })) };
 }
 function stopReason(result, error = '') {
     if (error)
@@ -112,6 +112,9 @@ function applyResult(row, state, qa) {
     row.done = !row.clientTimedOut && !row.error && row.result?.ok === true;
     row.rawModelText = typeof row.result?.text === 'string' ? row.result.text : '';
     row.serverElapsedMs = row.result?.elapsedMs ?? null;
+    row.serverTimings = row.result?.timings ?? null;
+    row.truncated = row.result?.truncated === true;
+    row.stage = typeof row.result?.stage === 'string' ? row.result.stage : '';
     row.usage = row.result?.usage ?? null;
     row.rawCitations = row.result?.citations ?? [];
     const normalized = row.clientTimedOut ? client.timedOutResult() : row.result === null ? null : client.aiResultOf(row.result);
@@ -217,6 +220,44 @@ async function collect(report, o, request, save, qa, pace = sleep) {
             await pace(12000 - (Date.now() - start));
     }
 }
+/** 最近秩法分位数；样本已升序，n===0 记 null（未知不填0）。 */
+function percentile(sorted, p) {
+    if (sorted.length === 0)
+        return null;
+    return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+}
+/** 一组数的分布；只统计有限值，未知保持 null。 */
+function distribution(values, withMax = false) {
+    const sorted = values.filter(v => Number.isFinite(v)).sort((a, b) => a - b);
+    const out = { n: sorted.length, p50: percentile(sorted, 0.5), p95: percentile(sorted, 0.95) };
+    if (withMax)
+        out.max = sorted.length === 0 ? null : sorted[sorted.length - 1];
+    return out;
+}
+/**
+ * 分层耗时汇总：只取真实返回且done的行（超时/传输失败/配额失败不进样本）。
+ * 网络与记账子项是流水线步骤的子项，这里逐项统计、不相加（types.ts 已注明重复计量）。
+ */
+function summarizeLatency(rows) {
+    const sampled = (rows || []).filter(row => row && row.done === true && row.result !== null && row.result !== undefined);
+    const timings = {};
+    const names = new Set();
+    for (const row of sampled) {
+        const t = row.serverTimings ?? row.result?.timings;
+        if (t && typeof t === 'object')
+            for (const [k, v] of Object.entries(t))
+                if (Number.isFinite(v))
+                    names.add(k);
+    }
+    for (const name of [...names].sort())
+        timings[name] = distribution(sampled.map(row => (row.serverTimings ?? row.result?.timings)?.[name]), false);
+    return {
+        sampleRows: sampled.length,
+        clientElapsedMs: distribution(sampled.map(row => row.clientElapsedMs), true),
+        serverElapsedMs: distribution(sampled.map(row => row.serverElapsedMs), true),
+        timings,
+    };
+}
 async function run(argv = process.argv.slice(2)) {
     const o = parseArgs(argv), report = createReport(o);
     if (o.plan) {
@@ -264,12 +305,13 @@ async function run(argv = process.argv.slice(2)) {
         report.completed = report.rows.filter(r => r.done).length;
         report.pending = report.rows.filter(r => !r.done).map(r => r.id);
         report.scores = { supportedAnswer: null, missingExplained: null, unsupportedDisplay: null, reason: '未做逐题语义复核；未调用不填0或正确' };
+        report.latency = summarizeLatency(report.rows);
         save();
     }
     console.log(`真实业务云请求${report.cloudAttempts}次，返回成功${report.completed}/${report.rows.length}，其余保留未执行或失败`);
     if (report.pending.length && !process.exitCode)
         process.exitCode = 2;
 }
-module.exports = { parseArgs, sourceValue, loadBank, buildHashes, createReport, stopReason, applyResult, cloudRequest, validateBudget, loadCloudManifest, collect, run };
+module.exports = { parseArgs, sourceValue, loadBank, buildHashes, createReport, stopReason, applyResult, cloudRequest, validateBudget, loadCloudManifest, collect, summarizeLatency, run };
 if (require.main === module)
     run().catch(e => { console.error(e.message); process.exitCode = 1; });

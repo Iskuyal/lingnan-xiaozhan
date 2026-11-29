@@ -172,6 +172,38 @@
   margin-top: 10px;
 }
 
+/* 回答被截断：降级到官方原文之后的说明。与课表/部门同一款低调琥珀条，不是警告。 */
+.qa-cut-note {
+  margin-top: 9px;
+  padding: 9px 11px;
+  border: 1px solid var(--warn-line, rgba(214,160,90,0.55));
+  border-left: 3px solid #c68a32;
+  border-radius: 3px;
+  background: var(--warn-soft, rgba(255,244,228,0.86));
+}
+
+.qa-cut-lead {
+  color: var(--warn, #9a5b1e);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.qa-cut-rest {
+  margin-top: 2px;
+  color: var(--text-2, #6b5d57);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* 「年份/地区是替你补的」：范围条下面一行小字，浅但不是警告色。 */
+.qa-scope-assumed {
+  margin-top: 6px;
+  color: var(--text-3, #746760);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
 /* ── 对应原文 ── */
 .qa-source {
   margin-top: 12px;

@@ -299,7 +299,23 @@
         <view class="tt2-messages">
           <view wx:for="{{assistantMessages}}" wx:key="index" class="tt2-message {{item.role === 'user' ? 'user' : 'ai'}} {{item.role === 'assistant' ? 'qa-answer' : ''}}">{{item.text}}</view>
         </view>
+        <view class="tt2-cut" wx:if="{{assistantTruncated}}">
+          <view class="tt2-cut-lead">回答可能不完整，可点重试</view>
+          <!-- 第三行照设计图 01 收口：说明文字搬进 .tt2-cut-why，与「重试 ›」同一行两端对齐。
+               选「搬文字」而不是「删空 .tt2-cut-why、让 .tt2-cut-rest 与重试并排」：说明文字本来就在
+               .tt2-cut-why 的位置上（设计图 01 第 52 行），搬过去只动一行文本，类名与层级立刻和已对齐的
+               部门问答（.qa-cut-why + .qa-cut-foot）逐条同构；反过来改则要新造行内排版、两套 cut 的类名对不上。
+               另：设计图 01 把这条画在气泡里，这里是气泡外的兄弟节点（气泡由 wx:for 渲染，搬进去是结构改动），
+               差异与是否需要搬家记在 docs/design/ai-truncation-20261129/README.md「待拍板项」6。 -->
+          <view class="tt2-cut-foot">
+            <text class="tt2-cut-why">上面是这次已经写出来的部分</text>
+            <view id="assistant-retry" class="tt2-cut-retry" hover-class="pressed" bindtap="onAssistantRetry">重试 ›</view>
+          </view>
+        </view>
         <view wx:if="{{assistantError !== ''}}" class="tt2-warn">{{assistantError}}</view>
+        <!-- 失败后的重试入口（设计图 ai-truncation/04 对照表）：等不到回答值得再试一次，
+             额度用完不给——重试只会得到同一句。复用 onAssistantRetry → sendAssistant。 -->
+        <view id="assistant-fail-retry" class="tt2-fail-retry" wx:if="{{assistantRetryable && assistantError !== ''}}" hover-class="pressed" bindtap="onAssistantRetry">重试上一条 ›</view>
         <view id="assistant-safety-note" class="tt2-warn" wx:if="{{assistantSafetyNote !== ''}}">{{assistantSafetyNote}}</view>
         <view class="tt2-cap" wx:if="{{assistantCapWarning !== ''}}">{{assistantCapWarning}}</view>
 

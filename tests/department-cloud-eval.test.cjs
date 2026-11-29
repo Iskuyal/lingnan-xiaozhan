@@ -238,3 +238,86 @@ test('采集90秒仍无回调按产品75秒超时重放，原始云耗时和费�
   assert.equal(row.usage, null);
   assert.equal(row.displayTurn, null);
 });
+
+test('部门首评：每题按 expectedDepartmentId 发起，报告标明部门限定口径', () => {
+  withBank(bank => {
+    bank.questions[0].expectedDepartmentId = 'young-volunteers';
+    bank.questions[0].sourceRefs = [{ departmentId: 'young-volunteers', field: 'unitNote', value: '设主席团及职能部门 4 个，建有“红小荔”志愿服务队。' }];
+  }, file => {
+    const result = spawnSync(process.execPath, ['scripts/eval-department-cloud.cjs', '--plan', `--questions=${file}`], { cwd: root, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.departmentScoped, true);
+    assert.match(report.departmentScopeNote, /expectedDepartmentId/u);
+    assert.match(report.proofBoundary, /部门限定/u);
+    assert.equal(report.rows[0].event.departmentId, 'young-volunteers');
+    assert.equal(report.rows[1].event.departmentId, 'student-union');
+    for (const row of report.rows) assert.equal(row.event.departmentId, row.expectedDepartmentId);
+  });
+});
+
+test('部门问答事件：不传部门 id 时仍不写 departmentId 键，旧事件形状逐字节不变', () => {
+  const qa = require('../dist/pages/departments/qa.js');
+  const history = () => [{ role: 'user', text: '校学生会最近有什么活动？' }];
+  for (const event of [qa.qaChatEvent(history()), qa.qaChatEvent(history(), '')]) {
+    assert.equal('departmentId' in event, false, '旧调用方的事件形状必须不变');
+    assert.equal(event.feature, 'department-qa');
+    assert.equal(event.action, 'chat');
+  }
+  assert.equal(qa.qaChatEvent(history(), 'student-union').departmentId, 'student-union');
+});
+
+test('追问结果落盘分层耗时、截断与阶段；超时或传输失败保留未知而不是0', () => {
+  const qa = require('../dist/pages/departments/qa.js');
+  const timings = { modelMs: 2800, inputSafetyMs: 40, outputSafetyMs: 60, citationMs: 12, accountingMs: 30, modelNetworkMs: 2700 };
+  const row = { q: '校学生会近期动态？', expectedDepartmentId: 'student-union' };
+  evaluator.applyResult(row, { elapsedMs: 3200, result: { ok: true, text: '回答', safety: { checked: true }, elapsedMs: 3000, timings, truncated: true, stage: '' } }, qa);
+  assert.deepEqual(row.serverTimings, timings);
+  assert.equal(row.truncated, true);
+  assert.equal(row.stage, '');
+  assert.equal(row.serverElapsedMs, 3000);
+
+  const failed = { q: '校学生会近期动态？', expectedDepartmentId: 'student-union' };
+  evaluator.applyResult(failed, { elapsedMs: 900, result: { ok: false, failureClass: 'model_error', message: '模型失败', stage: 'model' } }, qa);
+  assert.equal(failed.serverTimings, null);
+  assert.equal(failed.truncated, false);
+  assert.equal(failed.stage, 'model');
+
+  const broken = { q: '校学生会近期动态？', expectedDepartmentId: 'student-union' };
+  evaluator.applyResult(broken, { error: 'bridge failure', elapsedMs: null }, qa);
+  assert.equal(broken.serverTimings, null);
+  assert.equal(broken.truncated, false);
+  assert.equal(broken.stage, '');
+});
+
+test('分层耗时分位数按最近秩法计算，只统计真实返回的成功行', () => {
+  const rows = [
+    { done: true, result: { ok: true }, clientElapsedMs: 100, serverElapsedMs: 90, serverTimings: { modelMs: 60, citationMs: 5 } },
+    { done: true, result: { ok: true }, clientElapsedMs: 200, serverElapsedMs: 180, serverTimings: { modelMs: 150 } },
+    { done: true, result: { ok: true }, clientElapsedMs: 300, serverElapsedMs: 250, serverTimings: { modelMs: 200, accountingMs: 3 } },
+    { done: true, result: { ok: true }, clientElapsedMs: 400, serverElapsedMs: 380, serverTimings: null },
+    { done: false, result: { ok: false, failureClass: 'model_error' }, clientElapsedMs: 5000, serverElapsedMs: 4900, serverTimings: { modelMs: 4000 } },
+    { done: false, result: null, clientElapsedMs: null, serverElapsedMs: null, serverTimings: null },
+  ];
+  const summary = evaluator.summarizeLatency(rows);
+  assert.equal(summary.sampleRows, 4);
+  assert.deepEqual(summary.clientElapsedMs, { n: 4, p50: 200, p95: 400, max: 400 });
+  assert.deepEqual(summary.serverElapsedMs, { n: 4, p50: 180, p95: 380, max: 380 });
+  assert.deepEqual(summary.timings.modelMs, { n: 3, p50: 150, p95: 200 });
+  assert.deepEqual(summary.timings.citationMs, { n: 1, p50: 5, p95: 5 });
+  assert.deepEqual(summary.timings.accountingMs, { n: 1, p50: 3, p95: 3 });
+  assert.equal(summary.timings.modelMs.p95, 200, '只失败行的4000ms不得抬高分层耗时');
+});
+
+test('分层耗时没有成功样本时保留未知，不填0', () => {
+  const empty = { n: 0, p50: null, p95: null, max: null };
+  const noSample = evaluator.summarizeLatency([
+    { done: false, result: null, clientElapsedMs: null, serverElapsedMs: null, serverTimings: null },
+    { done: false, result: { ok: false }, clientElapsedMs: 75000, serverElapsedMs: 74000, serverTimings: { modelMs: 60000 } },
+  ]);
+  assert.equal(noSample.sampleRows, 0);
+  assert.deepEqual(noSample.clientElapsedMs, empty);
+  assert.deepEqual(noSample.serverElapsedMs, empty);
+  assert.deepEqual(noSample.timings, {});
+  assert.deepEqual(evaluator.summarizeLatency([]), { sampleRows: 0, clientElapsedMs: empty, serverElapsedMs: empty, timings: {} });
+});

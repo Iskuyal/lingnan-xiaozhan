@@ -73,13 +73,37 @@ export interface RagIndex {
   idf: Map<string, number>;
 }
 
-const indexCache = new WeakMap<DepartmentActivityCorpus, { docs: ActivityDoc[]; index: RagIndex }>();
+/**
+ * 索引缓存：外层按语料对象，内层按部门分键。
+ *
+ * 分键是必须的：同一份语料既会被「部门限定」的问答用（只用某部门的动态），
+ * 也会被不限定的问答用（全部动态）。共用一条缓存会让两种调用互相串味——
+ * 先限定后不限定就会拿到少了一半的结果，而且看不出来。
+ *
+ * 内层 Map 的键数量上限**依赖调用方的守卫**：这里只按 departmentId 分键，不校验它是否存在。
+ * 未知部门在 index.ts 的部门检索块里已被拒绝（不进本函数），所以键的数量最多是
+ * 「corpus 里实际存在的部门数 + 1（不限定）」。若将来放开那条守卫，这里要改成
+ * 有界缓存，否则任意 departmentId 都能长期占据一条索引（每条都是整份文档的二元组）。
+ */
+const indexCache = new WeakMap<DepartmentActivityCorpus, Map<string, { docs: ActivityDoc[]; index: RagIndex }>>();
 
-function indexedCorpus(corpus: DepartmentActivityCorpus): { docs: ActivityDoc[]; index: RagIndex } {
-  const cached = indexCache.get(corpus);
+/** 过滤键：空串表示不限定（全部部门），其余按部门 id 分键。 */
+function cacheKey(departmentId: string | undefined): string {
+  return departmentId === undefined || departmentId === '' ? '' : `department:${departmentId}`;
+}
+
+function indexedCorpus(corpus: DepartmentActivityCorpus, departmentId: string | undefined): { docs: ActivityDoc[]; index: RagIndex } {
+  let byDepartment = indexCache.get(corpus);
+  if (byDepartment === undefined) {
+    byDepartment = new Map();
+    indexCache.set(corpus, byDepartment);
+  }
+  const key = cacheKey(departmentId);
+  const cached = byDepartment.get(key);
   if (cached !== undefined) return cached;
-  const result = { docs: documentsOf(corpus), index: buildIndex(corpus) };
-  indexCache.set(corpus, result);
+  const docs = documentsOf(corpus, departmentId);
+  const result = { docs, index: indexOf(docs) };
+  byDepartment.set(key, result);
   return result;
 }
 
@@ -100,10 +124,16 @@ function bigrams(text: string): Set<string> {
   return grams;
 }
 
-/** 语料里的检索单元：每活动一篇，索引文本带部门名（开放问题也能命中）。 */
-export function documentsOf(corpus: DepartmentActivityCorpus): ActivityDoc[] {
+/**
+ * 语料里的检索单元：每活动一篇，索引文本带部门名（开放问题也能命中）。
+ *
+ * departmentId 可选：给了就只取该部门的动态，用于「问哪个部门就只引用哪个部门」。
+ * 不传（或不传空串）时行为与以前完全一致——部门列表页的通用问答要跨部门检索。
+ */
+export function documentsOf(corpus: DepartmentActivityCorpus, departmentId?: string): ActivityDoc[] {
   const docs: ActivityDoc[] = [];
   for (const department of corpus.departments) {
+    if (departmentId !== undefined && departmentId !== '' && department.id !== departmentId) continue;
     for (const activity of department.activities) {
       docs.push({
         departmentId: department.id,
@@ -118,8 +148,12 @@ export function documentsOf(corpus: DepartmentActivityCorpus): ActivityDoc[] {
 }
 
 /** 预建倒排与 idf；语料不变时只建一次（模块加载时由调用方缓存）。 */
-export function buildIndex(corpus: DepartmentActivityCorpus): RagIndex {
-  const docs = documentsOf(corpus);
+export function buildIndex(corpus: DepartmentActivityCorpus, departmentId?: string): RagIndex {
+  return indexOf(documentsOf(corpus, departmentId));
+}
+
+/** 由已选定的文档集合建倒排与 idf（全量与按部门限定共用这一处）。 */
+function indexOf(docs: ActivityDoc[]): RagIndex {
   const docGrams = docs.map((doc) => bigrams(`${doc.departmentName} ${doc.title}`));
   const df = new Map<string, number>();
   for (const grams of docGrams) {
@@ -144,15 +178,21 @@ export function score(index: RagIndex, question: string): { index: number; score
   return scored.sort((a, b) => b.score - a.score);
 }
 
-/** 检索 top-k 条动态；无 bigram 重合（分数为 0）的条目不算命中，返回空数组而不是硬塞。 */
+/**
+ * 检索 top-k 条动态；无 bigram 重合（分数为 0）的条目不算命中，返回空数组而不是硬塞。
+ *
+ * departmentId 可选：给了就只在该部门的动态里打分，命中与 citations 不可能跨部门。
+ * 该部门不存在时返回空数组（调用方据此判断「语料里没有这个部门」），**不降级成全校检索**。
+ */
 export function retrieveActivities(
   corpus: DepartmentActivityCorpus,
   query: string,
   k: number,
+  departmentId?: string,
 ): ActivityHit[] {
   const trimmed = query.trim();
   if (trimmed === '' || corpus.departments.length === 0) return [];
-  const { index, docs } = indexedCorpus(corpus);
+  const { index, docs } = indexedCorpus(corpus, departmentId);
   const ranking = score(index, trimmed);
   const hits: ActivityHit[] = [];
   for (const row of ranking) {
@@ -206,7 +246,8 @@ export function buildActivityContext(
   corpus: DepartmentActivityCorpus,
   query: string,
   k: number,
+  departmentId?: string,
 ): ActivityContext {
-  const hits = retrieveActivities(corpus, query, k);
+  const hits = retrieveActivities(corpus, query, k, departmentId);
   return { injectedText: injectedTextFor(hits), hits, citations: hits };
 }

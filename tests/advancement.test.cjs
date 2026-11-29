@@ -111,17 +111,47 @@ test('空问题与无关问题：不硬答', () => {
   assert.equal(advancement.ask('校园卡在哪里补办？').behavior, 'refuse');
 });
 
-test('适用范围：年份简写、缺失范围、异省与冲突年份都不能用广东 2026 年资料硬答', () => {
+test('适用范围：异省与未收录年份不硬答，缺年份或地区按语料默认回答，多年份并列仍澄清', () => {
   for (const q of ['2027专升本什么时候报名？', '2025普通专升本什么时候报名？', '2026年湖南普通专升本什么时候报名？', '2026广东和湖南普通专升本报名时间一样吗？']) {
     const result = advancement.ask(q);
     assert.equal(result.behavior, 'refuse', q);
     assert.equal(result.citations.length, 0);
   }
-  for (const q of ['普通专升本什么时候报名？', '2026专升本什么时候报名？', '广东普通专升本什么时候报名？', '2026和2027年广东普通专升本什么时候报名？']) {
-    const result = advancement.ask(q);
-    assert.equal(result.behavior, 'clarify', q);
-    assert.equal(result.citations.length, 0);
+  // 缺年份 / 缺地区不再反问：契约改成按语料默认，并把「这是默认出来的」标出来
+  // （docs/evidence/national-2026-12/fix-plan-20261129.md 第 3 条）。
+  const latestYear = advancement.coveredYears('ordinary_专升本').slice(-1)[0];
+  assert.equal(typeof latestYear, 'number', '普通专升本要有收录年份，否则默认值无从谈起');
+  const defaults = advancement.ask('普通专升本什么时候报名？');
+  assert.equal(defaults.behavior, 'answer', `没写范围不该再反问：${defaults.answer}`);
+  assert.equal(defaults.assumedYear, true, '年份是默认出来的，要能被识别');
+  assert.equal(defaults.assumedRegion, true, '地区是默认出来的，要能被识别');
+  assert.equal(defaults.resolvedScope.year, latestYear, '未写年份要落在该类别最新收录年份，不能凭空造年份');
+  assert.equal(defaults.resolvedScope.region, '广东省', '未写地区只能默认广东省');
+  assert.ok(defaults.citations.length > 0, '默认范围也要有真实出处');
+  for (const citation of defaults.citations) {
+    assert.equal(citation.applicableRegion, '广东省');
+    assert.ok(
+      citation.applicableYear === latestYear || citation.applicableYear === 0,
+      `出处年份必须是 ${latestYear} 或通用段落（0）：${citation.applicableYear}`,
+    );
   }
+  // 只缺一个维度时只默认那一个维度；问题里写明的值照旧，不许被默认值盖掉。
+  const yearOnly = advancement.ask('2026专升本什么时候报名？');
+  assert.equal(yearOnly.behavior, 'answer');
+  assert.notEqual(yearOnly.assumedYear, true, '年份是问题里写明的，不算默认');
+  assert.equal(yearOnly.assumedRegion, true);
+  assert.equal(yearOnly.resolvedScope.year, 2026);
+  const regionOnly = advancement.ask('广东普通专升本什么时候报名？');
+  assert.equal(regionOnly.behavior, 'answer');
+  assert.equal(regionOnly.assumedYear, true);
+  assert.notEqual(regionOnly.assumedRegion, true, '地区是问题里写明的，不算默认');
+  assert.equal(regionOnly.resolvedScope.year, latestYear);
+  assert.equal(regionOnly.resolvedScope.region, '广东省');
+  // 契约里唯一还要澄清的「范围没说清」：问题自带多个年份且没选定。
+  const twoYears = advancement.ask('2026和2027年广东普通专升本什么时候报名？');
+  assert.equal(twoYears.behavior, 'clarify');
+  assert.equal(twoYears.citations.length, 0);
+  assert.deepEqual(Array.from(twoYears.choices), ['2026 年', '2027 年'], '多年份要给年份选项，不能自己挑一个');
   assert.equal(advancement.ask('2026广东普通专升本什么时候报名？').behavior, 'answer');
 });
 
@@ -215,19 +245,28 @@ test('问答页：澄清保留原问题，新题清空旧选择，并可复制�
   assert.equal(page.data.result.behavior, 'answer');
   assert.equal(page.data.asked, '2026年广东普通专升本什么时候网上预报名？');
 
+  // 这道示例题在新契约下直接回答：年份与地区按语料默认，答案本身就是「三个部分」那段原文。
   page.onExample({ currentTarget: { dataset: { value: '转段考核包括哪几个部分？' } } });
-  assert.equal(page.data.result.behavior, 'clarify');
+  assert.equal(page.data.result.behavior, 'answer', '示例题不再先反问年份地区');
+  assert.equal(page.data.result.assumedYear, true, '默认出来的年份要能被页面识别');
+  assert.equal(page.data.result.assumedRegion, true);
+  assert.equal(page.data.result.resolvedScope.category, 'segmented_三二分段专升本转段');
+  assert.match(page.data.result.answer, /三个部分/);
+  // 已经是答案的结果不再接受范围选择（选择只对澄清结果生效），点旧选项不许改掉这屏内容。
+  const beforeChoice = page.data.result;
   page.onChoice({ currentTarget: { dataset: { value: '2026 年广东省' } } });
-  assert.equal(page.data.result.behavior, 'answer');
+  assert.equal(page.data.result, beforeChoice, '非澄清结果不吃范围选择');
   assert.match(page.data.result.answer, /三个部分/);
 
   page.onExample({ currentTarget: { dataset: { value: '三二分段报名是1月12日开始吗？' } } });
-  assert.equal(page.data.result.behavior, 'clarify');
+  assert.equal(page.data.result.behavior, 'clarify', '两类考试同时命中，类别仍要澄清');
   page.onChoice({ currentTarget: { dataset: { value: '三二分段专升本转段（高职升本科）' } } });
   assert.equal(page.data.question, '三二分段报名是1月12日开始吗？');
-  assert.equal(page.data.result.behavior, 'clarify', '类别确定后仍需确认年份地区');
-  page.onChoice({ currentTarget: { dataset: { value: '2026 年广东省' } } });
-  assert.equal(page.data.result.behavior, 'answer', '澄清后重问应当给出原文摘录');
+  assert.equal(page.data.asked, '三二分段报名是1月12日开始吗？', '保留原问题');
+  assert.equal(page.data.result.behavior, 'answer', '类别确定后按语料默认年份地区直接回答，不再二次反问');
+  assert.equal(page.data.result.assumedYear, true, '类别定下来之后年份仍是默认值，必须标出来');
+  assert.equal(page.data.result.assumedRegion, true);
+  assert.equal(page.data.result.resolvedScope.category, 'segmented_三二分段专升本转段');
 
   page.onCopySource({ currentTarget: { dataset: { url: page.data.result.citations[0].sourceUrl } } });
   assert.equal(calls.clipboard.length, 1);
@@ -236,10 +275,24 @@ test('问答页：澄清保留原问题，新题清空旧选择，并可复制�
   // 新问题清空上一题范围；比较题选择后不再循环分类。
   page.onExample({ currentTarget: { dataset: { value: '专升本和三二分段转段有什么区别？' } } });
   page.onChoice({ currentTarget: { dataset: { value: '普通专升本（专科毕业生统考）' } } });
-  assert.equal(page.data.result.behavior, 'clarify', '新题不沿用上一题年份地区');
-  page.onChoice({ currentTarget: { dataset: { value: '2026 年广东省' } } });
   assert.equal(page.data.result.behavior, 'answer');
+  assert.equal(page.data.result.resolvedScope.category, 'ordinary_专升本');
+  assert.equal(page.data.result.assumedYear, true);
   assert.equal(page.data.asked, '专升本和三二分段转段有什么区别？');
+
+  // 新题不沿用上一题的范围：先用「多年份」澄清把页面停在显式 2026 年上，再换一道示例题，
+  // 新结果必须重新落回默认（两个 assumed 标记都在），而不是继承上一题的 2026。
+  page.ask('2026和2027年广东普通专升本什么时候报名？');
+  assert.equal(page.data.result.behavior, 'clarify');
+  page.onChoice({ currentTarget: { dataset: { value: '2026 年' } } });
+  assert.equal(page.data.result.behavior, 'answer');
+  assert.equal(page.data.result.resolvedScope.year, 2026);
+  assert.notEqual(page.data.result.assumedYear, true, '选定的年份不算默认');
+  page.onExample({ currentTarget: { dataset: { value: '转段考核包括哪几个部分？' } } });
+  assert.equal(page.data.result.behavior, 'answer');
+  assert.equal(page.data.result.assumedYear, true, '新题不能沿用上一题选定的年份');
+  assert.equal(page.data.result.assumedRegion, true, '新题不能沿用上一题选定的地区');
+  assert.equal(page.data.asked, '转段考核包括哪几个部分？');
   page.onExample({ currentTarget: { dataset: { value: '三二分段报名是1月12日开始吗？' } } });
   page.onChoice({ currentTarget: { dataset: { value: '中高职贯通三二分段（中职升高职）' } } });
   assert.equal(page.data.result.behavior, 'refuse');

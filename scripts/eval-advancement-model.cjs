@@ -195,6 +195,8 @@ function summarizeCall(state) {
     warnings: Array.isArray(result.warnings) ? result.warnings : [],
     safety: result.safety ?? null,
     timings: result.timings ?? null,
+    truncated: result.truncated === true,
+    stage: typeof result.stage === 'string' ? result.stage : '',
     advancement: advancement === null
       ? null
       : {

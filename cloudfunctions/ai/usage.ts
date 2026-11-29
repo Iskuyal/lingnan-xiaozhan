@@ -420,6 +420,8 @@ export function assertWithinCap(summary: UsageSummary): void {
   fail(
     'quota_exhausted',
     '本月 AI 总成本已达上限；维护者可通过专用用量接口核对。',
+    // 这里就是「本月额度」本身，阶段直接写明，不依赖 failureResponse 的兜底。
+    { stage: 'quota' },
   );
 }
 

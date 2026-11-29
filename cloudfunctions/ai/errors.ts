@@ -7,7 +7,7 @@
  * 文案默认值写在代码里，但每一项都可以由云函数环境变量覆盖——
  * 措辞是负责人的决定，改措辞不该改代码（见 docs/development/cloud/ai.md 的环境变量表）。
  */
-import { FailureClass } from './types';
+import { AiFailureStage, FailureClass } from './types';
 
 const DEFAULT_MESSAGES: Record<FailureClass, string> = {
   model_unavailable: 'AI 模型暂时不可用或响应超时，请稍后重试；已保存的课表与部门资料仍可正常查看。',
@@ -111,13 +111,38 @@ export class AiFailure extends Error {
    * 调用方据此给出可重试措辞，内容安全层据此把「检测超时」与「检测配置错误」分开。
    */
   readonly timedOut: boolean;
+  /**
+   * 失败发生在哪一段流水线（短代码，见 types.ts 的 AiFailureStage）。
+   *
+   * failureClass 说「为什么失败」，stage 说「哪一步失败」：同样是 invalid_request，
+   * 输入太长该让用户精简历史，图片走错动作该让客户端改调用，升学段落对不上该提示换问法——
+   * 没有阶段就只能给出同一条泛化文案。
+   */
+  readonly stage: AiFailureStage;
 
-  constructor(failureClass: FailureClass, detail = '', options: { message?: string; timedOut?: boolean } = {}) {
+  constructor(
+    failureClass: FailureClass,
+    detail = '',
+    options: { message?: string; timedOut?: boolean; stage?: AiFailureStage } = {},
+  ) {
     super(options.message === undefined ? messageFor(failureClass) : options.message);
     this.name = 'AiFailure';
     this.failureClass = failureClass;
     this.detail = detail;
     this.timedOut = options.timedOut === true;
+    this.stage = options.stage === undefined ? '' : options.stage;
+  }
+
+  /**
+   * @internal 就地补写阶段，只给本文件里的兜底/补阶段辅助用。
+   *
+   * 就地写而不是返回新对象：子类（`ModelResponseFailure`）还带着已计费的 usage 与耗时，
+   * 克隆成普通 AiFailure 会把这些证据一起丢掉——账单里那一段 token 就凭空消失了。
+   * 阶段只影响归类，不改变错误语义，所以按「补一个字段」处理。
+   */
+  stampStage(stage: AiFailureStage): AiFailure {
+    (this as { stage: AiFailureStage }).stage = stage;
+    return this;
   }
 }
 
@@ -125,19 +150,64 @@ export class AiFailure extends Error {
  * 抛出一个分类失败。`detail` 面向维护者，可以包含服务端错误文本（密钥在外层统一剔除）；
  * `options.message` 覆盖默认文案——分类不变，只是把「下一步怎么做」写得更具体。
  */
-export function fail(failureClass: FailureClass, detail = '', options: { message?: string } = {}): never {
+export function fail(
+  failureClass: FailureClass,
+  detail = '',
+  options: { message?: string; stage?: AiFailureStage } = {},
+): never {
   throw new AiFailure(failureClass, detail, options);
 }
 
-/** 抛出一个由超时引起的分类失败（同一个类，但带上可重试标记）。 */
-export function failTimeout(failureClass: FailureClass, detail = ''): never {
-  throw new AiFailure(failureClass, detail, { timedOut: true });
+/**
+ * 抛出一个由超时引起的分类失败（同一个类，但带上可重试标记）。
+ *
+ * stage 可选，保持既有两参数调用不变；内容安全层的检测超时由调用点再补阶段。
+ */
+export function failTimeout(failureClass: FailureClass, detail = '', stage: AiFailureStage = ''): never {
+  throw new AiFailure(failureClass, detail, { timedOut: true, stage });
+}
+
+/** 补阶段的统一入口：转一次方法调用，避免每条链路各自做类型断言。 */
+function stampStage(failure: AiFailure, stage: AiFailureStage): AiFailure {
+  return failure.stampStage(stage);
+}
+
+/**
+ * 按失败分类兜底的阶段。
+ *
+ * 只兜底「分类本身就等价于某个阶段」的两类：额度用尽 ⇒ quota、出处校验 ⇒ citation。
+ * 其余保持空串而不是猜——宁可调用方拿不到阶段，也不要给一个错的阶段。
+ */
+function defaultStageFor(failureClass: FailureClass): AiFailureStage {
+  if (failureClass === 'quota_exhausted') return 'quota';
+  if (failureClass === 'citation_unverified') return 'citation';
+  return '';
 }
 
 /** 把任意异常收敛成分类失败：非 AiFailure 一律按内部错误处理，调用方拿到的是可处理的错误。 */
 export function toFailure(error: unknown): AiFailure {
   if (error instanceof AiFailure) return error;
   return new AiFailure('internal', describeError(error));
+}
+
+/** 返回带兜底阶段的失败（不覆盖调用点显式给出的阶段）。 */
+export function withDefaultStage(failure: AiFailure): AiFailure {
+  if (failure.stage !== '') return failure;
+  const stage = defaultStageFor(failure.failureClass);
+  if (stage === '') return failure;
+  return stampStage(failure, stage);
+}
+
+/**
+ * 给失败补上阶段（调用点显式给出的阶段优先，不被覆盖）。
+ *
+ * 用于「同一个失败出口被多处复用」的场景：例如模型调用失败的具体分类可能是
+ * model_unavailable / internal，但只要是从 `invokeModel` 抛出来的，阶段都是 model。
+ * 仍然遵守「不猜」的原则——调用点已经写明阶段时原样返回。
+ */
+export function withStage(failure: AiFailure, stage: AiFailureStage): AiFailure {
+  if (failure.stage !== '') return failure;
+  return stampStage(failure, stage);
 }
 
 /** 从各种异常形状里取一句可读的描述（兼容云函数的 errMsg 风格）。 */

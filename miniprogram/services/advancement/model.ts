@@ -13,6 +13,7 @@
  * 因此用户看到的三种形态：模型解释（带引用）/ 模型说无法核实 / 原文摘录降级。
  */
 import {
+  ADVANCEMENT_QA_FEATURE as AI_ADVANCEMENT_QA_FEATURE,
   AdvancementCallReport,
   AiCallResult,
   chatEvent,
@@ -21,8 +22,13 @@ import {
 } from '../ai';
 import { AskResult, Citation, ResolvedScope } from './index';
 
-/** 与云函数 `ADVANCEMENT_QA_FEATURE` 同名（跨包有意复制，项目惯例同 FAILURE_CLASSES）。 */
-export const ADVANCEMENT_QA_FEATURE = 'advancement-qa';
+/**
+ * 与云函数 `ADVANCEMENT_QA_FEATURE` 同名（跨包有意复制，项目惯例同 FAILURE_CLASSES）。
+ *
+ * 取值集中在 `services/ai.ts`（截断提示按 feature 分流要用同一个字面量），这里只转出，
+ * 页面与测试的引用路径不变。
+ */
+export const ADVANCEMENT_QA_FEATURE = AI_ADVANCEMENT_QA_FEATURE;
 
 /** 2026-10-30负责人确认：为推理和完整原句留1200 token；等待时延仍单独验收。 */
 export const ADVANCEMENT_MAX_TOKENS = 1200;
@@ -61,6 +67,14 @@ export interface ModelOutcome {
 
 /** 降级时的那句说明：主文本已经是原文摘录，这里只说清「为什么没用上模型」。 */
 export const FALLBACK_SUFFIX = '下面是检索到的官方原文（未改写），可以自己核对。';
+
+/**
+ * 模型解释被单次输出上限截断时的说明。
+ *
+ * 上屏的是**官方原文摘录**（本地已有，完整），所以这句只说清「为什么没用上模型」，
+ * 不说「核不到出处」——那是另一类问题，混在一起会让学生以为原文有问题。
+ */
+export const TRUNCATED_NOTE = 'AI 归纳的回答不完整，以下为官方原文';
 
 /** 模型拒答时的说明。 */
 export const REFUSED_NOTE = '模型看过检索到的原文后仍表示无法核实，下面是这些原文，请自行核对。';
@@ -154,6 +168,12 @@ export function modelOutcome(input: {
       violations: [],
     };
   }
+  // 截断的回答不是完整结论：即使服务端核过出处，也不把半句话当答案上屏。
+  // 顺序放在 refused 之后、verified 判断之前——拒答形态（模型自己说不出）仍是拒答，
+  // 出处核对不过仍是那条既有文案，只有「本来能上屏的模型解释」被截断才是这一路。
+  if (call.truncated === true) {
+    return fallback(`${TRUNCATED_NOTE}${FALLBACK_SUFFIX}`, report.violations);
+  }
   if (!report.verified) {
     const detail = report.violations.length > 0 ? `（核对点：${report.violations.join('、')}）` : '';
     return fallback(`这条回答没有通过服务端的出处核对${detail}。${FALLBACK_SUFFIX}`, report.violations);
@@ -166,6 +186,30 @@ export function modelOutcome(input: {
     sources: report.sources,
     violations: [],
   };
+}
+
+/**
+ * 「这次是按默认范围检索的」那一句说明。
+ *
+ * 默认值本身要照常返回（否则一句简单的问题就要被反问一次），但**替你补的必须能看见**：
+ * 学生以为问的是今年的政策、实际答的是语料里最新的那一年，是会误事的。
+ * 两个维度都没写时不重复念两遍，合成一句；都写全了就返回空串（不占版面）。
+ */
+export function scopeAssumedNoteOf(result: AskResult | null): string {
+  if (result === null) return '';
+  const scope = result.resolvedScope;
+  if (scope === undefined) return '';
+  const assumedYear = result.assumedYear === true;
+  const assumedRegion = result.assumedRegion === true;
+  if (!assumedYear && !assumedRegion) return '';
+  const parts: string[] = [];
+  if (scope.year > 0) parts.push(`${scope.year} 年`);
+  if (scope.region !== '') parts.push(scope.region);
+  const target = parts.join('、');
+  const missing = assumedYear && assumedRegion
+    ? '没写年份和地区'
+    : assumedYear ? '没写年份' : '没写地区';
+  return `${missing}，已按 ${target} 的收录资料检索`;
 }
 
 /** 供测试与页面共用：这条提问会不会触发模型调用。 */

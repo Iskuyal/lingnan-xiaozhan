@@ -392,6 +392,19 @@
 .tt2-message.user { margin-left: 28px; background: #fff0ef; border-radius: 14px 14px 4px 14px; }
 .tt2-warn { margin: 8px 0; padding: 10px 12px; border-radius: 9px; background: #fff5e8; color: #83501e; font-size: 12px; line-height: 1.75; }
 .tt2-cap { margin: 6px 0; color: #865e17; font-size: 11px; line-height: 1.7; }
+/* 回答被截断：正文照旧上屏，另给一条说明与重试。与 tt2-warn 同尺寸、左侧一道琥珀竖线。
+   lead / foot 两行、foot 的 2px 行距、retry 的 0 2px 内边距、主句不加字重，均按设计图 01
+   （docs/design/ai-truncation-20261129/01-timetable-truncated.html 第 22–26 行）。
+   仍与本图不一致的只有本条的上下外边距，理由与拍板入口见该目录 README「待拍板项」第 5 条。 */
+.tt2-cut { margin: 8px 0; padding: 9px 11px; border: 1px solid var(--warn-line, rgba(214,160,90,0.55)); border-left: 3px solid #c68a32; border-radius: 3px; background: var(--warn-soft, rgba(255,244,228,0.86)); }
+/* 主句不写字重：设计图 01 的 .cut-text 与部门问答的 .qa-cut-text 都没有字重声明，条内唯一的 700 留给可点的重试键。 */
+.tt2-cut-lead { color: var(--warn, #9a5b1e); font-size: 12px; line-height: 1.7; }
+/* .tt2-cut-rest 已删：设计图 01 的截断条只有「lead + foot」两行，说明文字归 .tt2-cut-why（理由见 index.wxml 注释）。 */
+.tt2-cut-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.tt2-cut-why { flex: 1; min-width: 0; color: var(--text-3, #746760); font-size: 10px; line-height: 1.6; }
+.tt2-cut-retry { flex: none; display: flex; align-items: center; min-height: 32px; padding: 0 2px; color: var(--brand-ink, #7a1a12); font-size: 12px; font-weight: 700; line-height: 1.7; }
+/* 失败后的重试入口：和截断提示同一个红色动作色，不给琥珀底，免得抢掉失败说明的位置。 */
+.tt2-fail-retry { display: inline-flex; align-items: center; min-height: 32px; margin: -2px 0 6px; color: var(--brand-ink, #7a1a12); font-size: 12px; font-weight: 700; line-height: 1.7; }
 .tt2-composer { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: #ffffff; border-top: 1px solid #ececef; }
 .tt2-input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid #bfc0c7; border-radius: 10px; background: #ffffff; font-size: 14px; }
 .tt2-send {

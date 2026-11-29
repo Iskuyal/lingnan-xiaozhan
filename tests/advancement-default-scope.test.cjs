@@ -1,0 +1,130 @@
+/**
+ * 升学问答的**默认范围**（docs/evidence/national-2026-12/fix-plan-20261129.md 第 3 条）。
+ *
+ * 现状问题：问题里没显式写年份或地区就一律 clarify，用户问「普通专升本考试科目有哪些」
+ * 也会被反问——语料只有广东省、每个类别只收录有限年份，绝大多数提问的意图是明确的。
+ *
+ * 契约：未写年份 ⇒ 取该类别 coveredYears 里最新的一年并标记 assumedYear；
+ * 未写地区 ⇒ 取广东省（或 scope 显式给的地区）并标记 assumedRegion。
+ * 空问题、类别真歧义、多年份并列、未收录类别/年份/地区、命中语料外的数据仍然澄清或拒答。
+ */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+const ADVANCEMENT = path.resolve('dist/services/advancement/index.js');
+const advancement = require(ADVANCEMENT);
+
+// ---------- 默认值 ----------
+
+test('没写年份与地区：按语料最新年份 + 广东省回答，并标记两个默认值', () => {
+  const result = advancement.ask('普通专升本考试科目有哪些');
+  assert.equal(result.behavior, 'answer', `不该再反问一遍：${result.answer}`);
+  assert.equal(result.assumedYear, true, '年份是默认出来的，要能被识别');
+  assert.equal(result.assumedRegion, true, '地区是默认出来的，要能被识别');
+  assert.equal(result.resolvedScope.region, '广东省');
+  assert.equal(result.resolvedScope.category, 'ordinary_专升本');
+  // 语料里普通专升本只收录 2026 年，defaults 必须落在最新一年，不能凭空造年份。
+  assert.equal(result.resolvedScope.year, 2026, '未写年份时取该类别最新收录年份');
+  assert.ok(result.citations.length > 0, '默认范围也要有真实出处');
+  for (const citation of result.citations) {
+    assert.equal(citation.applicableRegion, '广东省', '默认地区只能是广东省');
+  }
+});
+
+test('只写了年份：年份不被默认值覆盖，地区才标记默认', () => {
+  const result = advancement.ask('2026年普通专升本什么时候网上预报名？');
+  assert.equal(result.behavior, 'answer', `显式年份应直接回答：${result.answer}`);
+  assert.equal(result.resolvedScope.year, 2026);
+  assert.notEqual(result.assumedYear, true, '显式年份不该被标记成默认');
+  assert.equal(result.assumedRegion, true);
+});
+
+test('年份与地区都写了：不产生任何默认标记', () => {
+  const result = advancement.ask('2026年广东普通专升本网上缴费什么时候截止？');
+  assert.equal(result.behavior, 'answer');
+  assert.notEqual(result.assumedYear, true);
+  assert.notEqual(result.assumedRegion, true);
+});
+
+test('scope 显式给了年份：优先用 scope，而不是语料最新年份', () => {
+  const result = advancement.ask('普通专升本什么时候报名？', 2, { year: 2026, region: '广东省' });
+  assert.equal(result.behavior, 'answer');
+  assert.equal(result.resolvedScope.year, 2026);
+  assert.notEqual(result.assumedYear, true, 'scope 给的年份不算默认');
+  assert.notEqual(result.assumedRegion, true, 'scope 给的地区不算默认');
+});
+
+test('asked 年份不在语料里仍然拒答（默认值不能把未收录年份吞掉）', () => {
+  const result = advancement.ask('2025年广东普通专升本什么时候报名？');
+  assert.equal(result.behavior, 'refuse');
+  assert.match(result.note, /年份未收录/u);
+});
+
+// ---------- 仍然需要澄清 / 拒答 ----------
+
+test('多年份并列仍然澄清', () => {
+  const result = advancement.ask('2026年广东普通专升本和2025年的区别');
+  assert.equal(result.behavior, 'clarify');
+  assert.ok(result.choices.length > 0, '多年份要给年份选项');
+});
+
+test('空问题仍然澄清', () => {
+  assert.equal(advancement.ask('').behavior, 'clarify');
+  assert.equal(advancement.ask('   ').behavior, 'clarify');
+});
+
+test('语料外的数据（分数线）仍然拒答', () => {
+  const result = advancement.ask('2026年广东普通专升本录取分数线是多少？');
+  assert.equal(result.behavior, 'refuse');
+  assert.match(result.note, /语料明确不含/u);
+});
+
+test('类别真歧义仍然澄清（两类的报名时间不同）', () => {
+  const result = advancement.ask('2026年广东普通专升本和三二分段报名日期是什么？');
+  assert.equal(result.behavior, 'clarify');
+});
+
+test('默认发生的检索范围与 resolvedScope 一致：出处都属于该年份与广东省', () => {
+  const result = advancement.ask('普通专升本考试科目有哪些');
+  assert.equal(result.behavior, 'answer');
+  for (const citation of result.citations) {
+    assert.equal(citation.applicableRegion, '广东省');
+    assert.ok(
+      citation.applicableYear === result.resolvedScope.year || citation.applicableYear === 0,
+      `出处年份必须是 ${result.resolvedScope.year} 或通用（0）：${citation.applicableYear}`,
+    );
+  }
+});
+
+// ---------- 回归锁：以前会误澄清、现在必须直接回答的三道题 ----------
+
+test('回归锁：以前被反问年份地区的三道题必须直接回答，默认值与 resolvedScope 一致', () => {
+  const cases = [
+    { question: '普通专升本什么时候报名？', category: 'ordinary_专升本' },
+    { question: '转段考核包括哪几个部分？', category: 'segmented_三二分段专升本转段' },
+    { question: '普通专升本的加分政策是什么？', category: 'ordinary_专升本' },
+  ];
+
+  for (const { question, category } of cases) {
+    const result = advancement.ask(question);
+    assert.equal(result.behavior, 'answer', `这个问题不该再反问：${question}`);
+    assert.equal(result.assumedYear, true, `年份是默认出来的，必须标出来：${question}`);
+    assert.equal(result.assumedRegion, true, `地区是默认出来的，必须标出来：${question}`);
+
+    const latestYear = advancement.coveredYears(category).slice(-1)[0];
+    assert.ok(latestYear, `该类别应有已收录年份：${category}`);
+    assert.equal(result.resolvedScope.category, category, question);
+    assert.equal(result.resolvedScope.year, latestYear, `默认年份要取该类别语料最新的一年：${question}`);
+    assert.equal(result.resolvedScope.region, '广东省', `默认地区只能是语料覆盖的广东省：${question}`);
+
+    assert.ok(result.citations.length > 0, `答案必须有出处：${question}`);
+    for (const citation of result.citations) {
+      assert.equal(citation.applicableRegion, '广东省', `出处地区必须是广东省：${question}`);
+      assert.ok(
+        citation.applicableYear === result.resolvedScope.year || citation.applicableYear === 0,
+        `出处年份必须与默认年份一致或是通用段（0）：${question} / ${citation.applicableYear}`,
+      );
+    }
+  }
+});

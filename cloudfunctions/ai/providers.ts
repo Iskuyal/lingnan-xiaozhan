@@ -33,7 +33,12 @@ export interface ModelCallResult {
 /** 已收到模型响应但正文无效：携带计费信息，禁止返回推理正文。 */
 export class ModelResponseFailure extends AiFailure {
   constructor(failure: AiFailure, readonly usage: TokenUsage | null, readonly elapsedMs: number) {
-    super(failure.failureClass, failure.detail, { message: failure.message, timedOut: failure.timedOut });
+    // 阶段一并带过来：上游已经知道失败发生在模型这一步，重新包一层不该把它丢掉。
+    super(failure.failureClass, failure.detail, {
+      message: failure.message,
+      timedOut: failure.timedOut,
+      stage: failure.stage,
+    });
   }
 }
 
