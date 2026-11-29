@@ -8,6 +8,25 @@
 
 国赛阶段2离线准备完成：[阶段2证据目录](evidence/national-2026-12/README.md)已冻结部门问答14题、升学问答10事实+4守门、课表助手12题、截图识别评测计划（字段准确率≥90%）与三份预算文件；时延口径已冻结（升学端到端≤8秒；部门/课表本轮记录P50/P95，不设拍脑袋硬线）。真实模型调用尚未执行：本机无 WECHAT_DEVTOOLS_CLI_TOKEN 与云环境凭证，按目录前置清单待凭证与真实课表截图就绪后执行。为保证首评可执行，已补 13 条课表冻结快照 [timetable-fixture-20261128.json](evidence/national-2026-12/timetable-fixture-20261128.json)，并把 t02/t05 移到周五 9-10 空档；新增 `scripts/national-preflight.cjs` 与 7 项专项测试，`npm run check:national:static` 通过，全量 1032 项测试、类型检查、构建与文档检查通过。未修改题面刷分、未新增真实AI请求。
 
+## 2026年11月29日 阶段2 定向修复（真实首评仍被凭证阻塞）
+
+同步前置：`git fetch` 成功，`origin/main` = `e8f750c`，与本地 HEAD 差异 0/0，无需对齐。前置五条**全部未满足**，因此真实首评未执行、四项 AI 指标仍待定：本机无 `WECHAT_DEVTOOLS_CLI_TOKEN`、无 `TCB_ENV_ID`/`TCB_SECRET_ID`/`TCB_SECRET_KEY`；`ai` 云函数未做部署回读；用量台账读不到（[`usage-before-20261129.json`](evidence/national-2026-12/usage-before-20261129.json) 如实登记 `accountReadable: false`，不当 strict 预检通过）；仓库内只有一张合成课表图，没有负责人提供的 3 张真实截图。逐项核对见 [`blocked-20261129.md`](evidence/national-2026-12/blocked-20261129.md)，**本轮不宣称任何 AI 指标通过，也不把回归结果当首评**。
+
+在首评被阻塞的前提下，把四类缺陷的代码路径修到可测、并补上此前缺失的接线与仪器（契约见 [`fix-plan-20261129.md`](evidence/national-2026-12/fix-plan-20261129.md)）：
+
+1. **回答不完整**：服务端在 `finish_reason === 'length'` 时置 `truncated` 并附 `output_truncated` 短代码（文本 chat 与 vision 单带/多带三条路径都覆盖），客户端解析出 `truncated` 后三处落点各自给提示与重试（课表助手、部门问答逐条、升学问答降级为官方原文）。
+2. **失败不说差别**：新增十一项失败阶段 `stage`（配额/输入长度/输入安全/图片/模型/输出安全/出处/答辩/预算 + 空串），客户端超时单独标 `client_timeout`；页面按设计图 04 区分「没等到（可重试）」与「额度用完（不给重试）」。**注意：文案仍以服务端 `AI_MSG_*` 为准**，阶段文案只在服务端没给 message 时生效——这条优先级已补契约测试锁定。
+3. **误澄清**：升学问答在问题未写年份时取语料该类别最新收录年份、未写地区时固定广东省，直接回答并带 `assumedYear`/`assumedRegion`，页面在范围标签旁标明这是默认口径；只有空问题、类别真歧义、多年份并列、类别未收录四类仍反问。
+4. **来源越界**：部门检索按 `departmentId` 限定（两级 WeakMap 分键缓存，不传时逐字节等价旧行为），语料没有该部门时 `invalid_request` 且在**模型调用之前**拒绝。接线缺口另修：`qaChatEvent` 原来不接受部门 id，服务端这条分支在产品路径上永远走不到，现由列表页与详情页传入。
+
+评测仪器同步补齐，否则下一轮首评测不到上述修复：`scripts/eval-department-cloud.cjs` 改为按每题的 `expectedDepartmentId` 发起（报告头标 `departmentScoped: true`），两脚本都落盘 `serverTimings`/`truncated`/`stage`，并新增 `summarizeLatency` 只对成功行算 P50/P95（n=0 记 null 不填 0，网络与记账子项不与总耗时相加）。
+
+界面按仓库约定先出设计图：[ai-truncation-20261129](design/ai-truncation-20261129/README.md) 四张 HTML 已渲染 PNG（截断条三处 + 失败文案对照），实现数值与设计图逐条对照后才改代码。课表截断条的四条数值偏差经逐条裁定后三条按图对齐（重试键补 `padding:0 2px`、`foot` 行距 2px、主句去字重），另留两项待负责人拍板：截断条 `margin:8px 0` 未照抄图上 10px（实测外边距折叠后渲染同为 12px，改了也看不见），以及设计图把提示条画在气泡内、实现是气泡外兄弟节点（结构改动）。
+
+验证（主代理独立复跑终态）：`npm test` **1098/1098 通过、0 失败 0 跳过**；`npx tsc --noEmit`（根 + `cloudfunctions` 两个工程）exit 0；`npm run docs:check` 255 篇 / 1686 引用 / 0 错误；`npm run check:national:static` 六项计数通过。本地已分三个提交（`2002a2b` 代码修复、`8554407` 设计图、`1b68400` 文档）；**推送未成功**：`curl https://github.com` 返回 000、`git push` 报连接 443 超时，属本机网络不通，远端仍停在 `e8f750c`。另跑一次端到端探针证明部门限定链路真的变了：同一句能命中多个部门的话，不带 `departmentId` 返回 3 个部门混排、带 `student-union` 收敛到 1 条、带不存在的部门 id 时 HTTP 调用 0 次即 `invalid_request`（[`e2e-department-scope-20261129.md`](evidence/national-2026-12/fixes-20261129/e2e-department-scope-20261129.md)）。
+
+**必须说清的三点边界**：①本轮真实 AI 调用 0 次，所有证据都是桩/离线；②红态由并行子代理在同一窗口实跑，主代理未回滚源码独立复现，证据强度见 [`fixes-20261129/README.md`](evidence/national-2026-12/fixes-20261129/README.md)；③设计 PNG 未经人眼复核（本机模型不接受图像输入），只做了溢出检查与尺寸/字节校验，属已知缺口。另：本轮未触碰 `maxTokens`/`timeoutMs`/`RETRIEVAL_K` 等评分参数，也不改题面，但**旧题集测不到本轮修复**——升学旧题每题都显式传 `{2026, 广东省}`、部门脚本原先不带部门 id，要量化默认范围与跨部门收敛必须另建「未写年份/未写地区」新夹具并与旧 14 题分开报告。
+
 ## 2026年11月27日 国赛冲刺启动
 
 省赛 72 分晋级国赛，团队硬截止 2026-12-17，随后军训。执行计划见[国赛冲刺执行计划](planning/national-2026-12-17-plan.md)，自动化阶段任务已布置：11-28 起每日 08:00 阶段触发（阶段内每日推进，覆盖到 12-17），每次触发先同步远端最新提交再开工，12-17 收尾。基线统一：工作区已重置到远端 `main@ef39d5e`，本地旧 3 个材料提交备份于 `backup/local-20261127` 与 artifacts 补丁/bundle（不入库）；origin 已修正为 `Iskuyal/lingnan-xiaozhan`。本轮离线复跑 1025 项测试、类型检查、构建与文档检查全部通过，无真实 AI 调用、无部署、无赛事提交。

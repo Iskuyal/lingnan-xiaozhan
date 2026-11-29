@@ -1,0 +1,21 @@
+红态留档：误澄清（升学默认范围）
+来源：测试期望更新子代理改动前单跑（主代理未独立复跑）
+
+改动前 miniprogram/services/advancement/index.ts:343-348 的 year === null || region === undefined
+一律走 clarify，因此自然问法必被反问。对应测试「缺年份该反问」在新契约下必须改判：
+
+  tests/advancement.test.cjs          「适用范围」用例：期望 clarify，实际 answer（带 assumedYear / assumedRegion）
+  tests/advancement.test.cjs:219      「转段考核包括哪几个部分？」：期望 clarify，实际 answer
+  tests/advancement-model.test.cjs:286 「换问题后旧模型回答不上屏」：原题不再澄清
+  tests/advancement-model.test.cjs:364 「澄清选项把问题变成答案后走模型」：原题不再澄清
+  tests/ui-v2-c-tools.test.cjs:320    「没有可核对出处时不发模型请求」：原题不再澄清
+
+注意方向：这里「红」不是代码坏了，是**契约变了**。所以处理方式不是让旧期望继续绿，
+而是把意图重新表达成更强的断言：
+- 意图「缺年份该反问」→ 改成断言 answer + assumedYear + assumedRegion +
+  resolvedScope.year === coveredYears(category).slice(-1)[0]（不硬编码 2026）+ region === '广东省'
+  + 每条 citation 的 applicableRegion === '广东省'；
+- 意图「澄清不花额度」→ 换成新契约下仍然 clarify 的题（类别歧义 / 多年份 / OUT_OF_SCOPE / 空问题），
+  保留「clarify 时不发模型请求」这条真实意图。
+
+新增回归锁 tests/advancement-default-scope.test.cjs（10 条）固定三道曾被反问的题干现在必须直接回答。

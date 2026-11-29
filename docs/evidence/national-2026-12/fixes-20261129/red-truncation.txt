@@ -1,0 +1,18 @@
+红态留档：回答不完整（truncated 契约）
+来源：服务端修复子代理改动前单跑 tests/ai-truncation.test.cjs（主代理未独立复跑）
+
+改动前该文件 5 条用例里 4 条失败，都是「字段不存在」而不是「值不对」：
+
+  tests/ai-truncation.test.cjs:86   AssertionError: actual undefined, expected true
+  tests/ai-truncation.test.cjs:118  AssertionError: actual undefined, expected false
+  tests/ai-truncation.test.cjs:138  AssertionError: actual undefined, expected true
+  tests/ai-truncation.test.cjs:157  AssertionError: actual undefined, expected true
+
+即 AiResponse 完全没有 truncated 字段：cloudfunctions/ai/index.ts:953-960 文本 chat 只取 .text、
+丢弃 providers.ts 已返回的 finishReason；vision 单带路径（index.ts:769）同样丢弃。
+
+改后：6 条全绿（原 5 条 + 审查后新增「多带且每带 finish_reason=stop ⇒ truncated===false」负例）。
+同批还补了 probe 分支的 stage === '' 断言。
+
+后续一轮（oracle 审查后）新增的红态：probe 字面量缺 truncated / stage 字段，
+断言 actual undefined ≠ false / ''。

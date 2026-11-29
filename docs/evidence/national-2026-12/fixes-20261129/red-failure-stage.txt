@@ -1,0 +1,21 @@
+红态留档：超时与失败不可归因（stage 契约）
+来源：服务端修复子代理两批改动前单跑（主代理未独立复跑）
+
+第一批（tests/ai-failure-stage.test.cjs，改动前 11 条里多条失败）：
+
+  :46,:57,:66,:84,:99,:109,:119,:135,:155  AssertionError: actual undefined, expected 'quota' / 'input_length' / 'input_safety' / 'image' / 'model' / 'output_safety' / 'citation' / 'defense' / 'budget'
+  :149                                      AssertionError: actual undefined, expected ''
+  :182                                      SyntaxError: "undefined" is not valid JSON
+
+第二批（oracle 审查后扩测，改动前 24 条里 5 条失败）：
+
+  输入文字内容安全不可用      actual ''              expected 'input_safety'   (:206)
+  图片内容安全不可用          actual ''              expected 'image'          (:215)
+  moderateText 命中违规      actual ''              expected 'input_safety'   (:233)
+  moderateImage 命中违规     actual ''              expected 'image'          (:241)
+  stage 取值集合不变量        actual 'input_safety'  expected 'image'          (:350)
+
+最后一条揭示的是真实错配：cloudfunctions/ai/index.ts:1028 的 rejectContent(imageOutcome, 'image')
+只传两个参数，第三个 stage 走默认 'input_safety'，图片违规却报成输入文本安全。
+
+改后：24 条全绿。

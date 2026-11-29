@@ -1,0 +1,17 @@
+红态留档：客户端截断提示与失败阶段文案
+来源：客户端实现子代理改动前单跑（主代理未独立复跑）
+
+  tests/ai-client-truncation.test.cjs:45   AssertionError: actual undefined, expected true
+  tests/ai-client-truncation.test.cjs:54   TypeError: ai.truncationNotice is not a function
+  tests/ai-client-truncation.test.cjs:64   AssertionError: actual undefined, expected 'client_timeout'
+  tests/ai-client-truncation.test.cjs:73   TypeError: ai.failureNotice is not a function
+
+  tests/advancement-model-truncation.test.cjs:101  AssertionError: 截断的回答不能当结论上屏 — actual 'model', expected 'fallback'
+  tests/advancement-model-truncation.test.cjs:125  AssertionError: 截断后落回降级态 — actual 'ready', expected 'fallback'
+  tests/advancement-model-truncation.test.cjs:143  AssertionError: actual 'undefined', expected 'string'
+
+即 AiCallResult 没有 truncated / stage，aiResultOf 不解析它们，modelOutcome 在 verified 通过时
+无条件上屏模型回答——被截断的半句话会被当成完整结论。
+
+改后：10 条全绿；既有 tests/advancement-model.test.cjs 与 tests/ai-flow.test.cjs 未变红，
+证明只新增了截断分支、旧路径零影响。
