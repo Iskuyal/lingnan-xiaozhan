@@ -1,5 +1,51 @@
 # 项目当前状态
 
+## 2026年11月28日 批次2真实云闭环：部署完成并回读一致，首评被内容安全通道 403 阻断
+
+负责人授权后执行真实云闭环。**部署全部完成并通过回读判据**；真实 AI 首评在**内容安全通道**被阻断，
+按止损规则停止。详细现场见[真实云执行记录](evidence/national-2026-12/cloud-real-run-20261128.md)。
+
+**已完成**
+
+1. **回读与备份**：`ai`/`timetable`/`lost-found` 均 Active（60/20/20 秒，Nodejs16.13）；旧包完整下载留档
+   `artifacts/rollback-2026-11-28/`。回读确认**旧线上确实没有批次 1 改动**（无 `moderation.js`/`drafts.js`，
+   `lost-found` 的 `openapi` 为空数组）。
+2. **部署 `ai` + `lost-found`**：严格 `build → npm ci --ignore-scripts --prefix dist/... → deploy`（不加
+   `--remote-npm-install`，装完不再 build）。回读判据全过：根文件**逐字节 22/22、16/16 一致**；
+   锁文件与实际安装**106/106、104/104 零版本差**；批次 1 特征在回读包里逐项确认（`transparency`、
+   `moderation.js`、`drafts.js`、`security.msgSecCheck` 声明）。
+3. **真实用量回填**：小程序端读回当月 94 次调用 / 0.027506 元 / 日余量 60，四份 `usage-before-*.json`
+   置 `READY`；`npm run check:national` **严格预检通过（exit 0）**。
+4. **`transparency` 新动作线上实测可用**，且只返回白名单字段（无 `userKey`、无明细、无个人限额）。
+
+**阻断（非预期审核故障，按止损停止）**
+
+`transparency` 暴露了关键事实：线上 `safetyProvider` 是 **`openai`（第三方审核）**，不是文档默认的 `wechat`。
+`vision` 首评返回：
+
+```text
+内容安全检测不可用：HTTP 403（鉴权失败…）：{"error":{"type":"permission_error","code":"upstream_refused"}}
+… （AI_SAFETY_FAIL_MODE=closed，拒绝调用）
+```
+
+另发一条最小 `chat` 得到**同一个 403**，确认是**全局阻断**而非 vision 特有问题 ⇒ 部门/升学/课表助手
+必然同样失败，继续跑只会重复消耗失败计数。按止损规则：**不重试、不改线上配置、不删失败样本**。
+
+**费用**：`calls` 94→98、`failures` 0→4，`costYuan` **0.027506 元未变**——失败发生在进模型之前，
+**本轮真实付费模型调用 0 次**，无未知费用。
+
+**流程修复（我的执行器缺陷，已修并加断言）**：首跑在第 1 张就失败，原因不在云上——
+① `bands` 没进 `evaluate` 的 payload，automator 序列化后取不到闭包变量抛 ReferenceError，整条链无写回；
+② 记录行只取 `result.detail`，客户端管线失败时现场被丢干净。已改为 `bands` 走 payload、管线加 `started`
+标记、上传/识别错误分开收口、记录新增 `pipelineStage`/`pipelineError`，并加 4 项断言锁死。
+
+**未完成**：三套题集首评（0 题执行）、01–04 屏 AI 界面单账号走查、320px 截图、`lost_found_*` 8 集合
+安全规则核对（CLI 无读规则命令，需控制台或客户端直读实测）。多微信号真机继续为受限未验。
+
+**解除阻断需要负责人决定**：修第三方审核密钥（先在本地 `npm run probe:safety-key` 验证再改线上），
+或 `AI_SAFETY_PROVIDER` 切回 `wechat`（要求小程序端触发，本轮已具备该通道）。`AI_SAFETY_FAIL_MODE=open`
+不建议——文档写明生产不得使用。
+
 ## 2026年11月28日 国赛AI升级批次2（Track C+D）离线就绪，真实调用被 CLI 令牌缺失阻断
 
 按[国赛 AI 升级实施计划](planning/national-ai-upgrade-plan-2026-11-28.md)推进**批次 2（Track C + Track D）**。本轮完成全部**不依赖云环境**的工作并留下可复跑证据；**未发起任何真实付费 AI 调用、未部署云函数、未写云数据库、未推送远端**，`.xls` 原表与任何令牌均未进仓库。

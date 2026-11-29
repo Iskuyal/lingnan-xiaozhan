@@ -74,10 +74,13 @@ test('国赛首评:升学只跑 10 道事实题，守门题不调用模型', () 
   });
 });
 
-test('国赛首评:当前仓库状态下三场景均被前置阻断', () => {
+test('国赛首评:快照无真实用量时三场景均被前置阻断', () => {
   withToken(() => {
+    // 不能断言「仓库当前状态」——快照会随真实回填在 BLOCKED ↔ READY 之间变化。
+    // 这里用占位快照显式构造「没跑过 usage」的情形。
+    const blocked = tempUsage({ status: 'BLOCKED_NO_CREDENTIAL', result: null });
     for (const name of Object.keys(SCENES)) {
-      const { blockers } = preflight(loadScene(name));
+      const { blockers } = preflight(withUsage(loadScene(name), blocked));
       assert.ok(blockers.some((item) => item.includes('尚无真实用量')), `${name}: ${blockers.join('; ')}`);
     }
   });

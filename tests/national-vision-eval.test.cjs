@@ -144,3 +144,27 @@ test('国赛vision首评:评测 feature 名固定，便于按 feature 归集成�
   assert.match(source, /const FEATURE = 'national-vision-eval'/u);
   assert.match(source, /bands: 'auto'/u);
 });
+
+test('国赛vision首评:bands 必须走 evaluate 的 payload，不能闭包引用', () => {
+  // 2026-11-28 首跑的真实缺陷：automator 序列化函数体后在模拟器执行，
+  // 闭包里的 bands 变成 ReferenceError，整条链一句都没写回，表现成「无响应」。
+  const source = fs.readFileSync(path.resolve(__dirname, '../scripts/eval-national-vision.cjs'), 'utf8');
+  assert.match(source, /const \{ base64, system, feature, bands \} = payload;/u);
+  assert.match(source, /\}, \{ base64, system: VISION_SYSTEM, feature: FEATURE, bands \}\);/u);
+});
+
+test('国赛vision首评:管线失败要留下阶段与错误，不能只取 result.detail', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../scripts/eval-national-vision.cjs'), 'utf8');
+  assert.match(source, /pipelineStage: captured\?\.stage/u);
+  assert.match(source, /pipelineError: captured\?\.error \?\? captured\?\.callError/u);
+  // detail 必须能在 result 为空时回退到客户端管线错误。
+  assert.match(source, /detail: result\?\.detail \?\? captured\?\.error/u);
+});
+
+test('国赛vision首评:管线已启动但无结果与管线未启动都算失败，且区分开', () => {
+  assert.equal(stopReason(null, { stage: 'started' }), 'client_pipeline_no_response');
+  assert.equal(stopReason(null, null), 'client_pipeline_no_response');
+  assert.equal(stopReason(null, { stage: 'prepare-call', error: 'boom' }), 'client_pipeline_prepare-call');
+  assert.equal(stopReason(null, { stage: 'upload', error: 'boom' }), 'client_pipeline_upload');
+  assert.equal(stopReason(null, { stage: 'write', error: 'boom' }), 'client_pipeline_write');
+});

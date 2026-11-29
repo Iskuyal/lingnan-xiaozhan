@@ -1,5 +1,49 @@
 # 待办总表
 
+## 2026年11月28日 批次2真实云闭环：部署已收口，首评被内容安全 403 阻断
+
+**已收口**：`ai` 与 `lost-found` 已部署并 download 回读——根文件逐字节一致（22/22、16/16），
+锁文件与实际安装零版本差（106/106、104/104），批次 1 的 `transparency`/`moderation.js`/`drafts.js`/
+`security.msgSecCheck` 在回读包中逐项确认。旧包留在 `artifacts/rollback-2026-11-28/` 可回退。
+真实用量已回填，`npm run check:national` 通过。详见[真实云执行记录](../evidence/national-2026-12/cloud-real-run-20261128.md)。
+
+**当前唯一阻塞（需负责人决定）**：线上 `AI_SAFETY_PROVIDER=openai`（第三方审核）被上游拒绝——
+
+```text
+内容安全检测不可用：HTTP 403 {"error":{"type":"permission_error","code":"upstream_refused"}}
+AI_SAFETY_FAIL_MODE=closed ⇒ 全部 AI 动作被挡（vision 与 chat 都已实测同一个 403）
+```
+
+三条解除路径，任选其一：
+
+1. **修好第三方审核密钥**（推荐先试）：按 [cloud/ai.md](../development/cloud/ai.md)「恢复第三方审核」，
+   先在本地 `npm run probe:safety-key -- --base-url=… --model=…` 验证，**退出码 0 再改线上**，不在线上试错。
+2. **切回微信官方审核**：`AI_SAFETY_PROVIDER=wechat`。要求小程序端触发（控制台/CLI 会得 `-501001`）；
+   本轮已验证小程序端自动化通道可用，切回后可直接重跑。
+3. `AI_SAFETY_FAIL_MODE=open`——**不建议**，文档写明生产不得使用，会放行未检测内容上屏。
+
+**解除后按序重跑（脚本全部就位）**：
+
+```powershell
+$env:WECHAT_DEVTOOLS_CLI_TOKEN = '<临时注入>'   # 只进环境变量
+& 'D:\微信web开发者工具\cli.bat' auto --project F:\VibeCoding\wx-match\dist --auto-port 9420 --trust-project
+node scripts/eval-national-vision.cjs --run --only=01-grid.png,02-compact.png,03-card.png
+node scripts/eval-national-questions.cjs --scene=department --run     # 14 题
+node scripts/eval-national-questions.cjs --scene=advancement --run    # 10 事实（守门 4 道不调模型）
+node scripts/eval-national-questions.cjs --scene=timetable --run      # 12 题
+```
+
+**本轮未完成，需在解除阻断后补**：
+
+- 三套题集首评（本轮 **0 题**执行，不是「跑过没达标」）；
+- 01–04 屏 AI 态单账号走查与 320px 截图（AI 卡片依赖同一通道；手工文本路径可走但没有 AI 态）；
+- `lost_found_*` 8 集合安全规则核对——CLI 只有 `cloud env`/`cloud functions`，**没有读规则的命令**。
+  两条可行路径：① 开发者工具控制台逐个 `.get()` 期望 `DATABASE_PERMISSION_DENIED`（推荐，比看配置强，
+  也是阶段 3 手册 R4 要的证据）；② 云开发控制台逐集合比对自定义规则 `{"read": false, "write": false}`。
+
+**边界不变**：多微信号真机双账号并发交接仍为**受限未验**，不伪造真机证据；语义评分留人工复核，
+未复核保持 `null`。
+
 ## 2026年11月28日 国赛AI升级批次2（Track C+D）离线就绪，真实调用被令牌缺失阻断
 
 批次 2 的可离线部分已完成（详见[状态](../status.md)与[vision 首评记录](../evidence/national-2026-12/vision-first-eval.md)）：`.xls` 脱敏渲染脚本产出 6 张样本、字段判分口径冻结、两套首评执行器与止损闸门就绪、用量快照登记、严格预检精确报阻。`npm test` 1591 项、phase2 37 项、phase3 离线 23 项、静态预检与文档检查全部通过。

@@ -1,42 +1,97 @@
 {
-    "registeredAt":  "2026-11-28T17:55:00.000Z",
-    "registeredBy":  "lead（阶段2批次2执行会话）",
-    "scope":  "Track C3 · 课表助手 12 题真实首评",
-    "purpose":  "真实调用前登记当月用量与个人日余量；严格预检与首评执行器都读本文件。",
-    "status":  "BLOCKED_NO_CREDENTIAL",
-    "statusNote":  "本机不存在 WECHAT_DEVTOOLS_CLI_TOKEN。CLI 直接拒绝连接：`initialize error: CLI access token validation is enabled. Provide the token with --token \u003ctoken\u003e or the WECHAT_DEVTOOLS_CLI_TOKEN environment variable.`（D:\\微信web开发者工具\\cli.bat，2026-11-28 实测）。`usage` 动作读不回来，本文件不含任何真实用量数字。",
-    "result":  null,
-    "resultMeaning":  "null = 未取得用量快照。**不是零用量**，也不是「额度充足」。严格预检会判为不通过，不发起任何付费调用。",
-    "fieldsToFill":  {
-                         "result.ok":  "usage 动作返回的 ok（应为 true）",
-                         "result.usageSummary.month":  "东八区当月，如 2026-11",
-                         "result.usageSummary.calls":  "当月子调用次数",
-                         "result.usageSummary.costYuan":  "当月累计成本（元）",
-                         "result.usageSummary.capYuan":  "月度上限（元）",
-                         "result.usageSummary.exceeded":  "是否已达上限",
-                         "result.capWarning":  "告警线提示，空串表示未过线",
-                         "result.userDailyLimit.day":  "东八区当日日期",
-                         "result.userDailyLimit.remaining":  "个人日剩余次数，必须 ≥ 本次计划调用数"
-                     },
-    "howToFill":  [
-                      "1) 负责人在执行终端临时注入 WECHAT_DEVTOOLS_CLI_TOKEN（只进环境变量，不写文件、不进日志、不进提交）。",
-                      "2) 另开终端：\"D:\\微信web开发者工具\\cli.bat\" auto --project \u003c仓库绝对路径\u003e/dist --auto-port 9420 --trust-project",
-                      "3) 回读用量：node scripts/probe-ai-raw-response.cjs --payload=\u0027{\"action\":\"usage\"}\u0027 --out=\u003c临时文件\u003e",
-                      "4) 把返回的 result 原样填进本文件的 result 字段，status 改为 READY。",
-                      "5) 复核 npm run check:national 退出码为 0 再跑对应首评。"
-                  ],
-    "budget":  {
-                   "maxCloudCalls":  12,
-                   "maxEstimatedCostYuan":  0.05,
-                   "stopOn":  [
-                                  "quota_exhausted（含 detail 里出现 45009）",
-                                  "内容安全通道异常：非预期 HTTP 401/403、-501001",
-                                  "未知费用（usage 缺失）",
-                                  "累计估算成本达到上限"
-                              ]
-               },
-    "safetyQuota":  "未查询。getApiQuota 需要小程序 access_token，本轮无凭证，未执行也未猜测余量。",
-    "personalDailyLimit":  "未读取。默认上限 60 次/日，本轮不做调整。",
-    "configurationChanges":  false,
-    "sourceCodeCommit":  "74c9fb9"
+  "registeredAt": "2026-11-29T03:33:05.474Z",
+  "registeredBy": "lead（阶段2批次2执行会话）",
+  "scope": "Track C3 · 课表助手 12 题真实首评",
+  "purpose": "真实调用前登记当月用量与个人日余量；严格预检与首评执行器都读本文件。",
+  "status": "READY",
+  "result": {
+    "ok": true,
+    "action": "usage",
+    "failureClass": "",
+    "message": "",
+    "detail": "当月累计 94 次调用、109996 token、0.027506 元（上限 50 元，告警线 40 元）",
+    "feature": "usage",
+    "provider": "",
+    "model": "",
+    "text": "",
+    "safety": null,
+    "usage": null,
+    "usageSummary": {
+      "month": "2026-11",
+      "calls": 94,
+      "failures": 0,
+      "promptTokens": 99508,
+      "completionTokens": 10488,
+      "totalTokens": 109996,
+      "costYuan": 0.027506,
+      "capYuan": 50,
+      "warnRatio": 0.8,
+      "warnThresholdYuan": 40,
+      "warn": false,
+      "exceeded": false,
+      "priceInputPerMillion": 0.25,
+      "priceOutputPerMillion": 0.25,
+      "updatedAt": "2026-11-17T03:31:19.842Z"
+    },
+    "capWarning": "",
+    "warnings": [],
+    "citations": [],
+    "advancement": null,
+    "probe": null,
+    "transparency": null,
+    "timings": {
+      "preflightMs": 79
+    },
+    "elapsedMs": 79,
+    "userDailyLimit": {
+      "day": "2026-11-29",
+      "used": 0,
+      "limit": 60,
+      "remaining": 60
+    }
+  },
+  "resultMeaning": "null = 未取得用量快照。**不是零用量**，也不是「额度充足」。严格预检会判为不通过，不发起任何付费调用。",
+  "fieldsToFill": {
+    "result.ok": "usage 动作返回的 ok（应为 true）",
+    "result.usageSummary.month": "东八区当月，如 2026-11",
+    "result.usageSummary.calls": "当月子调用次数",
+    "result.usageSummary.costYuan": "当月累计成本（元）",
+    "result.usageSummary.capYuan": "月度上限（元）",
+    "result.usageSummary.exceeded": "是否已达上限",
+    "result.capWarning": "告警线提示，空串表示未过线",
+    "result.userDailyLimit.day": "东八区当日日期",
+    "result.userDailyLimit.remaining": "个人日剩余次数，必须 ≥ 本次计划调用数"
+  },
+  "howToFill": [
+    "1) 负责人在执行终端临时注入 WECHAT_DEVTOOLS_CLI_TOKEN（只进环境变量，不写文件、不进日志、不进提交）。",
+    "2) 另开终端：\"D:\\微信web开发者工具\\cli.bat\" auto --project <仓库绝对路径>/dist --auto-port 9420 --trust-project",
+    "3) 回读用量：node scripts/probe-ai-raw-response.cjs --payload='{\"action\":\"usage\"}' --out=<临时文件>",
+    "4) 把返回的 result 原样填进本文件的 result 字段，status 改为 READY。",
+    "5) 复核 npm run check:national 退出码为 0 再跑对应首评。"
+  ],
+  "budget": {
+    "maxCloudCalls": 12,
+    "maxEstimatedCostYuan": 0.05,
+    "stopOn": [
+      "quota_exhausted（含 detail 里出现 45009）",
+      "内容安全通道异常：非预期 HTTP 401/403、-501001",
+      "未知费用（usage 缺失）",
+      "累计估算成本达到上限"
+    ]
+  },
+  "safetyQuota": {
+    "probe": "未执行 getApiQuota（需要 AppSecret 换 access_token，本轮不做）",
+    "note": "safetyProvider=openai（第三方审核，fail-closed），微信 msgSecCheck 未被使用"
+  },
+  "personalDailyLimit": {
+    "day": "2026-11-29",
+    "used": 0,
+    "limit": 60,
+    "remaining": 60
+  },
+  "configurationChanges": false,
+  "sourceCodeCommit": "5a27ce9",
+  "probedAt": "2026-11-29T03:33:05.474Z",
+  "probeSource": "node scripts/probe-ai-raw-response.cjs --payload-file=<usage>（小程序端发起，ai 云函数 usage 动作）",
+  "deployedCloudNote": "ai / lost-found 已于 2026-11-28 部署并 download 回读，根文件哈希逐字节一致，依赖 106/104 条与锁文件零差异"
 }

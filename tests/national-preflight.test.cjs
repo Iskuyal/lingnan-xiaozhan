@@ -52,38 +52,72 @@ test('国赛预检:静态模式不要求凭证', () => {
   assert.equal(report.ok, true, report.errors.join('; '));
 });
 
-test('国赛预检:严格模式在用量快照只有路径、没有真实用量时仍然不通过', () => {
-  // 只写了 usageSnapshot 路径不等于登记过：本机必须真跑过 usage 动作。
-  const report = preflight.runPreflight({ staticOnly: false, env: { WECHAT_DEVTOOLS_CLI_TOKEN: 'x' } });
-  assert.equal(report.ok, false);
-  const snapshotErrors = report.errors.filter((error) => error.includes('usageSnapshot 尚无真实用量'));
-  assert.equal(snapshotErrors.length, 3, report.errors.join('; '));
-});
-
-test('国赛预检:用量快照缺文件与缺凭证分别报出', () => {
+/**
+ * 造一个只含国赛证据目录的临时 root，并把三份 usage 快照替换成给定内容。
+ * 这样断言不依赖仓库当前登记状态（快照会随真实回填在 BLOCKED ↔ READY 之间变化）。
+ */
+function tempRootWithSnapshots(snapshotByFile) {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-'));
-  // 复制整个证据目录：预算与题集里的 sourceSnapshotFile 是相对路径，可能指到兄弟目录。
   fs.cpSync(
     path.resolve(__dirname, '../docs/evidence'),
     path.join(tempRoot, 'docs/evidence'),
     { recursive: true },
   );
-  const report = preflight.runPreflight({
-    root: tempRoot, staticOnly: false, env: { WECHAT_DEVTOOLS_CLI_TOKEN: 'x' },
-  });
-  assert.equal(report.ok, false);
-  // 复制的是仓库现状：usage 快照存在但没有真实 result，于是报「尚无真实用量」而不是「不存在」。
-  const snapshotErrors = report.errors.filter((error) => error.includes('尚无真实用量'));
-  assert.equal(snapshotErrors.length, 3, report.errors.join('; '));
-  assert.equal(report.errors.some((error) => error.includes('凭证缺失')), false);
-
-  // 删掉快照文件后就该报「不存在」。
-  for (const name of ['usage-before-department.json', 'usage-before-advancement.json', 'usage-before-timetable.json']) {
-    fs.rmSync(path.join(tempRoot, 'docs/evidence/national-2026-12', name), { force: true });
+  const dir = path.join(tempRoot, 'docs/evidence/national-2026-12');
+  for (const [name, content] of Object.entries(snapshotByFile)) {
+    if (content === null) fs.rmSync(path.join(dir, name), { force: true });
+    else fs.writeFileSync(path.join(dir, name), content);
   }
-  const missing = preflight.runPreflight({
-    root: tempRoot, staticOnly: false, env: { WECHAT_DEVTOOLS_CLI_TOKEN: 'x' },
+  return tempRoot;
+}
+
+/** 三份占位快照：有文件、无真实 result。 */
+const PLACEHOLDER_SNAPSHOTS = {
+  'usage-before-department.json': JSON.stringify({ status: 'BLOCKED_NO_CREDENTIAL', result: null }),
+  'usage-before-advancement.json': JSON.stringify({ status: 'BLOCKED_NO_CREDENTIAL', result: null }),
+  'usage-before-timetable.json': JSON.stringify({ status: 'BLOCKED_NO_CREDENTIAL', result: null }),
+};
+
+test('国赛预检:用量快照只有路径、没有真实用量时严格预检不通过', () => {
+  const root = tempRootWithSnapshots(PLACEHOLDER_SNAPSHOTS);
+  const report = preflight.runPreflight({ root, staticOnly: false, env: { WECHAT_DEVTOOLS_CLI_TOKEN: 'x' } });
+  assert.equal(report.ok, false);
+  const snapshotErrors = report.errors.filter((error) => error.includes('usageSnapshot 尚无真实用量'));
+  assert.equal(snapshotErrors.length, 3, report.errors.join('; '));
+});
+
+test('国赛预检:用量快照缺文件时报不存在，缺凭证另报', () => {
+  const root = tempRootWithSnapshots({
+    'usage-before-department.json': null,
+    'usage-before-advancement.json': null,
+    'usage-before-timetable.json': null,
   });
+  const missing = preflight.runPreflight({ root, staticOnly: false, env: { WECHAT_DEVTOOLS_CLI_TOKEN: 'x' } });
   assert.equal(missing.ok, false);
   assert.equal(missing.errors.filter((error) => error.includes('不存在')).length, 3, missing.errors.join('; '));
+  // 凭证齐全时不应报凭证缺失。
+  assert.equal(missing.errors.some((error) => error.includes('凭证缺失')), false);
+
+  const noCred = preflight.runPreflight({ root, staticOnly: false, env: {} });
+  assert.ok(noCred.errors.some((error) => error.includes('凭证缺失')));
+});
+
+test('国赛预检:快照齐备且为当日有余量时严格预检通过', () => {
+  const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  const ready = JSON.stringify({
+    status: 'READY',
+    result: {
+      ok: true,
+      usageSummary: { month: '2026-11', calls: 94, costYuan: 0.02, capYuan: 50, exceeded: false },
+      capWarning: '',
+      userDailyLimit: { day: today, used: 0, limit: 60, remaining: 60 },
+    },
+  });
+  const root = tempRootWithSnapshots({
+    'usage-before-department.json': ready,
+    'usage-before-advancement.json': ready,
+    'usage-before-timetable.json': ready,
+  });
+  const report = preflight.runPreflight({ root, staticOnly: false, env: { WECHAT_DEVTOOLS_CLI_TOKEN: 'x' } });
+  assert.equal(report.ok, true, report.errors.join('; '));
 });

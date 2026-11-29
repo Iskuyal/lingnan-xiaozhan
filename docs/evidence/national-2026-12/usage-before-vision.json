@@ -1,11 +1,55 @@
 {
-  "registeredAt": "2026-11-28T17:55:00.000Z",
+  "registeredAt": "2026-11-29T03:33:05.475Z",
   "registeredBy": "lead（阶段2批次2执行会话）",
   "scope": "Track C2 · .xls 脱敏课表截图 vision 首评（6 张图：3 版式 × 原图/低清）",
   "purpose": "真实调用前登记当月用量与个人日余量；严格预检与首评执行器都读本文件。",
-  "status": "BLOCKED_NO_CREDENTIAL",
-  "statusNote": "本机不存在 WECHAT_DEVTOOLS_CLI_TOKEN。CLI 直接拒绝连接：`initialize error: CLI access token validation is enabled. Provide the token with --token <token> or the WECHAT_DEVTOOLS_CLI_TOKEN environment variable.`（D:\\微信web开发者工具\\cli.bat，2026-11-28 实测）。IDE 已在 12904 端口运行但对未带令牌的 CLI 返回 401。因此 `usage` 动作读不回来，本文件不含任何真实用量数字。",
-  "result": null,
+  "status": "READY",
+  "result": {
+    "ok": true,
+    "action": "usage",
+    "failureClass": "",
+    "message": "",
+    "detail": "当月累计 94 次调用、109996 token、0.027506 元（上限 50 元，告警线 40 元）",
+    "feature": "usage",
+    "provider": "",
+    "model": "",
+    "text": "",
+    "safety": null,
+    "usage": null,
+    "usageSummary": {
+      "month": "2026-11",
+      "calls": 94,
+      "failures": 0,
+      "promptTokens": 99508,
+      "completionTokens": 10488,
+      "totalTokens": 109996,
+      "costYuan": 0.027506,
+      "capYuan": 50,
+      "warnRatio": 0.8,
+      "warnThresholdYuan": 40,
+      "warn": false,
+      "exceeded": false,
+      "priceInputPerMillion": 0.25,
+      "priceOutputPerMillion": 0.25,
+      "updatedAt": "2026-11-17T03:31:19.842Z"
+    },
+    "capWarning": "",
+    "warnings": [],
+    "citations": [],
+    "advancement": null,
+    "probe": null,
+    "transparency": null,
+    "timings": {
+      "preflightMs": 79
+    },
+    "elapsedMs": 79,
+    "userDailyLimit": {
+      "day": "2026-11-29",
+      "used": 0,
+      "limit": 60,
+      "remaining": 60
+    }
+  },
   "resultMeaning": "null = 未取得用量快照。**不是零用量**，也不是「额度充足」。执行器 `scripts/eval-national-vision.cjs` 会把这种情况判为前置阻断（exit 3），不发起任何付费调用。",
   "fieldsToFill": {
     "result.ok": "usage 动作返回的 ok（应为 true）",
@@ -26,9 +70,9 @@
     "5) 复核 npm run check:national（严格预检）退出码为 0 后再跑 scripts/eval-national-vision.cjs --run。"
   ],
   "budget": {
-    "maxCloudCalls": 6,
+    "maxCloudCalls": 3,
     "note": "6 张图各一次 vision；服务端 bands:auto 会按带数产生多条模型账，故 ai_usage_monthly.calls 会大于 6。内容安全检测次数不随分带放大。",
-    "maxEstimatedCostYuan": 0.10,
+    "maxEstimatedCostYuan": 0.1,
     "stopOn": [
       "quota_exhausted（含 detail 里出现 45009）",
       "内容安全通道异常：非预期 HTTP 401/403、-501001",
@@ -36,8 +80,19 @@
       "累计估算成本达到上限"
     ]
   },
-  "safetyQuota": "未查询。getApiQuota 需要小程序 access_token，本轮无凭证，未执行也未猜测余量。",
-  "personalDailyLimit": "未读取。默认上限 60 次/日，本轮不做调整。",
+  "safetyQuota": {
+    "probe": "未执行 getApiQuota（需要 AppSecret 换 access_token，本轮不做）",
+    "note": "safetyProvider=openai（第三方审核，fail-closed），微信 msgSecCheck 未被使用"
+  },
+  "personalDailyLimit": {
+    "day": "2026-11-29",
+    "used": 0,
+    "limit": 60,
+    "remaining": 60
+  },
   "configurationChanges": false,
-  "sourceCodeCommit": "74c9fb9"
+  "sourceCodeCommit": "5a27ce9",
+  "probedAt": "2026-11-29T03:33:05.475Z",
+  "probeSource": "node scripts/probe-ai-raw-response.cjs --payload-file=<usage>（小程序端发起，ai 云函数 usage 动作）",
+  "deployedCloudNote": "ai / lost-found 已于 2026-11-28 部署并 download 回读，根文件哈希逐字节一致，依赖 106/104 条与锁文件零差异"
 }

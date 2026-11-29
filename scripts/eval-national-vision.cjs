@@ -165,9 +165,12 @@ async function runOne(mini, sample, { bands = 'auto', waitMs = 120000 } = {}) {
   const startedAt = Date.now();
 
   await mini.evaluate((payload) => {
-    globalThis.__visionEval = null;
+    // automator 会把函数体序列化后在模拟器里执行，外层作用域的自由变量一律取不到。
+    // 所以 bands / system / feature 必须走 payload，不能闭包引用（2026-11-28 首跑踩过：
+    // 闭包里的 bands 变成 ReferenceError，整条链一句都没写出来，表现成「无响应」）。
+    globalThis.__visionEval = { stage: 'started' };
     const write = (value) => { globalThis.__visionEval = value; };
-    const { base64, system, feature } = payload;
+    const { base64, system, feature, bands } = payload;
     const filePath = `${wx.env.USER_DATA_PATH}/national-vision-${Date.now()}.png`;
     try {
       wx.getFileSystemManager().writeFileSync(filePath, base64, 'base64');
@@ -178,10 +181,24 @@ async function runOne(mini, sample, { bands = 'auto', waitMs = 120000 } = {}) {
     wx.cloud.callFunction({ name: 'timetable', data: { action: 'preparePhotoUpload', fileName: '课表截图.png' } })
       .then((prepared) => {
         const cloudPath = prepared?.result?.cloudPath;
-        if (!cloudPath) throw new Error(`preparePhotoUpload 未返回 cloudPath：${JSON.stringify(prepared?.result)}`);
-        return wx.cloud.uploadFile({ cloudPath, filePath }).then((uploaded) => ({ uploaded }));
+        if (!cloudPath) {
+          write({ stage: 'prepare', error: `preparePhotoUpload 未返回 cloudPath：${JSON.stringify(prepared?.result)}` });
+          return undefined;
+        }
+        return wx.cloud.uploadFile({ cloudPath, filePath })
+          .then((uploaded) => ({ uploaded }))
+          .catch((error) => {
+            // 上传阶段单独收口：混进下面那层 catch 会让「上传失败」看起来像「识别失败」。
+            write({ stage: 'upload', error: String(error && (error.errMsg || error.message)), errCode: error && error.errCode });
+            return undefined;
+          });
+      }, (error) => {
+        write({ stage: 'prepare-call', error: String(error && (error.errMsg || error.message)) });
+        return undefined;
       })
-      .then(({ uploaded }) => {
+      .then((prepared) => {
+        if (!prepared) return undefined;
+        const { uploaded } = prepared;
         const event = {
           action: 'vision',
           feature,
@@ -197,9 +214,11 @@ async function runOne(mini, sample, { bands = 'auto', waitMs = 120000 } = {}) {
           .then((outcome) => wx.cloud.callFunction({ name: 'timetable', data: { action: 'discardUpload', fileID: outcome.fileID } })
             .catch(() => undefined)
             .then(() => write({ stage: 'vision', ...outcome })));
-      })
-      .catch((error) => write({ stage: 'upload', error: String(error && (error.errMsg || error.message)) }));
-  }, { base64, system: VISION_SYSTEM, feature: FEATURE });
+      }, (error) => {
+        write({ stage: 'upload-chain', error: String(error && (error.errMsg || error.message)) });
+        return undefined;
+      });
+  }, { base64, system: VISION_SYSTEM, feature: FEATURE, bands });
 
   // 长任务不能挂在一次 evaluate 里等：automator 对单次调用有响应上限，改为轮询。
   const deadline = Date.now() + waitMs;
@@ -232,6 +251,9 @@ function extractCourses(result) {
 
 /** 计划第 3 节的停止条件：命中即停后续付费请求。 */
 function stopReason(result, captured) {
+  // `started` 表示管线已经在模拟器里跑起来但没交回结果（多半是模型/云函数还没回），
+  // 与「管线根本没启动」不是同一件事，两者都不能当成成功。
+  if (captured?.stage === 'started' || captured === null) return 'client_pipeline_no_response';
   if (captured?.stage !== 'vision') return `client_pipeline_${captured?.stage ?? 'no_response'}`;
   if (captured.callError) return 'call_error';
   const failureClass = result?.failureClass ?? '';
@@ -282,7 +304,11 @@ async function runReal(options, samples) {
         serverElapsedMs: Number.isFinite(result?.elapsedMs) ? result.elapsedMs : null,
         ok: result?.ok === true,
         failureClass: result?.failureClass ?? '',
-        detail: result?.detail ?? '',
+        // 失败信息可能来自云函数返回，也可能来自客户端管线本身；
+        // 只取 result.detail 会在「上传就失败」时把现场丢干净（2026-11-28 首跑踩过）。
+        pipelineStage: captured?.stage ?? 'no_response',
+        pipelineError: captured?.error ?? captured?.callError ?? '',
+        detail: result?.detail ?? captured?.error ?? captured?.callError ?? '',
         message: result?.message ?? '',
         safety: result?.safety ?? null,
         usage: result?.usage ?? null,
