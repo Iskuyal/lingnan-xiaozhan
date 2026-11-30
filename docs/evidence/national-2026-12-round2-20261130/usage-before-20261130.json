@@ -1,0 +1,32 @@
+{
+  "registeredAt": "2026-11-30T14:45:00+08:00",
+  "stage": "national-2026-12-round2 / 阶段2 第3次触发（2026-11-30）",
+  "realModelCallsThisStage": 0,
+  "estimatedCostYuanThisStage": 0,
+  "accountReadable": false,
+  "accountReadBlockedReason": "本机 env 实查为空：WECHAT_DEVTOOLS_CLI_TOKEN / TCB_ENV_ID / TCB_SECRET_ID / TCB_SECRET_KEY / OPENAI_API_KEY 全部未设置（2026-11-30 14:20 与 14:32 两次核对），无法读取云开发用量与计费记录",
+  "usageSnapshot": "待执行前登记：本轮读不到账本（accountReadable=false），且第二轮首评尚未发起任何真实模型调用，成本 0 元",
+  "budgetLimitsUnchanged": true,
+  "budgetDeclarations": {
+    "department": {
+      "questions": 12,
+      "maxCloudCalls": 12,
+      "maxEstimatedCostYuan": 0.05
+    },
+    "advancement": {
+      "factQuestions": 10,
+      "gateQuestions": 4,
+      "maxCloudCalls": 10,
+      "maxEstimatedCostYuan": 0.05
+    },
+    "timetable": {
+      "questions": 12,
+      "maxCloudCalls": 12,
+      "maxEstimatedCostYuan": 0.05
+    }
+  },
+  "personalDailyLimit": "执行前读实际（默认 60，不调额）——本轮读不到",
+  "accountingReconciled": false,
+  "sourceCodeCommit": "9726c19",
+  "note": "此文件是**如实登记读不到**，不能当作 strict 预检通过；第二轮真实首评仍需凭证、云函数部署回读与可读账本。"
+}

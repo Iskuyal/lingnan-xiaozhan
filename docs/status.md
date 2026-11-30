@@ -27,6 +27,27 @@
 
 **必须说清的三点边界**：①本轮真实 AI 调用 0 次，所有证据都是桩/离线；②红态由并行子代理在同一窗口实跑，主代理未回滚源码独立复现，证据强度见 [`fixes-20261129/README.md`](evidence/national-2026-12/fixes-20261129/README.md)；③设计 PNG 未经人眼复核（本机模型不接受图像输入），只做了溢出检查与尺寸/字节校验，属已知缺口。另：本轮未触碰 `maxTokens`/`timeoutMs`/`RETRIEVAL_K` 等评分参数，也不改题面，但**旧题集测不到本轮修复**——升学旧题每题都显式传 `{2026, 广东省}`、部门脚本原先不带部门 id，要量化默认范围与跨部门收敛必须另建「未写年份/未写地区」新夹具并与旧 14 题分开报告。
 
+## 2026年11月30日 阶段2第二轮未见新题冻结与用量登记（真实首评仍被阻塞）
+
+同步前置：`git fetch --prune origin` 成功，`origin/main` = `9726c19`，与本地 HEAD 差异 0/0，无需对齐。环境变量 `WECHAT_DEVTOOLS_CLI_TOKEN` / `TCB_ENV_ID` / `TCB_SECRET_ID` / `TCB_SECRET_KEY` / `OPENAI_API_KEY` 在 14:20 与 14:32 两次核对**仍全为空**，`ai`/`timetable` 云函数无法回读，负责人未提供 3 张真实课表截图——五条执行前置与 11-29 相同。**真实首评本轮未执行，四项 AI 指标仍待定。**
+
+在阻塞下完成第二轮「未见新题」冻结，与第一轮严格分开、不混算：
+
+1. **部门 12 题**（f01–f12，datasetId `department-national-20261130-g`）：kind 覆盖 base 3 / detail_missing 3 / activity 3 / organizer_unknown 1 / latest_unknown 1 / event_date_unknown 1，部门面覆盖 `veteran-affairs-service`、`young-volunteers`、`student-union`、`student-youth-league`、`student-club-management`；与第一轮题干归一化后零重叠。
+2. **升学 10 事实 + 4 守门**（datasetId `advancement-national-20261130-g`）：优先引用第一轮未用段落（bonus / not-eligible / vet-soldier 文号 / employment 三组），仅 `gd-segmented-2026#fee`、`gd-zsb-2026#admission` 两段与第一轮重复；`mustContain` 已独立复核全部命中源文原文。
+3. **课表助手 12 题**（datasetId `timetable-assistant-national-20261130-g`）：4 查询 / 4 变更 / 2 周次限定 / 1 澄清 / 2 拒答，判据绑定第一轮 13 门课冻结快照；快照数据级事实（学分合计 34、博雅楼 8 条、王芳 1 条、星期四第 9-10 节为空、星期五仅数据结构 1-2 与操作系统 3-4）已逐条复核。
+4. 三份来源快照与第一轮同名文件**逐字节一致**（sha256：department `2d6e9f2b…dc40`、advancement `4e15a883…892d`、timetable `b3b8c9f9…7d89`）。
+5. 三份预算与 [usage-before-20261130.json](evidence/national-2026-12-round2-20261130/usage-before-20261130.json)：上限 12 / 10（只计 fact_）/ 12 次云调用、估算成本各 0.05 元；`accountReadable: false`（无凭证读不到账本，如实记读不到、不记 0），`realModelCallsThisStage: 0`。**读不到账本不等于已登记**，严格预检不会放行。
+
+评测仪器两处加固：
+
+- `scripts/national-preflight.cjs` 改为**两批并行校验**（`BATCHES` + `validateBatch`），顶层 summary 保留第一轮六键、新增 `batches[]`；同时把上一轮为让第二批过闸而「整批关闭题面文字断言」的写法删除，改为 `FIXTURE_WORDING_REQUIRED` 按批次声明必需锚点，未登记批次直接报错、不静默跳过，数据级断言一条未动。
+- `scripts/eval-department-cloud.cjs` 的 kind 允许集合追加 `missing`/`unsupported` 两个 deprecated 旧标签（第一轮 f10/f11/f13 使用），并加 `LEGACY_KIND_ALIASES` 只派生展示字段 `normalizedKind`，原始 `kind` 不被改写、非法 kind 仍抛错。
+
+验证：`node scripts/national-preflight.cjs --static` 两批均过（round1 `{department:14, advancementFacts:10, advancementGates:4, timetable:12, fixtureCourses:13}`；round2 `{department:12, advancementFacts:10, advancementGates:4, timetable:12, fixtureCourses:13}`，exit 0）；严格模式在真实仓库**故意失败**（exit 1：六份预算 usageSnapshot 仍为占位 + 凭证缺失），这是预检在履行挡关职责，不是缺陷；`tests/national-preflight.test.cjs` 16/16、全量 `npm test` 1116/1116、`npm run typecheck` 两段 exit 0、`npm run docs:check` 256 篇 / 1708 引用 / 0 错误。
+
+**本轮不宣称任何 AI 指标通过**，不把回归测试结果当首评，不改题面刷分。证据目录：[第二轮冻结与用量登记](evidence/national-2026-12-round2-20261130/README.md)。
+
 ## 2026年11月27日 国赛冲刺启动
 
 省赛 72 分晋级国赛，团队硬截止 2026-12-17，随后军训。执行计划见[国赛冲刺执行计划](planning/national-2026-12-17-plan.md)，自动化阶段任务已布置：11-28 起每日 08:00 阶段触发（阶段内每日推进，覆盖到 12-17），每次触发先同步远端最新提交再开工，12-17 收尾。基线统一：工作区已重置到远端 `main@ef39d5e`，本地旧 3 个材料提交备份于 `backup/local-20261127` 与 artifacts 补丁/bundle（不入库）；origin 已修正为 `Iskuyal/lingnan-xiaozhan`。本轮离线复跑 1025 项测试、类型检查、构建与文档检查全部通过，无真实 AI 调用、无部署、无赛事提交。

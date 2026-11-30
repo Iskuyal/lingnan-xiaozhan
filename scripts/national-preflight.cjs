@@ -6,12 +6,57 @@
  *   npm run check:national          # 另要求 CLI/云凭证与已登记用量快照；缺一即失败
  *
  * 这是一道“开始调用真实模型之前”的闸门，不是评测本身；它不发起任何云调用。
+ *
+ * 两批证据各自目录自包含（评测脚本 loadBank 允许来源快照跨目录，但必须解析后仍位于仓库
+ * docs/evidence/ 内；声明了 sourceSnapshotSha256 就强校验字节，未声明则标记 unverified_no_checksum）：
+ *   national-2026-12                          第一轮（2026-11-28 冻结）
+ *   national-2026-12-round2-20261130          第二轮（2026-11-30 冻结，未见新题）
  */
 const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const EVIDENCE_DIR = path.join(ROOT, 'docs/evidence/national-2026-12');
+
+/** 参与预检的证据批次目录；顺序固定，第一批在前（summary 顶层的旧字段仍取第一批）。 */
+const BATCHES = ['national-2026-12', 'national-2026-12-round2-20261130'];
+
+/** 汇总错误/警告时用的批次前缀。 */
+const BATCH_LABELS = {
+  'national-2026-12': 'round1',
+  'national-2026-12-round2-20261130': 'round2',
+};
+
+/**
+ * 每个批次各自必须出现的定位文字：批次目录 → { 题目 id → { question?, expected? } }。
+ * 条目里声明的每一处（题干 question / 预期 expected）都必须命中，才算该题通过。
+ *
+ * 这些断言守的是“题面确实指向快照里的一个真实格位”，因此按批次分别声明，而不是整批开关：
+ *   - 第一轮 t02/t05 问周五 9-10 空档、t07 删周三 11-12 的课，题干即用格位字面定位。
+ *   - 第二轮换了取材角度：t05 新增到周四 9-10（快照该格为空）、t06 把形势与政策挪到周五 9-10
+ *     （快照该格为空，原格周三 11-12）；这两题题干自带格位，只声明 question。
+ *   - 第二轮 t07「把大学美育从我的课表里删掉。」题干只有课程名，格位写在 expected 里
+ *     （expected 原文为「大学美育（罗丹/星期三/第9-10节/博雅楼-B305/第1-16周）」，即快照 tf_13
+ *     的真实占用格），故两处都声明：题干必须点名大学美育，预期必须写明星期三/第9-10节。
+ *     锚点按文件里的字面写法取，故 expected 用带斜杠的「星期三/第9-10节」而不是「星期三第9-10节」。
+ *
+ * 每个批次都必须在表里有非空的锚点表；缺登记即报错，不存在“该批次不做文字断言”的分支。
+ * 快照本身（13 门课、关键课程、周五 9-10 空档、英语课数量）的断言对所有批次一律照常执行。
+ */
+const FIXTURE_WORDING_REQUIRED = {
+  'national-2026-12': {
+    t02: { question: '星期五第9-10节' },
+    t05: { question: '星期五第9-10节' },
+    t07: { question: '星期三第11-12节' },
+  },
+  'national-2026-12-round2-20261130': {
+    t05: { question: '星期四第9-10节' },
+    t06: { question: '星期五第9-10节' },
+    t07: { question: '大学美育', expected: '星期三/第9-10节' },
+  },
+};
+
+const CREDENTIAL_MISSING = '凭证缺失：需要 WECHAT_DEVTOOLS_CLI_TOKEN 或 TCB_ENV_ID+TCB_SECRET_ID+TCB_SECRET_KEY';
+
 const FILES = {
   departmentQuestions: 'department-questions.json',
   advancementQuestions: 'advancement-questions.json',
@@ -22,12 +67,21 @@ const FILES = {
   timetableFixture: 'timetable-fixture-20261128.json',
 };
 
+function labelOf(dirName) {
+  return BATCH_LABELS[dirName] ?? dirName;
+}
+
 function readJson(file) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (error) {
     throw new Error(`无法读取或解析 ${file}: ${error.message}`);
   }
+}
+
+function readBatchJson(dirName, file) {
+  if (!fs.existsSync(file)) throw new Error(`批次 ${dirName} 缺少文件 ${path.basename(file)}`);
+  return readJson(file);
 }
 
 function normalize(value) {
@@ -44,13 +98,21 @@ function sameValue(actual, expected) {
   return normalize(actual) === normalize(expected);
 }
 
-function loadNationalEvidence(root = ROOT) {
-  const dir = path.join(root, 'docs/evidence/national-2026-12');
+function loadNationalEvidence(root = ROOT, dirName = BATCHES[0]) {
+  const dir = path.join(root, 'docs/evidence', dirName);
+  if (!fs.existsSync(dir)) throw new Error(`批次 ${dirName} 目录不存在 ${dir}`);
   const data = {};
-  for (const [key, name] of Object.entries(FILES)) data[key] = readJson(path.join(dir, name));
-  const departmentSource = readJson(path.resolve(dir, data.departmentQuestions.sourceSnapshotFile));
-  const advancementSource = readJson(path.resolve(dir, data.advancementQuestions.sourceSnapshotFile));
-  return { ...data, departmentSource, advancementSource, dir };
+  for (const [key, name] of Object.entries(FILES)) data[key] = readBatchJson(dirName, path.join(dir, name));
+  const sources = [
+    ['departmentSource', 'departmentQuestions'],
+    ['advancementSource', 'advancementQuestions'],
+  ];
+  for (const [sourceKey, questionKey] of sources) {
+    const name = data[questionKey].sourceSnapshotFile;
+    if (!name) throw new Error(`批次 ${dirName} 的 ${FILES[questionKey]} 未声明 sourceSnapshotFile`);
+    data[sourceKey] = readBatchJson(dirName, path.resolve(dir, name));
+  }
+  return { ...data, dir };
 }
 
 function validateQuestionIds(questions, label, errors) {
@@ -145,7 +207,7 @@ function validateBudgets(data, errors, strict) {
   }
 }
 
-function validateFixture(data, errors) {
+function validateFixture(data, errors, dirName = BATCHES[0]) {
   const fixture = data.timetableFixture;
   const courses = fixture.courses ?? [];
   const questions = new Map(data.timetableQuestions.questions.map((q) => [q.id, q]));
@@ -177,13 +239,23 @@ function validateFixture(data, errors) {
   for (const id of data.timetableQuestions.fixtureCoverage ?? []) {
     if (!questions.has(id)) errors.push(`timetable: fixtureCoverage 指向不存在的题 ${id}`);
   }
-  const expectText = (id, text) => {
+  const wordingEntries = Object.entries(FIXTURE_WORDING_REQUIRED[dirName] ?? {});
+  if (wordingEntries.length === 0) {
+    errors.push(`fixture/${dirName}: 未登记题面文字断言，FIXTURE_WORDING_REQUIRED 缺少该批次（不允许跳过文字守卫）`);
+    return;
+  }
+  for (const [id, anchor] of wordingEntries) {
     const question = questions.get(id);
-    if (!question || !normalize(question.question).includes(text)) errors.push(`timetable/${id}: 题干应包含「${text}」`);
-  };
-  expectText('t02', '星期五第9-10节');
-  expectText('t05', '星期五第9-10节');
-  expectText('t07', '星期三第11-12节');
+    if (!question) {
+      errors.push(`timetable/${id}: 题集中找不到该题（题面文字断言无法核对）`);
+      continue;
+    }
+    for (const [field, text] of Object.entries(anchor)) {
+      if (!normalize(question[field]).includes(text)) {
+        errors.push(`timetable/${id}: ${field} 应包含「${text}」`);
+      }
+    }
+  }
 }
 
 function checkCredentials(env = process.env) {
@@ -193,7 +265,18 @@ function checkCredentials(env = process.env) {
   return { ok: false, missing: ['WECHAT_DEVTOOLS_CLI_TOKEN', ...keys] };
 }
 
-function validateStatic(data) {
+function summarize(data, dirName) {
+  return {
+    department: data.departmentQuestions.questions.length,
+    advancementFacts: data.advancementQuestions.questions.filter((q) => String(q.type).startsWith('fact_')).length,
+    advancementGates: data.advancementQuestions.questions.filter((q) => String(q.type).startsWith('gate_')).length,
+    timetable: data.timetableQuestions.questions.length,
+    fixtureCourses: data.timetableFixture.courses.length,
+    dirName,
+  };
+}
+
+function validateStatic(data, dirName = BATCHES[0]) {
   const errors = [];
   validateQuestionIds(data.departmentQuestions.questions, 'department', errors);
   validateQuestionIds(data.advancementQuestions.questions, 'advancement', errors);
@@ -201,34 +284,76 @@ function validateStatic(data) {
   validateDepartmentRefs(data.departmentQuestions.questions, data.departmentSource, errors);
   validateAdvancementRefs(data.advancementQuestions.questions, data.advancementSource, errors);
   validateBudgets(data, errors, false);
-  validateFixture(data, errors);
+  validateFixture(data, errors, dirName);
   return errors;
 }
 
-function runPreflight({ root = ROOT, env = process.env, staticOnly = false } = {}) {
-  const data = loadNationalEvidence(root);
-  const errors = validateStatic(data);
+/**
+ * 校验单个批次目录：加载 → 静态校验 →（strict 时）预算/用量快照 →（strict 时）凭证。
+ * 返回 { dir, errors, warnings, summary }；目录或文件缺失不抛出，转成点名到批次与文件的错误。
+ */
+function validateBatch(dirName, { root = ROOT, env = process.env, strict = false } = {}) {
+  const label = labelOf(dirName);
+  const dir = path.join(root, 'docs/evidence', dirName);
+  const errors = [];
   const warnings = [];
-  if (!staticOnly) {
-    validateBudgets(data, errors, true);
-    const credentials = checkCredentials(env);
-    if (!credentials.ok) errors.push(`凭证缺失：需要 WECHAT_DEVTOOLS_CLI_TOKEN 或 TCB_ENV_ID+TCB_SECRET_ID+TCB_SECRET_KEY`);
+  let data;
+  try {
+    data = loadNationalEvidence(root, dirName);
+  } catch (error) {
+    errors.push(`${label}/${String(error.message ?? error)}`);
+    return { dir, errors, warnings, summary: null };
+  }
+  for (const error of validateStatic(data, dirName)) errors.push(`${label}/${error}`);
+  if (strict) {
+    const strictErrors = [];
+    validateBudgets(data, strictErrors, true);
+    for (const error of strictErrors) {
+      const message = `${label}/${error}`;
+      if (!errors.includes(message)) errors.push(message);
+    }
+    if (!checkCredentials(env).ok) errors.push(`${label}/${CREDENTIAL_MISSING}`);
   }
   if (!String(data.timetableFixture.fixtureId).includes(String(data.timetableQuestions.fixtureVersion))) {
-    warnings.push('timetable: fixtureVersion 未出现在 fixtureId 中，请确认是否同一版快照');
+    warnings.push(`${label}/timetable: fixtureVersion 未出现在 fixtureId 中，请确认是否同一版快照`);
+  }
+  return { dir, errors, warnings, summary: summarize(data, dirName) };
+}
+
+function runPreflight({ root = ROOT, env = process.env, staticOnly = false } = {}) {
+  const strict = !staticOnly;
+  const errors = [];
+  const warnings = [];
+  const batches = [];
+  let legacy = null;
+  for (const dirName of BATCHES) {
+    const result = validateBatch(dirName, { root, env, strict });
+    if (dirName === BATCHES[0]) legacy = result.summary;
+    errors.push(...result.errors);
+    warnings.push(...result.warnings);
+    batches.push({ dir: dirName, summary: result.summary });
+  }
+  // 凭证是全局前置条件：两批都会各命中一次，汇总时压成原来那一条。
+  const credentialHits = errors.filter((error) => error.includes(CREDENTIAL_MISSING));
+  if (credentialHits.length) {
+    for (let index = errors.length - 1; index >= 0; index--) {
+      if (errors[index].includes(CREDENTIAL_MISSING)) errors.splice(index, 1);
+    }
+    errors.push(CREDENTIAL_MISSING);
   }
   return {
     ok: errors.length === 0,
     errors,
     warnings,
     summary: {
-      department: data.departmentQuestions.questions.length,
-      advancementFacts: data.advancementQuestions.questions.filter((q) => String(q.type).startsWith('fact_')).length,
-      advancementGates: data.advancementQuestions.questions.filter((q) => String(q.type).startsWith('gate_')).length,
-      timetable: data.timetableQuestions.questions.length,
-      fixtureCourses: data.timetableFixture.courses.length,
+      department: legacy?.department ?? 0,
+      advancementFacts: legacy?.advancementFacts ?? 0,
+      advancementGates: legacy?.advancementGates ?? 0,
+      timetable: legacy?.timetable ?? 0,
+      fixtureCourses: legacy?.fixtureCourses ?? 0,
       staticOnly,
     },
+    batches,
   };
 }
 
@@ -237,6 +362,10 @@ if (require.main === module) {
   try {
     const report = runPreflight({ staticOnly });
     console.log(JSON.stringify(report.summary, null, 2));
+    for (const batch of report.batches) {
+      const body = batch.summary ? JSON.stringify(batch.summary) : '无法读取';
+      console.log(`${labelOf(batch.dir)} (${batch.dir}): ${body}`);
+    }
     for (const warning of report.warnings) console.warn(`警告: ${warning}`);
     for (const error of report.errors) console.error(`错误: ${error}`);
     if (!report.ok) {
@@ -252,10 +381,12 @@ if (require.main === module) {
 }
 
 module.exports = {
+  BATCHES,
   FILES,
   loadNationalEvidence,
   validateStatic,
   validateFixture,
   checkCredentials,
+  validateBatch,
   runPreflight,
 };

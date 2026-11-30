@@ -172,10 +172,50 @@ async function startCall(mini, event) {
   }
 }
 
+/** 最近秩法分位数；样本已升序，n===0 记 null（未知不填0）。 */
+function percentile(sorted, p) {
+  if (sorted.length === 0) return null;
+  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+}
+
+/** 一组数的分布；只统计有限值，未知保持 null。 */
+function distribution(values) {
+  const sorted = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+  return { n: sorted.length, p50: percentile(sorted, 0.5), p95: percentile(sorted, 0.95), max: sorted.length === 0 ? null : sorted[sorted.length - 1] };
+}
+
+/**
+ * 传输耗时：客户端端到端减服务端 elapsedMs，只表示小程序端到云函数的往返开销。
+ * 两个耗时都有限非负才算；客户端比服务端还短时按 0 处理，不写负数，也不拿未知冒充 0。
+ */
+function transportMsOf(clientElapsedMs, serverElapsedMs) {
+  if (!Number.isFinite(clientElapsedMs) || !Number.isFinite(serverElapsedMs) || clientElapsedMs < 0 || serverElapsedMs < 0) return null;
+  return Math.max(0, clientElapsedMs - serverElapsedMs);
+}
+
+/**
+ * 审核 / 模型 / 服务端 / 客户端 / 传输五层耗时分布。
+ * auditMs 取自 timings.safetyNetworkMs、modelMs 取自 timings.modelNetworkMs——它们是流水线步骤子项，
+ * 与服务端 elapsedMs 重复计量，因此逐层各自统计、彼此不相加。
+ */
+const LAYER_NOTE = 'auditMs 取 timings.safetyNetworkMs、modelMs 取 timings.modelNetworkMs，serverMs 取服务端 elapsedMs、clientMs 取客户端端到端、transportMs 为两者之差；服务端 timings 是流水线子项，彼此不相加。';
+function summarizeLayers(records) {
+  const rows = (records || []).filter((record) => record !== null && typeof record === 'object');
+  const timingsOf = (record) => record.timings ?? record.serverTimings ?? null;
+  return {
+    // 审核层与模型层只认 timings 里的网络耗时，不拿服务端总耗时反推。
+    auditMs: distribution(rows.map((record) => timingsOf(record)?.safetyNetworkMs)),
+    modelMs: distribution(rows.map((record) => timingsOf(record)?.modelNetworkMs)),
+    serverMs: distribution(rows.map((record) => record.serverElapsedMs)),
+    clientMs: distribution(rows.map((record) => record.clientElapsedMs)),
+    transportMs: distribution(rows.map((record) => record.transportMs ?? transportMsOf(record.clientElapsedMs, record.serverElapsedMs))),
+    layerNote: LAYER_NOTE,
+  };
+}
 /** 汇总一次调用的可记录信息（模型回答与引用都要留档）。 */
 function summarizeCall(state) {
   if (state.invoked !== true) {
-    return { invoked: false, error: state.err || '', elapsedMs: state.elapsedMs ?? null };
+    return { invoked: false, error: state.err || '', elapsedMs: state.elapsedMs ?? null, serverElapsedMs: null, transportMs: null };
   }
   const result = state.result ?? {};
   const advancement = result.advancement ?? null;
@@ -187,8 +227,11 @@ function summarizeCall(state) {
     text: typeof result.text === 'string' ? result.text : '',
     detail: typeof result.detail === 'string' ? result.detail : '',
     model: typeof result.model === 'string' ? result.model : '',
+    // elapsedMs 保持历史语义（服务端值优先）；分层另记服务端与传输耗时，未知一律 null。
     elapsedMs: result.elapsedMs ?? state.elapsedMs ?? null,
+    serverElapsedMs: Number.isFinite(result.elapsedMs) ? result.elapsedMs : null,
     clientElapsedMs: state.elapsedMs ?? null,
+    transportMs: transportMsOf(state.elapsedMs ?? null, result.elapsedMs ?? null),
     usage: result.usage ?? null,
     usageSummary: result.usageSummary ?? null,
     capWarning: typeof result.capWarning === 'string' ? result.capWarning : '',
@@ -521,6 +564,8 @@ async function run() {
       budgetMs: 8000,
       measured: answers.filter((record) => Number.isFinite(record.modelCall.clientElapsedMs)).length,
       withinBudget: answers.filter((record) => Number.isFinite(record.modelCall.clientElapsedMs) && record.modelCall.clientElapsedMs <= 8000).length,
+      // 分层耗时：审核 / 模型 / 服务端 / 客户端 / 传输各自成分布，样本只取真实发起过的答案题。
+      layers: summarizeLayers(answers.map((record) => record.modelCall)),
     };
     if (summary.pending.length > 0) exitCode = Math.max(exitCode, 1);
     fs.writeFileSync(jsonPath, JSON.stringify({ ...summary, records }, null, 2));
@@ -543,7 +588,7 @@ async function run() {
   process.exitCode = exitCode;
 }
 
-module.exports = { parseArgs, loadQuestions, localAsk, summarizeCall, judgeAnswer, independentVerify, delivery, isCompleteRecord, stopReason, budgetStopReason, validateBudget };
+module.exports = { parseArgs, loadQuestions, localAsk, summarizeCall, summarizeLayers, transportMsOf, judgeAnswer, independentVerify, delivery, isCompleteRecord, stopReason, budgetStopReason, validateBudget };
 if (require.main === module) {
   run().catch((error) => {
     console.error(error);
