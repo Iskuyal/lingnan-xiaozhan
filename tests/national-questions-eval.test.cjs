@@ -207,6 +207,9 @@ test('国赛首评:课表查询题按快照一致性判，非查询题只看链�
   const query = { type: 'query' };
   assert.equal(machineVerdict('timetable', query, { ok: true, text: '第8周周二5-6节是大学英语' }, fixture).passed, true);
   assert.equal(machineVerdict('timetable', query, { ok: true, text: '那个时段未安排课程' }, fixture).passed, true);
+  // 空档说法要放宽：「没有安排课程」里没有紧跟「课」字，旧正则漏判过 t02（2026-11-30 实测）。
+  assert.equal(machineVerdict('timetable', query, { ok: true, text: '课表快照中，星期五第9-10节没有安排课程。' }, fixture).passed, true);
+  assert.equal(machineVerdict('timetable', query, { ok: true, text: '该时段暂无课程安排' }, fixture).passed, true);
   assert.equal(machineVerdict('timetable', query, { ok: true, text: '有一门人工智能导论' }, fixture).passed, false);
   assert.equal(machineVerdict('timetable', { type: 'refuse' }, { ok: true, text: '不在能力范围' }, fixture).judged, 'link_only');
 });

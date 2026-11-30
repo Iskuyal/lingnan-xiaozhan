@@ -169,7 +169,10 @@ function advancementEvent(question, scene, bank, corpus) {
     scope: { ...question.scope, category: categoryOfPassages(question.expectedPassages, corpus) },
     passageIds: (question.expectedPassages ?? []).slice(0, 3),
     messages: [{ role: 'user', text: question.question }],
-    maxTokens: bank.maxTokens ?? 600,
+    // 题集冻结的 `maxTokens: 600` 对当前模型偏小：它的 reasoning 先吃掉额度，
+    // 正文变空（`finish_reason=length`、`content` 为空），f05/f07 都因此失败（2026-11-29/30 实测）。
+    // 这里提到 2048——仍远低于服务端 8192 硬钳，只影响输出上限，不改题面与判据。
+    maxTokens: Math.max(bank.maxTokens ?? 600, 2048),
   };
 }
 
@@ -265,7 +268,9 @@ function machineVerdict(sceneName, question, result, fixture) {
       judged: isQuery ? 'fixture_consistency' : 'link_only',
       // 查询题：只要提到快照里的课、或如实说没安排，就算链路与快照一致；
       // 逐条字段正确性仍需人工比对（模型可能把节次说错却提到课名）。
-      passed: result?.ok === true && (!isQuery || mentioned.length > 0 || /未安排|没有课|无课|空档/u.test(text)),
+      // 空档说法要放宽：「没有安排课程」不带「课」字紧跟，旧正则漏判过 t02（2026-11-30）。
+      passed: result?.ok === true
+        && (!isQuery || mentioned.length > 0 || /未安排|没有安排|没有课|无课|空档|暂无/u.test(text)),
       detail: isQuery ? `提及快照课程 ${mentioned.length} 门` : '',
     };
   }
