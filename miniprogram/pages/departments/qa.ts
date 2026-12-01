@@ -118,9 +118,14 @@ function corpusSection(department: Department): string {
   const lines: string[] = [
     '【' + department.name + '】',
     department.campus === null ? '所属校区：官网未标注所属校区' : '所属校区：' + department.campus,
+  ];
+  if (department.campus !== null && department.campusNote !== '') {
+    lines.push('校区依据：' + department.campusNote);
+  }
+  lines.push(
     '简介：' + department.introduction,
     '下设部门：' + department.units.join('、'),
-  ];
+  );
   if (department.contacts.length === 0) {
     lines.push('联系方式：官网未公布联系方式');
   } else {
@@ -275,6 +280,7 @@ export function contactWarningFor(answer: string, corpus: string = buildCorpusTe
 const NEGATIONS = [
   '未公布', '没有公布', '不公布', '未公开', '未提供', '暂无', '尚未', '未收录',
   '未标注', '未说明', '未提及', '不对外', '无公开', '未知', '没有', '官网未',
+  '无法确认', '无法核实', '不能确认',
 ];
 
 /** 联系方式关键词：附近没有否定表述就认为回答在给出联系方式。 */
@@ -309,7 +315,7 @@ const ROLE_PATTERNS: RegExp[] = [
  */
 const CAMPUS_TOKEN = /([\u4e00-\u9fa5]{2,6})校区/gu;
 /** 不是校区名的前缀：这些词加「校区」是表述或疑问，不是在断言某个校区。 */
-const CAMPUS_NAME_EXCLUDE = ['所属', '所在', '覆盖', '哪个', '哪些', '该校', '本校', '全校', '学校', '这个', '那个', '我的', '你的', '一个', '几个', '什么'];
+const CAMPUS_NAME_EXCLUDE = ['所属', '所在', '覆盖', '办公', '哪个', '哪些', '该校', '本校', '全校', '学校', '这个', '那个', '我的', '你的', '一个', '几个', '什么'];
 /** 成立年份断言。 */
 const FOUNDED_PATTERN = /(?:成立于|创办于|创建于|组建于|成立时间)[^。；！？\n]{0,8}?(\d{4})/gu;
 /** 提问里问到成立时间的说法（问题里通常没有年份，因此与上面的断言模式分开）。 */

@@ -186,7 +186,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       // 接口不返回 token 用量时（如 OpenAI /moderations）的每次固定价；0 表示不计入金额，但会标记 usageUnknown。
       fixedPriceYuan: Math.max(0, envNumber(env, 'AI_SAFETY_CALL_PRICE_YUAN', 0)),
       scene: Math.floor(clamp(envNumber(env, 'AI_SAFETY_SCENE', 1), 1, 4)),
-      maxTokens: Math.floor(clamp(envNumber(env, 'AI_SAFETY_MAX_TOKENS', 256), 16, 2048)),
+      // 推理型审核模型可能先消耗数百 reasoning token 才输出判定 JSON（2026-12-01 t06 在 256 上限处触发
+      // finish_reason=length 正文为空），默认值提到 1024，仍受 16..2048 钳制且可由环境变量覆盖。
+      maxTokens: Math.floor(clamp(envNumber(env, 'AI_SAFETY_MAX_TOKENS', 1024), 16, 2048)),
     },
   };
 }

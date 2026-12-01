@@ -1031,3 +1031,21 @@ test('历史映射:被替换的回答用模型原话,裁剪与字段收窄仍由
   }
   assert.equal(historyMessages(many, '').length, MAX_HISTORY);
 });
+
+test('12-01 重跑回归：否定校区表述不误伤，语料注入青年志愿者联合会校区依据', () => {
+  const { buildCorpusText, guardAnswer } = qa();
+  const club = findDepartment('student-club-management');
+  const honest = '官网未公布。\n\n已核实资料中，校学生社团管理部的「所属校区」一栏标注为「官网未标注所属校区」，因此无法确认其办公校区。（来源：学校官网学生组织页面）';
+  assert.equal(
+    guardAnswer(honest, { department: club, question: '校学生社团管理部在哪个校区办公？' }).replaced,
+    false,
+    '如实说明无法确认办公校区不得被守卫误判替换',
+  );
+  const fabricated = guardAnswer('校学生社团管理部在广州校区办公。', { department: club, question: '校学生社团管理部在哪个校区办公？' });
+  assert.equal(fabricated.replaced, true, '编造具体校区仍应被守卫拦下');
+  assert.ok(Array.from(fabricated.reasons).includes('校区表述'));
+
+  const corpus = buildCorpusText();
+  assert.ok(corpus.includes('校区依据：'), '语料段落应输出已核实的校区依据');
+  assert.ok(corpus.includes('广清两校区的青年志愿者联合会'), '语料应包含青年志愿者联合会的校区依据原文');
+});

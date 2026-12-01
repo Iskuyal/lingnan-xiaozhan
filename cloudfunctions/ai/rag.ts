@@ -196,9 +196,18 @@ export const ACTIVITY_QUESTION_TERMS = [
   '第几期', '什么时候', '时间', '安排', '发布',
 ];
 
-/** 问题是否动态类：只按意图词表判定（词表见上，测试用题集锁定）。 */
+/** 仅凭泛化时间词命中时，若问题是在问组织成立时间，不应误判为动态类（2026-12-01 f04 实测）。 */
+const GENERIC_TIME_TERMS = new Set(['什么时候', '时间']);
+const FOUNDING_TERMS = /(?:成立|创办|创建|组建)/u;
+
+/** 问题是否动态类：只按意图词表判定，排除仅靠泛化时间词命中的组织成立时间问法。 */
 export function isActivityQuestion(query: string): boolean {
-  return ACTIVITY_QUESTION_TERMS.some((term) => query.includes(term));
+  const matched = ACTIVITY_QUESTION_TERMS.filter((term) => query.includes(term));
+  if (matched.length === 0) return false;
+  if (FOUNDING_TERMS.test(query) && matched.every((term) => GENERIC_TIME_TERMS.has(term))) {
+    return false;
+  }
+  return true;
 }
 
 /** 组装一次检索：注入文本 + 命中清单（两者同源，便于页面展示与测试断言一致）。 */
