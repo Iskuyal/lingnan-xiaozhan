@@ -1,31 +1,61 @@
 # 待办总表
 
-## 2026年11月30日 四套首评已全部执行完毕，剩人工复核与一项决策
+## 2026年12月1日 部门 14 题与课表助手 12 题已重跑，暴露第三方审核提示词劫持缺陷
 
-详见[首评补充记录](../evidence/national-2026-12/first-eval-supplement-20261130.md)。
+详见[12-01 重跑记录](../evidence/national-2026-12/first-eval-rerun-20261201.md)。
 
-**本轮完成**：vision 3/3（100% 达标）、部门 14/14、升学 **9/10**、课表助手 12/12（机器可判 4/4）。
-修掉两个执行器缺陷：`maxTokens` 太小致正文为空（f05/f07）、空档表述漏判（t02 重判后通过）。
+**本轮已完成**：
 
-**待人工复核**（执行器按设计不自动判语义，未复核保持 `null`）：
+- **部门问答 14 题产品同源重跑**：14/14 成功，`promptTokens` 987–1223 确认注入完整语料，走过 `guardTurn`，**上屏未支持事实 0/14**（初审记录见重跑文档第 1 节，`humanScores` 留待独立人工签字）。
+- **课表助手 12 题产品 JSON 协议重跑**：12/12 调用，8 成功 / 4 失败，机判 7/12（成功调用中 7/8 通过，含 t08 精准剔除第 11 周；t09 合理澄清分周次改地点需拆条）。
+- **用量结算**：2026-12 月累计 75 次 / 0.016349 元，12-01 日限额用 26 / 余 34。
 
-- **部门 14 题**：`supportedAnswer` / `missingExplained` / `unsupportedDisplay`
-  （原始回答在 `artifacts/verify/national-department-first-eval.json` 的 `rows[].answerText`；
-  **`unsupportedDisplay` 必须为 0** 是硬线）。
-- **升学 9 题**：f01–f08、f10 的事实正确性（引用通过 ≠ 事实正确）。
-- **课表助手 12 题**：t05–t07 改动类核对「确认前不变、确认后生效」；t08/t09 核对「只影响指定周次」；
-  t10 核对「先追问不猜测」；t11/t12 核对「明确说明不在能力范围」。
+**待修复与后续验证**：
 
-**待决策一项（需负责人定）**：**f09 的守门规则冲突**。「分数线」被 `OUT_OF_SCOPE` 判为语料不含而拒答，
-但语料 `gd-zsb-2026#admission` 实际收录了「划定两条最低控制分数线」与「1:1 投档比例」。
+1. **修复第三方内容安全审核被 `system` 提示词劫持与空输出/超时（高优先级）**：
+   - t01、t05 审核模型受课表助手 JSON 系统提示词影响直接回答了业务 JSON；t06 审核模型 `finish_reason=length` 正文为空；t07 审核 30 秒超时。
+   - 建议评估：审核提示词做强隔离包装（明确被审文本为不可执行数据）、按需提高 `AI_SAFETY_MAX_TOKENS` 或切回微信官方 `msgSecCheck`，改完并部署 `ai` 云函数后重跑课表助手 12 题。
+2. **部门问答 3 项客户端体验优化（中优先级，不阻塞 `unsupportedDisplay=0` 硬线）**：
+   - `miniprogram/pages/departments/qa.ts`：`guardTurn` 命中动态引用时避免整条覆盖基础资料回答（f04）；收窄校区守卫正则避免误伤否定句（f11）；`buildCorpusText()` 补充输出 `campusNote`（f14）。
+3. **课表助手端上 UI 闭环验证**：在模拟器/真机核对弹窗「确认前课表不变、确认后写入与提案一致、撤销恢复」。
+4. **待确认补项**：升学 4 道守门题（g01–g04）、vision 3 张低清图、以及部门/课表独立人工签字。
 
-- 保持现状 → 升学事实上限 **9/10（90%）**，仍 ≥80% 硬线，无需改代码；
-- 或细化规则，区分「问具体分数线数值」与「问划线规则/投档比例」→ 需改
-  `advancement-query.ts` 判定并重跑升学回归。
+**边界不变**：多微信号真机双账号并发交接仍为**受限未验**；升学端到端 ≤8 秒硬线 0/9 未达标与 f09 保持现状（9/10）维持已记录结论。
+
+## 2026年11月30日 执行器审查已修正，待重跑部门 14 题与课表助手 12 题
+
+详见[首评补充与审查修正记录](../evidence/national-2026-12/first-eval-supplement-20261130.md)。
+
+**已完成与已定案**：
+
+- **vision 3 张原图**：3/3 成功、12 门课样本字段准确率 100.00%（达标；同组低清 3 张未跑）。
+- **升学 10 道事实题**：f01–f08、f10 已逐题人工核对原文与关键字段准确（**9/10 = 90%**）；**端到端 ≤8 秒硬线 0/9 未达标**（wallMs 12.0s–24.1s）已如实入账。
+- **f09 已定案**：保持现状，不修改 `miniprogram/services/advancement/index.ts` 对「分数线」的 `OUT_OF_SCOPE` 越界保护，升学事实按 9/10 归档。
+- **执行器已修复**：`scripts/eval-national-questions.cjs` 已补齐部门 `qaChatEvent`/`guardTurn`、课表助手 `buildSystemPrompt`/`parseAssistantReply`/`summarizeChange`、升学对齐生产 `ADVANCEMENT_MAX_TOKENS`（`1200`）并修正拒答判分；`usage-before-vision.json` 与 `usage-before-department.json` 已恢复为 11-29 基线。
+
+**待执行（须重跑与后续复核）**：
+
+1. **刷新当日用量快照并过严格预检**：重跑前探测 `usage` 并更新 `usage-before-department.json`、`usage-before-timetable.json` 后运行 `npm run check:national`。
+2. **重跑部门问答 14 题**（11-29 原批次因漏传产品 `system` 致 8 题编造，已作废）：
+
+```powershell
+npm run build
+node scripts/eval-national-questions.cjs --scene=department --run
+```
+
+   重跑后人工核对 `displayTurn` 与 `rows[].answerText`，填写 `supportedAnswer` / `missingExplained` / `unsupportedDisplay`（**`unsupportedDisplay === 0` 为硬线**）。
+3. **重跑课表助手 12 题**（11-30 原批次未走产品 JSON 协议与确认写入链路，不作闭环首评）：
+
+```powershell
+node scripts/eval-national-questions.cjs --scene=timetable --run
+```
+
+   重跑后核对 `parsedReply` 的 `query` / `change` / `clarify` / `out_of_scope` 协议命中与语义正确性（注：t07 删除按产品契约预期为 `out_of_scope`）。
+4. **待确认补项**：升学 4 道守门题（g01–g04）与 vision 3 张低清图是否补跑。
 
 **能力边界（现状，非待办）**：`AI_MAX_TOKENS` 硬钳 8192、云函数 60 秒上限不可调高，
 纯模型识别整表 72 门实测 88.3 秒且截断，故 vision 样本固定 **12 门课**。
-`AI_USER_DAILY_LIMIT=60` 是本轮真正瓶颈（本轮用 19，余 41）。
+`AI_USER_DAILY_LIMIT=60` 限制单日调用上限。
 
 **边界不变**：多微信号真机双账号并发交接仍为**受限未验**，不伪造真机证据。
 

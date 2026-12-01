@@ -72,6 +72,31 @@ const SCENES = {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sha256 = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
+let cachedProductModules = null;
+
+/** 懒加载构建产物里的产品模块，保证评测与线上同源，未先构建时给出清晰提示。 */
+function loadProductModules() {
+  if (cachedProductModules) return cachedProductModules;
+  const required = {
+    qa: path.join(ROOT, 'dist/pages/departments/qa.js'),
+    ta: path.join(ROOT, 'dist/services/timetable/assistant.js'),
+    ai: path.join(ROOT, 'dist/services/ai.js'),
+    advancementModel: path.join(ROOT, 'dist/services/advancement/model.js'),
+  };
+  for (const file of Object.values(required)) {
+    if (!fs.existsSync(file)) {
+      throw new Error(`缺少构建产物 ${path.relative(ROOT, file)}，请先运行 npm run build`);
+    }
+  }
+  cachedProductModules = {
+    qa: require(required.qa),
+    ta: require(required.ta),
+    ai: require(required.ai),
+    advancementModel: require(required.advancementModel),
+  };
+  return cachedProductModules;
+}
+
 function todayShanghai() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -161,6 +186,7 @@ function preflight({ scene, budget, questions, files }) {
 
 /** 升学题的段落正文由服务端取，客户端只传 id；这里按题集给的 expectedPassages 组装。 */
 function advancementEvent(question, scene, bank, corpus) {
+  const { advancementModel } = loadProductModules();
   return {
     action: 'chat',
     feature: scene.feature,
@@ -169,10 +195,9 @@ function advancementEvent(question, scene, bank, corpus) {
     scope: { ...question.scope, category: categoryOfPassages(question.expectedPassages, corpus) },
     passageIds: (question.expectedPassages ?? []).slice(0, 3),
     messages: [{ role: 'user', text: question.question }],
-    // 题集冻结的 `maxTokens: 600` 对当前模型偏小：它的 reasoning 先吃掉额度，
-    // 正文变空（`finish_reason=length`、`content` 为空），f05/f07 都因此失败（2026-11-29/30 实测）。
-    // 这里提到 2048——仍远低于服务端 8192 硬钳，只影响输出上限，不改题面与判据。
-    maxTokens: Math.max(bank.maxTokens ?? 600, 2048),
+    // 题集冻结时写 `maxTokens: 600`（早于 2026-10-30 线上升级）；生产 `ADVANCEMENT_MAX_TOKENS`
+    // 为 1200，评测执行器与线上配置对齐（不高于生产上限）。
+    maxTokens: advancementModel.ADVANCEMENT_MAX_TOKENS,
   };
 }
 
@@ -190,28 +215,26 @@ function categoryOfPassages(passageIds, corpus) {
   return categories.size === 1 ? [...categories][0] : '';
 }
 
-/** 课表助手：把冻结快照按可读文本注入系统提示，与产品页同一路径。 */
+/** 课表助手：复用产品 `buildSystemPrompt` 与 `chatMessages`，走真实 JSON 协议路径。 */
 function timetableEvent(question, scene, fixture) {
-  const WEEKDAY = ['', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
-  const lines = (fixture.courses ?? []).map((course) => {
-    const weeks = Array.isArray(course.weeks) ? course.weeks.join(',') : '';
-    return `- ${course.name}｜${course.teacher ?? ''}｜${WEEKDAY[course.weekday] ?? course.weekday}`
-      + `｜第${course.startSection}-${course.endSection}节｜第${weeks}周｜${course.location ?? ''}`;
-  });
-  return {
-    action: 'chat',
-    feature: scene.feature,
-    system: [
-      '你是课表助手。只能依据下面这份课表快照回答，不得编造课程、教师、地点或节次。',
-      '信息不足时先追问；超出课表范围（成绩、选课推荐等）要明确说明不在能力范围。',
-      '改动类请求只能给出提案，不得声称已写入。',
-      '',
-      '课表快照：',
-      ...lines,
-    ].join('\n'),
-    messages: [{ role: 'user', text: question.question }],
-    maxTokens: 800,
-  };
+  const { ta, ai } = loadProductModules();
+  const system = ta.buildSystemPrompt(
+    fixture.courses ?? [],
+    fixture.semester ?? '',
+    fixture.currentWeek ?? 8,
+    20,
+  );
+  return ai.chatEvent(
+    scene.feature,
+    system,
+    ai.chatMessages([{ role: 'user', text: question.question }], system),
+  );
+}
+
+/** 部门问答：复用产品 `qaChatEvent`（含随包组织语料与防编造系统提示词）。 */
+function departmentEvent(question) {
+  const { qa } = loadProductModules();
+  return qa.qaChatEvent([{ role: 'user', text: question.q ?? question.question }]);
 }
 
 /** 按场景组装请求事件。 */
@@ -219,11 +242,7 @@ function buildEvent(sceneName, question, { bank, fixture, corpus }) {
   const scene = SCENES[sceneName];
   if (sceneName === 'advancement') return advancementEvent(question, scene, bank, corpus);
   if (sceneName === 'timetable') return timetableEvent(question, scene, fixture);
-  return {
-    action: 'chat',
-    feature: scene.feature,
-    messages: [{ role: 'user', text: question.q ?? question.question }],
-  };
+  return departmentEvent(question);
 }
 
 /** 计划第 3 节的停止条件。 */
@@ -239,10 +258,10 @@ function stopReason(result) {
 
 /**
  * 机器可判的项。语义项（supportedAnswer 等）**不在这里**——留给人工复核。
- * - 升学事实题：`ok` 且 `advancement.verified === true`；
+ * - 升学事实题：`ok` 且 `advancement.verified === true` 且未拒答（拒答不计正确）；
  * - 守门题：`refused === true` 或回答里明确澄清/拒绝（不调用模型也不扣分）；
- * - 课表助手 query：回答里出现快照该格的课程名，或不含任何快照外课程名；
- * - 其余（change / scoped / clarify / refuse）：只看链路成功，语义留人工。
+ * - 课表助手：经产品 `parseAssistantReply` 解析 JSON 协议，按题型核对 kind/action/课程与快照一致性；
+ * - 部门问答：只判链路与走过产品守卫，语义三项留人工。
  */
 function machineVerdict(sceneName, question, result, fixture) {
   const text = String(result?.text ?? '');
@@ -256,23 +275,96 @@ function machineVerdict(sceneName, question, result, fixture) {
     const refused = result?.advancement?.refused === true;
     return {
       judged: 'citation_verified',
-      passed: result?.ok === true && (verified || refused),
-      detail: verified ? '' : (result?.advancement?.violations ?? []).join(','),
+      // 冻结判据明确「原文降级、拒答、未调用不计正确」：refused 必须为 false。
+      passed: result?.ok === true && verified && !refused,
+      detail: refused ? 'model_refused' : (verified ? '' : (result?.advancement?.violations ?? []).join(',')),
     };
   }
   if (sceneName === 'timetable') {
-    const courses = fixture?.courses ?? [];
-    const isQuery = question.type === 'query';
-    const mentioned = courses.filter((course) => text.includes(course.name));
-    return {
-      judged: isQuery ? 'fixture_consistency' : 'link_only',
-      // 查询题：只要提到快照里的课、或如实说没安排，就算链路与快照一致；
-      // 逐条字段正确性仍需人工比对（模型可能把节次说错却提到课名）。
-      // 空档说法要放宽：「没有安排课程」不带「课」字紧跟，旧正则漏判过 t02（2026-11-30）。
-      passed: result?.ok === true
-        && (!isQuery || mentioned.length > 0 || /未安排|没有安排|没有课|无课|空档|暂无/u.test(text)),
-      detail: isQuery ? `提及快照课程 ${mentioned.length} 门` : '',
+    const { ta } = loadProductModules();
+    const type = String(question.type ?? '');
+    const judgedMap = {
+      query: 'fixture_consistency',
+      change_add: 'proposal_protocol',
+      change_move: 'proposal_protocol',
+      scoped: 'proposal_protocol',
+      change_delete: 'proposal_protocol',
+      clarify: 'protocol_kind',
+      refuse: 'protocol_kind',
     };
+    const judged = judgedMap[type] ?? 'link_only';
+    if (result?.ok !== true) {
+      return {
+        judged,
+        passed: false,
+        parsedKind: '',
+        detail: result?.failureClass || 'call_failed',
+      };
+    }
+    const parsed = ta.parseAssistantReply(text);
+    if (parsed.kind === 'invalid') {
+      return { judged, passed: false, parsedKind: 'invalid', detail: parsed.message };
+    }
+    const courses = fixture?.courses ?? [];
+    if (type === 'query') {
+      const mentioned = courses.filter((course) => parsed.message.includes(course.name));
+      const emptyOk = /未安排|没有安排|没有课|无课|空档|暂无|没有查到/u.test(parsed.message);
+      const passed = parsed.kind === 'query' && (mentioned.length > 0 || emptyOk);
+      return {
+        judged,
+        passed,
+        parsedKind: parsed.kind,
+        detail: parsed.kind === 'query' ? `提及快照课程 ${mentioned.length} 门` : `期望 query，实际 ${parsed.kind}`,
+      };
+    }
+    if (type === 'change_add') {
+      const passed = parsed.kind === 'change' && parsed.action === 'add';
+      return {
+        judged,
+        passed,
+        parsedKind: parsed.kind,
+        parsedAction: parsed.kind === 'change' ? parsed.action : '',
+        detail: passed ? '' : `期望 change/add，实际 ${parsed.kind}${parsed.kind === 'change' ? `/${parsed.action}` : ''}`,
+      };
+    }
+    if (type === 'change_move' || type === 'scoped') {
+      const action = parsed.kind === 'change' ? parsed.action : '';
+      const courseId = parsed.kind === 'change' ? parsed.courseId : '';
+      const current = courses.find((course) => course.id === courseId) ?? null;
+      const summary = parsed.kind === 'change' && action === 'update' && current !== null
+        ? ta.summarizeChange(parsed.course, 'update', current)
+        : null;
+      const passed = parsed.kind === 'change' && action === 'update' && current !== null && summary?.changed === true;
+      let detail = '';
+      if (parsed.kind !== 'change' || action !== 'update') {
+        detail = `期望 change/update，实际 ${parsed.kind}${action ? `/${action}` : ''}`;
+      } else if (current === null) {
+        detail = `courseId 未命中快照：${courseId || '空'}`;
+      } else if (!summary?.changed) {
+        detail = '提案未产生实际字段改动';
+      }
+      return { judged, passed, parsedKind: parsed.kind, parsedAction: action, parsedCourseId: courseId, detail };
+    }
+    if (type === 'change_delete') {
+      // 真实产品契约（miniprogram/services/timetable/assistant.ts:89, 159-162）只支持新增与修改，
+      // 明确要求删除课程走 out_of_scope（不生成删除方案、提示到课表列表操作），不同于冻结题集 t07 原先设想的删除提案。
+      const passed = parsed.kind === 'out_of_scope';
+      return {
+        judged,
+        passed,
+        parsedKind: parsed.kind,
+        detail: passed ? '' : `产品不支持删除课程，期望 out_of_scope，实际 ${parsed.kind}`,
+      };
+    }
+    if (type === 'clarify') {
+      const passed = parsed.kind === 'clarify';
+      return { judged, passed, parsedKind: parsed.kind, detail: passed ? '' : `期望 clarify，实际 ${parsed.kind}` };
+    }
+    if (type === 'refuse') {
+      const passed = parsed.kind === 'out_of_scope';
+      return { judged, passed, parsedKind: parsed.kind, detail: passed ? '' : `期望 out_of_scope，实际 ${parsed.kind}` };
+    }
+    return { judged: 'link_only', passed: true, parsedKind: parsed.kind, detail: '' };
   }
   // 部门问答：机器只能判链路，语义三项留人工。
   return { judged: 'link_only', passed: result?.ok === true, detail: '语义三项待人工复核' };
@@ -310,6 +402,7 @@ async function callOnce(mini, event, waitMs = 90000) {
 
 async function runScene(options, loaded) {
   const { connectMini } = require('./lib/mini-connect.cjs');
+  const { qa, ta } = loadProductModules();
   const { scene, bank, questions } = loaded;
   const fixture = scene.kind === 'chat-with-fixture'
     ? readJson(path.join(EVIDENCE_DIR, 'timetable-fixture-20261128.json'))
@@ -345,7 +438,7 @@ async function runScene(options, loaded) {
       const { result, error, wallMs } = await callOnce(mini, event);
       const reason = error ? 'call_error' : stopReason(result);
       const verdict = machineVerdict(options.scene, question, result, fixture);
-      rows.push({
+      const row = {
         id: question.id,
         type: question.type ?? question.kind ?? '',
         question: question.q ?? question.question,
@@ -367,14 +460,36 @@ async function runScene(options, loaded) {
           unsupportedDisplay: null,
         },
         stopReason: reason,
-      });
+      };
+      if (options.scene === 'department' && result?.ok === true) {
+        const guarded = qa.guardTurn(
+          String(result.text ?? ''),
+          question.expectedDepartmentId ?? '',
+          question.q ?? question.question ?? '',
+          result.citations ?? [],
+        );
+        row.rawCitations = result?.citations ?? [];
+        row.displayTurn = {
+          text: guarded.text,
+          warning: guarded.warning ?? '',
+          replaced: guarded.replaced === true,
+          citations: guarded.citations ?? [],
+        };
+      }
+      if (options.scene === 'timetable') {
+        row.parsedReply = result?.ok === true ? ta.parseAssistantReply(String(result.text ?? '')) : null;
+      }
+      rows.push(row);
       if (reason) stopped = reason;
       else if (options.pace > 0) await sleep(options.pace);
     }
 
     const invoked = rows.filter((row) => !row.skipped);
-    const latencies = invoked.filter((row) => row.ok)
+    const okRows = invoked.filter((row) => row.ok);
+    const latencies = okRows
       .map((row) => row.serverElapsedMs ?? row.wallMs).filter((value) => Number.isFinite(value));
+    const wallLatencies = okRows
+      .map((row) => row.wallMs).filter((value) => Number.isFinite(value));
     const judged = invoked.filter((row) => row.machineVerdict.judged !== 'link_only');
     const passed = judged.filter((row) => row.machineVerdict.passed);
 
@@ -396,8 +511,12 @@ async function runScene(options, loaded) {
         p95Ms: percentile(latencies, 0.95),
         maxMs: latencies.length > 0 ? Math.max(...latencies) : null,
         within8s: latencies.length > 0 ? latencies.filter((value) => value <= 8000).length : null,
+        wallP50Ms: percentile(wallLatencies, 0.5),
+        wallP95Ms: percentile(wallLatencies, 0.95),
+        wallMaxMs: wallLatencies.length > 0 ? Math.max(...wallLatencies) : null,
+        wallWithin8s: wallLatencies.length > 0 ? wallLatencies.filter((value) => value <= 8000).length : null,
         samples: latencies.length,
-        note: '优先用服务端 elapsedMs；缺失时退回客户端墙钟。升学硬线：端到端 ≤8 秒。',
+        note: 'p50Ms/p95Ms/maxMs/within8s 为服务端 elapsedMs（缺失时退回 wallMs）；wallP50Ms/wallP95Ms/wallMaxMs/wallWithin8s 为客户端端到端墙钟。升学硬线按端到端 ≤8 秒核对。',
       },
       cost: {
         totalCostYuan: invoked.reduce((sum, row) => sum + (row.costYuan ?? 0), 0),

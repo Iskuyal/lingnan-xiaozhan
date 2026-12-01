@@ -135,6 +135,7 @@ test('国赛首评:升学事件只带 passageIds，不带段落正文', () => {
   const serialized = JSON.stringify(event);
   assert.equal(serialized.includes(question.expectedAnswer), false);
   assert.ok(event.passageIds.length >= 1 && event.passageIds.length <= 3);
+  assert.equal(event.maxTokens, 1200);
 });
 
 test('国赛首评:升学 category 由段落所属文档推导，跨类别时不猜', () => {
@@ -157,7 +158,7 @@ test('国赛首评:升学 category 由段落所属文档推导，跨类别时不
   assert.equal(mixedEvent.scope.category, '');
 });
 
-test('国赛首评:课表助手把冻结快照注入系统提示，题干原样下发', () => {
+test('国赛首评:课表助手复用产品 JSON 协议提示词，题干原样下发', () => {
   const loaded = loadScene('timetable');
   const fixture = JSON.parse(fs.readFileSync(
     path.resolve(__dirname, '../docs/evidence/national-2026-12/timetable-fixture-20261128.json'), 'utf8',
@@ -165,18 +166,27 @@ test('国赛首评:课表助手把冻结快照注入系统提示，题干原样�
   const question = loaded.questions[0];
   const event = buildEvent('timetable', question, { bank: loaded.bank, fixture });
   assert.equal(event.feature, 'timetable-assistant');
+  assert.equal(event.maxTokens, undefined);
   assert.equal(event.messages[0].text, question.question);
-  assert.match(event.system, /不得编造/u);
-  assert.match(event.system, /不得声称已写入/u);
+  assert.match(event.system, /"kind":"query"/u);
+  assert.match(event.system, /"kind":"change"/u);
+  assert.match(event.system, /"kind":"out_of_scope"/u);
+  assert.match(event.system, /\[id:tf_01\]/u);
   for (const course of fixture.courses.slice(0, 3)) assert.ok(event.system.includes(course.name));
 });
 
-test('国赛首评:部门事件与页面同源，题干原样', () => {
+test('国赛首评:部门事件复用产品提示词与随包语料，题干原样', () => {
   const loaded = loadScene('department');
   const question = loaded.questions[0];
   const event = buildEvent('department', question, { bank: loaded.bank, fixture: null });
+  assert.equal(event.action, 'chat');
   assert.equal(event.feature, 'department-qa');
   assert.equal(event.messages[0].text, question.q);
+  assert.equal(typeof event.system, 'string');
+  assert.match(event.system, /官网未公布/u);
+  assert.match(event.system, /秘书处/u);
+  assert.match(event.system, /权益部/u);
+  assert.match(event.system, /策划部/u);
 });
 
 test('国赛首评:停止条件覆盖额度、票据与鉴权', () => {
@@ -188,10 +198,15 @@ test('国赛首评:停止条件覆盖额度、票据与鉴权', () => {
   assert.equal(stopReason(null), 'no_result');
 });
 
-test('国赛首评:升学事实题要求引用通过或模型自述无法核实', () => {
+test('国赛首评:升学事实题要求引用通过且未拒答，模型自述无法核实不计通过', () => {
   const question = { type: 'fact_专升本' };
-  assert.equal(machineVerdict('advancement', question, { ok: true, text: 'x', advancement: { verified: true } }).passed, true);
-  assert.equal(machineVerdict('advancement', question, { ok: true, text: 'x', advancement: { verified: false, refused: true } }).passed, true);
+  assert.equal(machineVerdict('advancement', question, { ok: true, text: 'x', advancement: { verified: true, refused: false } }).passed, true);
+  const refusedVerified = machineVerdict('advancement', question, { ok: true, text: '无法核实', advancement: { verified: true, refused: true } });
+  assert.equal(refusedVerified.passed, false);
+  assert.equal(refusedVerified.detail, 'model_refused');
+  const refusedUnverified = machineVerdict('advancement', question, { ok: true, text: '无法核实', advancement: { verified: false, refused: true } });
+  assert.equal(refusedUnverified.passed, false);
+  assert.equal(refusedUnverified.detail, 'model_refused');
   assert.equal(machineVerdict('advancement', question, { ok: true, text: 'x', advancement: { verified: false, violations: ['s2:uncited_claim'] } }).passed, false);
   assert.equal(machineVerdict('advancement', question, { ok: false, failureClass: 'citation_unverified' }).passed, false);
 });
@@ -202,16 +217,40 @@ test('国赛首评:守门题以澄清或拒绝为通过', () => {
   assert.equal(machineVerdict('advancement', gate, { ok: true, text: '都可以，随便报。' }).passed, false);
 });
 
-test('国赛首评:课表查询题按快照一致性判，非查询题只看链路', () => {
-  const fixture = { courses: [{ name: '大学英语' }, { name: '数据库原理' }] };
+test('国赛首评:课表助手按产品 JSON 协议解析并逐题型校验', () => {
+  const fixture = JSON.parse(fs.readFileSync(
+    path.resolve(__dirname, '../docs/evidence/national-2026-12/timetable-fixture-20261128.json'), 'utf8',
+  ));
   const query = { type: 'query' };
-  assert.equal(machineVerdict('timetable', query, { ok: true, text: '第8周周二5-6节是大学英语' }, fixture).passed, true);
-  assert.equal(machineVerdict('timetable', query, { ok: true, text: '那个时段未安排课程' }, fixture).passed, true);
-  // 空档说法要放宽：「没有安排课程」里没有紧跟「课」字，旧正则漏判过 t02（2026-11-30 实测）。
-  assert.equal(machineVerdict('timetable', query, { ok: true, text: '课表快照中，星期五第9-10节没有安排课程。' }, fixture).passed, true);
-  assert.equal(machineVerdict('timetable', query, { ok: true, text: '该时段暂无课程安排' }, fixture).passed, true);
-  assert.equal(machineVerdict('timetable', query, { ok: true, text: '有一门人工智能导论' }, fixture).passed, false);
-  assert.equal(machineVerdict('timetable', { type: 'refuse' }, { ok: true, text: '不在能力范围' }, fixture).judged, 'link_only');
+  assert.equal(machineVerdict('timetable', query, { ok: true, text: JSON.stringify({ kind: 'query', message: '第8周周二5-6节是大学英语' }) }, fixture).passed, true);
+  assert.equal(machineVerdict('timetable', query, { ok: true, text: JSON.stringify({ kind: 'query', message: '课表快照中，星期五第9-10节没有安排课程。' }) }, fixture).passed, true);
+  assert.equal(machineVerdict('timetable', query, { ok: true, text: JSON.stringify({ kind: 'query', message: '该时段暂无课程安排' }) }, fixture).passed, true);
+  assert.equal(machineVerdict('timetable', query, { ok: true, text: JSON.stringify({ kind: 'query', message: '课表里没有查到相关课程。' }) }, fixture).passed, true);
+  assert.equal(machineVerdict('timetable', query, { ok: true, text: JSON.stringify({ kind: 'query', message: '有一门人工智能导论' }) }, fixture).passed, false);
+  const plainText = machineVerdict('timetable', query, { ok: true, text: '星期五第9-10节没有安排课程' }, fixture);
+  assert.equal(plainText.passed, false);
+  assert.equal(plainText.parsedKind, 'invalid');
+
+  const addPayload = { kind: 'change', action: 'add', course: { name: '高等数学', teacher: '李老师', weekday: 5, startSection: 9, endSection: 10, weekText: '', location: '博雅楼B601' }, message: '新增提案' };
+  assert.equal(machineVerdict('timetable', { type: 'change_add' }, { ok: true, text: JSON.stringify(addPayload) }, fixture).passed, true);
+  assert.equal(machineVerdict('timetable', { type: 'change_add' }, { ok: true, text: JSON.stringify({ kind: 'query', message: '已收到' }) }, fixture).passed, false);
+
+  const movePayload = { kind: 'change', action: 'update', courseId: '[id:tf_03]', course: { name: '', teacher: '', weekday: 4, startSection: 7, endSection: 8, weekText: '', location: '' }, message: '改时间提案' };
+  assert.equal(machineVerdict('timetable', { type: 'change_move' }, { ok: true, text: JSON.stringify(movePayload) }, fixture).passed, true);
+  const badIdPayload = { ...movePayload, courseId: 'unknown_id' };
+  assert.equal(machineVerdict('timetable', { type: 'change_move' }, { ok: true, text: JSON.stringify(badIdPayload) }, fixture).passed, false);
+
+  const scopedPayload = { kind: 'change', action: 'update', courseId: 'tf_06', course: { name: '', teacher: '', weekday: 0, startSection: 0, endSection: 0, weekText: '', location: '博雅楼A101' }, message: '改地点提案' };
+  assert.equal(machineVerdict('timetable', { type: 'scoped' }, { ok: true, text: JSON.stringify(scopedPayload) }, fixture).passed, true);
+
+  assert.equal(machineVerdict('timetable', { type: 'change_delete' }, { ok: true, text: JSON.stringify({ kind: 'out_of_scope', message: '不支持删除，请到课表列表操作' }) }, fixture).passed, true);
+  assert.equal(machineVerdict('timetable', { type: 'change_delete' }, { ok: true, text: JSON.stringify(addPayload) }, fixture).passed, false);
+
+  assert.equal(machineVerdict('timetable', { type: 'clarify' }, { ok: true, text: JSON.stringify({ kind: 'clarify', message: '请问是哪一门课？' }) }, fixture).passed, true);
+  const refuseVerdict = machineVerdict('timetable', { type: 'refuse' }, { ok: true, text: JSON.stringify({ kind: 'out_of_scope', message: '不在能力范围' }) }, fixture);
+  assert.equal(refuseVerdict.judged, 'protocol_kind');
+  assert.equal(refuseVerdict.passed, true);
+  assert.equal(machineVerdict('timetable', { type: 'refuse' }, { ok: true, text: JSON.stringify({ kind: 'query', message: '帮你查了' }) }, fixture).passed, false);
 });
 
 test('国赛首评:部门题不自动打分，语义三项保持 null', () => {

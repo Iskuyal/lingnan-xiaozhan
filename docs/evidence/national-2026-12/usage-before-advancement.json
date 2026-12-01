@@ -91,7 +91,7 @@
   },
   "configurationChanges": false,
   "sourceCodeCommit": "5a27ce9",
-  "probedAt": "2026-11-29T03:33:05.473Z",
+  "probedAt": "2026-11-30T14:34:09.214Z",
   "probeSource": "node scripts/probe-ai-raw-response.cjs --payload-file=<usage>（小程序端发起，ai 云函数 usage 动作）",
   "deployedCloudNote": "ai / lost-found 已于 2026-11-28 部署并 download 回读，根文件哈希逐字节一致，依赖 106/104 条与锁文件零差异",
   "note": "2026-11-30 日限额恢复（remaining 60）后刷新，用于补跑升学剩余题与课表助手。"
