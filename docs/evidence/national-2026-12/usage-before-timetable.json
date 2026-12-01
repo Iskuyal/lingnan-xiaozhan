@@ -1,5 +1,5 @@
 {
-  "registeredAt": "2026-12-01T14:33:48.000Z",
+  "registeredAt": "2026-12-01T15:23:29.514Z",
   "registeredBy": "lead（阶段2批次2执行会话）",
   "scope": "Track C3 · 课表助手 12 题真实首评",
   "purpose": "真实调用前登记当月用量与个人日余量；严格预检与首评执行器都读本文件。",
@@ -9,7 +9,7 @@
     "action": "usage",
     "failureClass": "",
     "message": "",
-    "detail": "当月累计 0 次调用、0 token、0 元（上限 50 元，告警线 40 元）",
+    "detail": "当月累计 75 次调用、65375 token、0.016349 元（上限 50 元，告警线 40 元）",
     "feature": "usage",
     "provider": "",
     "model": "",
@@ -18,12 +18,12 @@
     "usage": null,
     "usageSummary": {
       "month": "2026-12",
-      "calls": 0,
-      "failures": 0,
-      "promptTokens": 0,
-      "completionTokens": 0,
-      "totalTokens": 0,
-      "costYuan": 0,
+      "calls": 75,
+      "failures": 4,
+      "promptTokens": 57256,
+      "completionTokens": 8119,
+      "totalTokens": 65375,
+      "costYuan": 0.016349,
       "capYuan": 50,
       "warnRatio": 0.8,
       "warnThresholdYuan": 40,
@@ -31,7 +31,7 @@
       "exceeded": false,
       "priceInputPerMillion": 0.25,
       "priceOutputPerMillion": 0.25,
-      "updatedAt": "2026-12-01T14:33:22.331Z"
+      "updatedAt": "2026-12-01T14:48:20.429Z"
     },
     "capWarning": "",
     "warnings": [],
@@ -40,14 +40,14 @@
     "probe": null,
     "transparency": null,
     "timings": {
-      "preflightMs": 76
+      "preflightMs": 164
     },
-    "elapsedMs": 76,
+    "elapsedMs": 165,
     "userDailyLimit": {
       "day": "2026-12-01",
-      "used": 0,
+      "used": 26,
       "limit": 60,
-      "remaining": 60
+      "remaining": 34
     }
   },
   "resultMeaning": "null = 未取得用量快照。**不是零用量**，也不是「额度充足」。严格预检会判为不通过，不发起任何付费调用。",
@@ -85,14 +85,14 @@
   },
   "personalDailyLimit": {
     "day": "2026-12-01",
-    "used": 0,
+    "used": 26,
     "limit": 60,
-    "remaining": 60
+    "remaining": 34
   },
   "configurationChanges": false,
   "sourceCodeCommit": "5a27ce9",
-  "probedAt": "2026-12-01T14:33:23.668Z",
+  "probedAt": "2026-12-01T15:23:09.141Z",
   "probeSource": "node scripts/probe-ai-raw-response.cjs --payload-file=<usage>（小程序端发起，ai 云函数 usage 动作）",
   "deployedCloudNote": "ai / lost-found 已于 2026-11-28 部署并 download 回读，根文件哈希逐字节一致，依赖 106/104 条与锁文件零差异",
-  "note": "2026-12-01 日限额刷新后登记，用于修复执行器后重跑部门 14 题与课表助手 12 题。"
+  "note": "2026-12-01 部署 ai 安全隔离与部门修复后刷新，用于课表助手 12 题与部门 f04/f11/f14 复验。"
 }

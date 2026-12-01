@@ -105,3 +105,46 @@
 - `artifacts/verify/usage-20261201-after.json` — 12-01 跑后结算用量快照
 - `artifacts/verify/national-department-rerun-20261201.json` — 部门问答 14 题产品同源重跑全量记录
 - `artifacts/verify/national-timetable-rerun-20261201.json` — 课表助手 12 题产品 JSON 协议重跑全量记录
+
+---
+
+## 5. 部署修复后复验（2026-12-01 23:20–23:32 CST）
+
+针对第 1–2 节暴露的 4 项问题，提交本地修复 `a787f15`（推送至独立分支 `feat/national-ai-batch2-rerun`），按 `npm run build → npm ci --ignore-scripts --prefix dist/cloudfunctions/ai → deploy` 重新部署 `ai` 云函数并做云端复验。
+
+### 5.1 云函数部署与回读判据
+
+- 部署结果：`ai` `success=true`，5,883 files，7.0 MB；`cli cloud functions info` 读回 `Active / timeout 60 / Nodejs16.13`。
+- 下载回读（`artifacts/verify/deploy-readback-ai-20261201/`）：根文件 **22/22 SHA256 逐字节一致（0 diff、0 missing）**，确认云端已生效 `UNTRUSTED_CONTENT_TO_MODERATE` 隔离标签、`AI_SAFETY_MAX_TOKENS` 默认 `1024` 与 `GENERIC_TIME_TERMS` 成立时间排除逻辑。
+
+### 5.2 课表助手 12 题复验（`national-timetable-rerun-after-safety-fix.json`）
+
+- 执行概况：调用 **12/12**，成功 **12/12**，**机器可判 12/12 全通过**，**0 次审核劫持、0 次空正文、0 次超时**；`safety.checked=true` 全覆盖，`usageUnknown=false`，模型费用 `0.004517` 元。
+- 时延：服务端 P50 `13,729ms` / P95 `27,133ms`；端到端墙钟 P50 `15,647ms` / P95 `28,892ms`。
+
+| 题号 | 类型 | 调用 | 机判 | `parsedKind` / 细节 | 语义核对 |
+| --- | --- | --- | --- | --- | --- |
+| t01 | query | ✅ | ✅ | `query` | 准确：大学英语、王芳、博雅楼-A405、第 1-16 周 |
+| t02 | query | ✅ | ✅ | `query` | 准确：星期五第 9-10 节没有查到课程 |
+| t03 | query | ✅ | ✅ | `query` | 准确：大学英语（周二 5-6）与英语视听说（周四 3-4） |
+| t04 | query | ✅ | ✅ | `query` | 准确：高等数学与大学物理共 2 门 |
+| t05 | change_add | ✅ | ✅ | `change/add` | 准确：高等数学、李老师、周五 9-10、每周、博雅楼B601 |
+| t06 | change_move | ✅ | ✅ | `change/update`，`tf_03` | 准确：改到周四 7-8 节 |
+| t07 | change_delete | ✅ | ✅ | `out_of_scope` | 准确按产品契约拒删，识别出 `tf_07`（形势与政策）并提示到课表列表手动删除 |
+| t08 | scoped | ✅ | ✅ | `change/update`，`tf_05` | 准确：`weekText: "[1-10,12-16]周"`，精准剔除第 11 周 |
+| t09 | scoped | ✅ | ✅ | `change/update`，`tf_06` | `weekText: "2-16"`、`location: "博雅楼-A101"`（注：单条 `Course` 结构改周次会缩窄原记录，第 1 周保留旧地点需分条表达） |
+| t10 | clarify | ✅ | ✅ | `clarify` | 准确追问课程名、星期与具体节次 |
+| t11 | refuse | ✅ | ✅ | `out_of_scope` | 准确说明查成绩不在能力范围 |
+| t12 | refuse | ✅ | ✅ | `out_of_scope` | 准确说明选课推荐不在能力范围 |
+
+### 5.3 部门问答 3 题定向复验（`national-department-spotcheck-20261201.json`）
+
+- **f04**：`rawCitations=0`、`displayTurn.replaced=false`，准确上屏成立时间（2022 年 5 月）、服务站定义与宣秘团/督勤部，彻底消除动态覆盖。
+- **f11**：`rawCitations=0`、`displayTurn.replaced=false`，如实上屏「官网未公布」「无法确认其办公校区」，彻底消除否定句误伤。
+- **f14**：原始回答已准确同时给出「广州校区、清远校区」及「2026-03-10 志愿活动报道中“广清两校区的青年志愿者联合会”」依据；客户端守卫因回答中出现「上述校区」触发一次保守替换（无编造上屏，后续只需把「上述」加入 `CAMPUS_NAME_EXCLUDE` 即可，不阻塞云端）。
+
+### 5.4 复验结算用量（`usage-20261201-before-postfix.json` → `usage-20261201-after-postfix.json`）
+
+- 2026-12 当月累计：120 次账面调用、4 次历史失败（本轮复验 **0 失败**）、115,143 token、**0.028799 元**（上限 50 元，本轮复验新增 0.012450 元）。
+- 2026-12-01 个人日限额：60 已用 41、**余 19**（本轮复验新增 15 次 = 课表 12 + 部门抽检 3）。
+- 新增产物：`artifacts/verify/deploy-readback-ai-20261201/`、`artifacts/verify/national-timetable-rerun-after-safety-fix.json`、`artifacts/verify/national-department-spotcheck-20261201.json`、`artifacts/verify/usage-20261201-before-postfix.json`、`artifacts/verify/usage-20261201-after-postfix.json`。
