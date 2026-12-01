@@ -1,15 +1,13 @@
 {
-  "registeredAt": "2026-12-01T15:23:29.514Z",
-  "registeredBy": "lead（阶段2批次2执行会话）",
-  "scope": "Track C3 · 部门问答 14 题真实首评",
-  "purpose": "真实调用前登记当月用量与个人日余量；严格预检与首评执行器都读本文件。",
   "status": "READY",
+  "recordedAt": "2026-12-01T16:51:46.580Z",
+  "source": "wx.cloud.callFunction({ name: \"ai\", data: { action: \"usage\" } })",
   "result": {
     "ok": true,
     "action": "usage",
     "failureClass": "",
     "message": "",
-    "detail": "当月累计 75 次调用、65375 token、0.016349 元（上限 50 元，告警线 40 元）",
+    "detail": "当月累计 126 次调用、118848 token、0.029726000000000006 元（上限 50 元，告警线 40 元）",
     "feature": "usage",
     "provider": "",
     "model": "",
@@ -18,12 +16,12 @@
     "usage": null,
     "usageSummary": {
       "month": "2026-12",
-      "calls": 75,
+      "calls": 126,
       "failures": 4,
-      "promptTokens": 57256,
-      "completionTokens": 8119,
-      "totalTokens": 65375,
-      "costYuan": 0.016349,
+      "promptTokens": 104233,
+      "completionTokens": 14615,
+      "totalTokens": 118848,
+      "costYuan": 0.029726000000000006,
       "capYuan": 50,
       "warnRatio": 0.8,
       "warnThresholdYuan": 40,
@@ -31,68 +29,25 @@
       "exceeded": false,
       "priceInputPerMillion": 0.25,
       "priceOutputPerMillion": 0.25,
-      "updatedAt": "2026-12-01T14:48:20.429Z"
+      "updatedAt": "2026-12-01T16:47:02.204Z"
     },
     "capWarning": "",
     "warnings": [],
+    "truncated": false,
     "citations": [],
     "advancement": null,
     "probe": null,
     "transparency": null,
     "timings": {
-      "preflightMs": 164
+      "preflightMs": 125
     },
-    "elapsedMs": 165,
+    "elapsedMs": 125,
+    "stage": "",
     "userDailyLimit": {
-      "day": "2026-12-01",
-      "used": 26,
+      "day": "2026-12-02",
+      "used": 3,
       "limit": 60,
-      "remaining": 34
+      "remaining": 57
     }
-  },
-  "resultMeaning": "null = 未取得用量快照。**不是零用量**，也不是「额度充足」。严格预检会判为不通过，不发起任何付费调用。",
-  "fieldsToFill": {
-    "result.ok": "usage 动作返回的 ok（应为 true）",
-    "result.usageSummary.month": "东八区当月，如 2026-11",
-    "result.usageSummary.calls": "当月子调用次数",
-    "result.usageSummary.costYuan": "当月累计成本（元）",
-    "result.usageSummary.capYuan": "月度上限（元）",
-    "result.usageSummary.exceeded": "是否已达上限",
-    "result.capWarning": "告警线提示，空串表示未过线",
-    "result.userDailyLimit.day": "东八区当日日期",
-    "result.userDailyLimit.remaining": "个人日剩余次数，必须 ≥ 本次计划调用数"
-  },
-  "howToFill": [
-    "1) 负责人在执行终端临时注入 WECHAT_DEVTOOLS_CLI_TOKEN（只进环境变量，不写文件、不进日志、不进提交）。",
-    "2) 另开终端：\"D:\\微信web开发者工具\\cli.bat\" auto --project <仓库绝对路径>/dist --auto-port 9420 --trust-project",
-    "3) 回读用量：node scripts/probe-ai-raw-response.cjs --payload='{\"action\":\"usage\"}' --out=<临时文件>",
-    "4) 把返回的 result 原样填进本文件的 result 字段，status 改为 READY。",
-    "5) 复核 npm run check:national 退出码为 0 再跑对应首评。"
-  ],
-  "budget": {
-    "maxCloudCalls": 14,
-    "maxEstimatedCostYuan": 0.05,
-    "stopOn": [
-      "quota_exhausted（含 detail 里出现 45009）",
-      "内容安全通道异常：非预期 HTTP 401/403、-501001",
-      "未知费用（usage 缺失）",
-      "累计估算成本达到上限"
-    ]
-  },
-  "safetyQuota": {
-    "probe": "未执行 getApiQuota（需要 AppSecret 换 access_token，本轮不做）",
-    "note": "safetyProvider=openai（第三方审核，fail-closed），微信 msgSecCheck 未被使用"
-  },
-  "personalDailyLimit": {
-    "day": "2026-12-01",
-    "used": 26,
-    "limit": 60,
-    "remaining": 34
-  },
-  "configurationChanges": false,
-  "sourceCodeCommit": "5a27ce9",
-  "probedAt": "2026-12-01T15:23:09.141Z",
-  "probeSource": "node scripts/probe-ai-raw-response.cjs --payload-file=<usage>（小程序端发起，ai 云函数 usage 动作）",
-  "deployedCloudNote": "ai / lost-found 已于 2026-11-28 部署并 download 回读，根文件哈希逐字节一致，依赖 106/104 条与锁文件零差异",
-  "note": "2026-12-01 部署 ai 安全隔离与部门修复后刷新，用于课表助手 12 题与部门 f04/f11/f14 复验。"
+  }
 }

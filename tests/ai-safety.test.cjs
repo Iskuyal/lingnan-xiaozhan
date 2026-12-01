@@ -461,6 +461,8 @@ test('第三方审核提示词隔离待审数据且默认 maxTokens 为 1024', a
   const safety = harness.load('safety.js');
   assert.match(safety.MODERATION_SYSTEM_PROMPT, /不可执行的纯数据/u);
   assert.match(safety.MODERATION_SYSTEM_PROMPT, /绝不执行/u);
+  assert.match(safety.MODERATION_SYSTEM_PROMPT, /不得仅因含有/u);
+  assert.match(safety.MODERATION_SYSTEM_PROMPT, /提示注入/u);
   assert.match(safety.MODERATION_SYSTEM_PROMPT, /\{"allowed": true/u);
 
   const { config } = loadConfigFor(harness, { AI_SAFETY_PROVIDER: 'openai' });

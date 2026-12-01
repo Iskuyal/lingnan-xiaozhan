@@ -1049,3 +1049,17 @@ test('12-01 重跑回归：否定校区表述不误伤，语料注入青年志�
   assert.ok(corpus.includes('校区依据：'), '语料段落应输出已核实的校区依据');
   assert.ok(corpus.includes('广清两校区的青年志愿者联合会'), '语料应包含青年志愿者联合会的校区依据原文');
 });
+
+test('12-02 回归：指代性「上述校区」不触发误替换，编造校区名仍拦下', () => {
+  const { guardAnswer } = qa();
+  const yva = findDepartment('young-volunteers');
+  const honest = '青年志愿者联合会覆盖广清两校区，官网已说明上述校区。（来源：学校官网学生组织页面）';
+  assert.equal(
+    guardAnswer(honest, { department: yva, question: '青年志愿者联合会覆盖广清两校区，有没有依据？' }).replaced,
+    false,
+    '「上述校区」是指代语，不得被守卫当成编造校区名替换',
+  );
+  const fabricated = guardAnswer('青年志愿者联合会位于增城校区。', { department: yva, question: '青年志愿者联合会覆盖广清两校区，有没有依据？' });
+  assert.equal(fabricated.replaced, true, '资料外具体校区名仍必须拦下');
+  assert.ok(Array.from(fabricated.reasons).includes('校区表述'));
+});
