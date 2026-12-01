@@ -83,6 +83,23 @@
                   bindtap="copyActivitySource"
                 >复制官方原文链接核对</button>
               </view>
+              <!-- 回答被单次输出上限截断（设计图 ai-truncation/02）：正文仍是可用的一部分，
+                   所以要说明「不完整」并留住已检索到的原文，而不是当成失败藏起来。
+                   文案与 services/ai.ts 的 truncationNotice('department-qa') 一致。 -->
+              <view wx:if="{{item.truncated}}" class="qa-cut">
+                <view class="qa-cut-text">回答可能不完整，可点重试</view>
+                <view class="qa-cut-hint">已检索到的原文条目仍可查看，就在下面</view>
+                <view class="qa-cut-foot">
+                  <text class="qa-cut-why">上面是这次已经写出来的部分</text>
+                  <view
+                    class="qa-cut-retry"
+                    hover-class="pressed"
+                    bindtap="onQaRetry"
+                    aria-role="button"
+                    aria-label="重新回答上一条提问"
+                  >重试 ›</view>
+                </view>
+              </view>
               <view wx:if="{{item.citations && item.citations.length > 0}}" class="qa-citations">
                 <view class="qa-citations-head">参考来源 · 部门动态</view>
                 <view
@@ -138,6 +155,18 @@
       <view id="qa-safety-note" class="qa-warn" wx:if="{{qaSafetyNote !== ''}}">{{qaSafetyNote}}</view>
       <view class="qa-error" wx:if="{{qaError !== ''}}">{{qaError}}</view>
       <view id="qa-offline" class="qa-offline" wx:if="{{qaError !== ''}}">{{qaOfflineNote}}</view>
+      <!-- 失败后的重试入口（设计图 04 对照表）：等不到回答值得再试一次；
+           额度用完不给，免得学生白点一次。复用 onQaRetry → sendQuestion。 -->
+      <view class="qa-retry-row" wx:if="{{qaRetryable && qaError !== ''}}">
+        <view
+          id="qa-fail-retry"
+          class="qa-retry-link"
+          hover-class="pressed"
+          bindtap="onQaRetry"
+          aria-role="button"
+          aria-label="重新发送上一条提问"
+        >重试上一条 ›</view>
+      </view>
       <view class="qa-cap" wx:if="{{qaCapWarning !== ''}}">{{qaCapWarning}}</view>
 
       <view class="qa-restart" wx:if="{{qaMessages.length > 1}}">

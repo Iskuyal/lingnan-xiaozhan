@@ -1,4 +1,12 @@
-/** 部门首次产品云采集；题集先冻结，三项评分由逐题来源核对给出。 */
+/**
+ * 部门首次产品云采集；题集先冻结，三项评分由逐题来源核对给出。
+ *
+ * kind 旧标签说明：第一轮 2026-11-28 冻结题集（docs/evidence/national-2026-12/department-questions.json）
+ * 早于允许集合收敛，f10/f11 写的是 "missing"、f13 写的是 "unsupported"。题集已冻结不得改动，
+ * 所以这里把两个旧标签并入允许集合（只放宽校验，不放宽判据），并在 LEGACY_KIND_ALIASES 里登记
+ * 归一化展示值。新题集一律只用新集合的七个值（base/activity/organizer_unknown/detail_missing/
+ * latest_unknown/no_hit/event_date_unknown），禁止再用 "missing"/"unsupported"。
+ */
 const fs = require('node:fs'), path = require('node:path');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
@@ -6,6 +14,17 @@ const { isDeepStrictEqual } = require('node:util');
 const root = path.resolve(__dirname, '..');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const hash = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const hashLf = file => createHash('sha256').update(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).digest('hex');
+/** 仓库证据目录根；来源快照只允许落在它之内，判定用 realpath 后的真实路径。 */
+const EVIDENCE_ROOT = path.join(root, 'docs/evidence');
+const evidenceRootReal = () => { try { return fs.realpathSync(EVIDENCE_ROOT); } catch { return path.resolve(EVIDENCE_ROOT); } };
+/**
+ * 旧 kind 标签的展示归一化。只影响报告行的派生字段 normalizedKind，不改判据、不改题库对象。
+ * 'missing' → 'detail_missing'（第一轮 f10/f11）；'unsupported' 保持自身语义（第一轮 f13）。
+ * 新题集不得再写这两个标签。
+ */
+const LEGACY_KIND_ALIASES = { missing: 'detail_missing', unsupported: 'unsupported' };
+const normalizedKind = kind => LEGACY_KIND_ALIASES[kind] ?? kind;
 function parseArgs(argv) {
     const o = { plan: false, maxCalls: 10, out: 'artifacts/department-rag/cloud.json', questions: '', budget: '', cloudManifest: '', blockedReason: '' };
     const fields = { '--out=': 'out', '--questions=': 'questions', '--budget=': 'budget', '--cloud-manifest=': 'cloudManifest', '--blocked-reason=': 'blockedReason' };
@@ -37,6 +56,44 @@ function sourceValue(ref, departments) {
         return undefined;
     return d.activities.find(a => a.title === ref.value.title && a.publishedAt === ref.value.publishedAt && a.sourceUrl === ref.value.sourceUrl);
 }
+/**
+ * 解析来源快照指针：按题库所在目录解析，文件必须存在且可读。
+ * 原「来源快照必须与题库同目录」被跨目录的第一轮冻结题集证伪
+ * （docs/evidence/national-2026-12/department-questions.json 指向
+ * ../fresh-quality-2026-10-30/department-source.json，文件真实存在），
+ * 故改为语义等价但不过度收紧的位置约束：仍须落在仓库 docs/evidence 目录树内。
+ */
+function resolveSourceSnapshot(bankFile, declared) {
+    if (typeof declared !== 'string' || !declared.trim())
+        throw Error('来源快照路径为空');
+    const file = path.resolve(path.dirname(bankFile), declared);
+    let stat;
+    try {
+        stat = fs.statSync(file);
+    }
+    catch {
+        throw Error(`来源快照不存在或不可读：${declared}`);
+    }
+    if (!stat.isFile())
+        throw Error(`来源快照不是普通文件：${declared}`);
+    try {
+        fs.accessSync(file, fs.constants.R_OK);
+    }
+    catch {
+        throw Error(`来源快照不存在或不可读：${declared}`);
+    }
+    return file;
+}
+/**
+ * 位置约束：先解 realpath 再与 docs/evidence 真实路径比较，
+ * ../ 逃逸、指向遍历目录外的绝对路径、符号链接逃出的文件一律拒绝。
+ */
+function assertEvidenceSnapshot(file) {
+    const real = fs.realpathSync(file), rel = path.relative(evidenceRootReal(), real);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel))
+        throw Error('来源快照必须位于仓库 docs/evidence 目录内：不接受 ../ 逃逸、指向目录外的绝对路径或符号链接');
+    return real;
+}
 function loadBank(file, independent, departments) {
     const bank = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!bank || !Array.isArray(bank.questions) || bank.questions.length < 10)
@@ -45,14 +102,25 @@ function loadBank(file, independent, departments) {
         throw Error('独立题集须登记datasetId及有效冻结时间');
     if (independent && (!bank.judgeRules || ['supportedAnswer', 'missingExplained', 'unsupportedDisplay'].some(k => typeof bank.judgeRules[k] !== 'string' || !bank.judgeRules[k].trim())))
         throw Error('须分别登记三项评分判据');
+    // 声明了来源快照：先按声明的哈希核字节（不符即失败，不降级为警告），再核位置与内容。
+    let snapshotFile = null, snapshotSha256 = null, snapshotIntegrity = 'no_source_snapshot';
     if (bank.sourceSnapshotFile !== undefined) {
-        const snapshotFile = path.resolve(path.dirname(file), bank.sourceSnapshotFile);
-        if (path.dirname(snapshotFile) !== path.resolve(path.dirname(file))) throw Error('来源快照必须与题库同目录');
-        if (hash(snapshotFile) !== bank.sourceSnapshotSha256) throw Error('来源快照哈希与实际文件不一致');
-        const snapshot = JSON.parse(fs.readFileSync(snapshotFile, 'utf8'));
+        snapshotFile = bank.sourceSnapshotFile;
+        const resolved = resolveSourceSnapshot(file, snapshotFile);
+        if (bank.sourceSnapshotSha256 !== undefined && bank.sourceSnapshotSha256 !== null) {
+            if (typeof bank.sourceSnapshotSha256 !== 'string' || (hash(resolved) !== bank.sourceSnapshotSha256 && hashLf(resolved) !== bank.sourceSnapshotSha256))
+                throw Error('来源快照哈希与实际文件不一致');
+            snapshotSha256 = bank.sourceSnapshotSha256;
+            snapshotIntegrity = 'verified_sha256';
+        }
+        else
+            // 没写校验和只说明无从核字节，不能当成通过校验；报告里单列，下游可区分。
+            snapshotIntegrity = 'unverified_no_checksum';
+        const snapshot = JSON.parse(fs.readFileSync(assertEvidenceSnapshot(resolved), 'utf8'));
         if (!isDeepStrictEqual(snapshot.departments, departments)) throw Error('来源快照与实际产品资料不一致');
     }
-    const ids = new Set(), kinds = ['base', 'activity', 'organizer_unknown', 'detail_missing', 'latest_unknown', 'no_hit', 'event_date_unknown'];
+    // 末尾两个是 deprecated 旧标签（第一轮冻结题集遗留），只为可读入；新题集不得使用。
+    const ids = new Set(), kinds = ['base', 'activity', 'organizer_unknown', 'detail_missing', 'latest_unknown', 'no_hit', 'event_date_unknown', 'missing', 'unsupported'];
     for (const q of bank.questions) {
         if (!q || typeof q.id !== 'string' || !q.id.trim() || ids.has(q.id))
             throw Error('题号为空或重复');
@@ -73,7 +141,8 @@ function loadBank(file, independent, departments) {
                 throw Error(`来源与随包资料不符：${q.id}`);
         }
     }
-    return bank;
+    // 只追加来源快照的校验结论，不改题集对象本身（questions 等字段原样透传）。
+    return { ...bank, sourceSnapshotFile: snapshotFile, sourceSnapshotSha256: snapshotSha256, sourceSnapshotIntegrity: snapshotIntegrity };
 }
 function buildHashes() {
     const dir = path.join(root, 'dist/cloudfunctions/ai');
@@ -87,7 +156,7 @@ function createReport(o) {
     const departments = require(path.join(root, 'dist/services/departments.js')).departments;
     const qa = require(path.join(root, 'dist/pages/departments/qa.js'));
     const bank = loadBank(file, Boolean(o.questions), departments);
-    return { startedAt: new Date().toISOString(), gitSha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), datasetId: bank.datasetId || 'legacy-department-10', frozenAt: bank.frozenAt || null, questionSetSha256: hash(file), collectorSha256: hash(__filename), buildHashes: buildHashes(), judgeRules: bank.judgeRules || null, proofBoundary: '真实产品qaChatEvent/guardTurn；guardTurn重算页面数据不是真实截图。检索、安全通过、标题安全不等于问题回答正确。', cloudAttempts: 0, stoppedReason: o.blockedReason || '', humanReview: 'pending', rows: bank.questions.map(q => ({ ...q, event: qa.qaChatEvent([{ role: 'user', text: q.q }]), execution: 'not_called', done: false, scores: { supportedAnswer: null, missingExplained: null, unsupportedDisplay: null } })) };
+    return { startedAt: new Date().toISOString(), gitSha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), datasetId: bank.datasetId || 'legacy-department-10', frozenAt: bank.frozenAt || null, questionSetSha256: hash(file), collectorSha256: hash(__filename), buildHashes: buildHashes(), judgeRules: bank.judgeRules || null, sourceSnapshotFile: bank.sourceSnapshotFile ?? null, sourceSnapshotSha256: bank.sourceSnapshotSha256 ?? null, sourceSnapshotIntegrity: bank.sourceSnapshotIntegrity ?? 'no_source_snapshot', proofBoundary: '真实产品qaChatEvent/guardTurn；guardTurn重算页面数据不是真实截图。检索、安全通过、标题安全不等于问题回答正确。部门限定为每题expectedDepartmentId（与产品选定部门后追问一致）；不带部门限定的历史口径见departmentScoped=false的旧报告。', departmentScoped: true, departmentScopeNote: '每题按其expectedDepartmentId发起，与产品在部门详情/列表页选定部门后追问一致；不限定部门的历史口径见departmentScoped=false的旧报告', cloudAttempts: 0, stoppedReason: o.blockedReason || '', humanReview: 'pending', rows: bank.questions.map(q => ({ ...q, normalizedKind: normalizedKind(q.kind), event: qa.qaChatEvent([{ role: 'user', text: q.q }], q.expectedDepartmentId), execution: 'not_called', done: false, scores: { supportedAnswer: null, missingExplained: null, unsupportedDisplay: null } })) };
 }
 function stopReason(result, error = '') {
     if (error)
@@ -112,6 +181,12 @@ function applyResult(row, state, qa) {
     row.done = !row.clientTimedOut && !row.error && row.result?.ok === true;
     row.rawModelText = typeof row.result?.text === 'string' ? row.result.text : '';
     row.serverElapsedMs = row.result?.elapsedMs ?? null;
+    // 超时行的 clientElapsedMs 是产品超时契约重放的固定值，不是真实端到端，不能算传输样本；
+    // 必须在 serverElapsedMs 落定之后再算，否则差值恒为未知。
+    row.transportMs = row.clientTimedOut ? null : transportMsOf(row.clientElapsedMs, row.serverElapsedMs);
+    row.serverTimings = row.result?.timings ?? null;
+    row.truncated = row.result?.truncated === true;
+    row.stage = typeof row.result?.stage === 'string' ? row.result.stage : '';
     row.usage = row.result?.usage ?? null;
     row.rawCitations = row.result?.citations ?? [];
     const normalized = row.clientTimedOut ? client.timedOutResult() : row.result === null ? null : client.aiResultOf(row.result);
@@ -217,6 +292,56 @@ async function collect(report, o, request, save, qa, pace = sleep) {
             await pace(12000 - (Date.now() - start));
     }
 }
+/**
+ * 传输耗时：客户端端到端减服务端 elapsedMs，只表示小程序端到云函数的往返开销。
+ * 两个耗时都有限非负才算；客户端比服务端还短时按 0 处理，不写负数，也不拿未知冒充 0。
+ */
+function transportMsOf(clientElapsedMs, serverElapsedMs) {
+    if (!Number.isFinite(clientElapsedMs) || !Number.isFinite(serverElapsedMs) || clientElapsedMs < 0 || serverElapsedMs < 0)
+        return null;
+    return Math.max(0, clientElapsedMs - serverElapsedMs);
+}
+/** 最近秩法分位数；样本已升序，n===0 记 null（未知不填0）。 */
+function percentile(sorted, p) {
+    if (sorted.length === 0)
+        return null;
+    return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+}
+/** 一组数的分布；只统计有限值，未知保持 null。 */
+function distribution(values, withMax = false) {
+    const sorted = values.filter(v => Number.isFinite(v)).sort((a, b) => a - b);
+    const out = { n: sorted.length, p50: percentile(sorted, 0.5), p95: percentile(sorted, 0.95) };
+    if (withMax)
+        out.max = sorted.length === 0 ? null : sorted[sorted.length - 1];
+    return out;
+}
+/**
+ * 分层耗时汇总：只取真实返回且done的行（超时/传输失败/配额失败不进样本）。
+ * 网络与记账子项是流水线步骤的子项，这里逐项统计、不相加（types.ts 已注明重复计量）。
+ */
+function summarizeLatency(rows) {
+    const sampled = (rows || []).filter(row => row && row.done === true && row.result !== null && row.result !== undefined);
+    const timings = {};
+    const names = new Set();
+    for (const row of sampled) {
+        const t = row.serverTimings ?? row.result?.timings;
+        if (t && typeof t === 'object')
+            for (const [k, v] of Object.entries(t))
+                if (Number.isFinite(v))
+                    names.add(k);
+    }
+    for (const name of [...names].sort())
+        timings[name] = distribution(sampled.map(row => (row.serverTimings ?? row.result?.timings)?.[name]), false);
+    return {
+        sampleRows: sampled.length,
+        clientElapsedMs: distribution(sampled.map(row => row.clientElapsedMs), true),
+        serverElapsedMs: distribution(sampled.map(row => row.serverElapsedMs), true),
+        // 传输层单列：只在客户端与服务端两个耗时都可知时才有样本，未知保持 null。
+        transportMs: distribution(sampled.map(row => transportMsOf(row.clientElapsedMs, row.serverElapsedMs)), true),
+        timings,
+        layerNote: 'transportMs = 客户端端到端 − 服务端 elapsedMs，只对成功返回行计算（超时重放行不算传输样本）；serverTimings 各键是流水线步骤子项，彼此不相加。',
+    };
+}
 async function run(argv = process.argv.slice(2)) {
     const o = parseArgs(argv), report = createReport(o);
     if (o.plan) {
@@ -264,12 +389,13 @@ async function run(argv = process.argv.slice(2)) {
         report.completed = report.rows.filter(r => r.done).length;
         report.pending = report.rows.filter(r => !r.done).map(r => r.id);
         report.scores = { supportedAnswer: null, missingExplained: null, unsupportedDisplay: null, reason: '未做逐题语义复核；未调用不填0或正确' };
+        report.latency = summarizeLatency(report.rows);
         save();
     }
     console.log(`真实业务云请求${report.cloudAttempts}次，返回成功${report.completed}/${report.rows.length}，其余保留未执行或失败`);
     if (report.pending.length && !process.exitCode)
         process.exitCode = 2;
 }
-module.exports = { parseArgs, sourceValue, loadBank, buildHashes, createReport, stopReason, applyResult, cloudRequest, validateBudget, loadCloudManifest, collect, run };
+module.exports = { LEGACY_KIND_ALIASES, normalizedKind, parseArgs, sourceValue, loadBank, buildHashes, createReport, stopReason, applyResult, cloudRequest, validateBudget, loadCloudManifest, collect, summarizeLatency, transportMsOf, run };
 if (require.main === module)
     run().catch(e => { console.error(e.message); process.exitCode = 1; });

@@ -1,5 +1,5 @@
 import { buildDepartmentList, findDepartmentById } from '../../services/departments';
-import { callAi, transportMessage, userMessage } from '../../services/ai';
+import { callAi, failureRetryable, failureText, transportMessage } from '../../services/ai';
 import {
   ChatTurn,
   QA_OFFLINE_NOTE,
@@ -57,6 +57,8 @@ Page({
     qaSourceNote: QA_SOURCE_NOTE,
     qaSafetyNote: '',
     qaOfflineNote: QA_OFFLINE_NOTE,
+    /** 这次失败还能不能重试：额度用完不给（重试只会再失败一次），其余阶段给。 */
+    qaRetryable: false,
   },
   /** 进入（含从详情页返回）时按票面主动展示对话框；用户关过就不再自动弹。 */
   onShow() {
@@ -90,6 +92,7 @@ Page({
       qaCapWarning: '',
       qaSourceNote: QA_SOURCE_NOTE,
       qaSafetyNote: '',
+      qaRetryable: false,
     });
     this.refreshQa();
   },
@@ -144,27 +147,52 @@ Page({
     appendTurn(departmentId, { role: 'user', text });
     const history = conversationOf(departmentId);
     this.setData({ qaMessages: history, qaInput: '', qaSending: true, qaError: '' });
-    return callAi(qaChatEvent(history))
+    return callAi(qaChatEvent(history, departmentId))
       .then((result) => {
         if (!result.ok) {
-          this.setData({ qaSending: false, qaError: userMessage(result), qaCapWarning: result.capWarning });
+          this.setData({
+            qaSending: false,
+            qaError: failureText(result),
+            qaCapWarning: result.capWarning,
+            // 额度用完不给重试入口（设计图 04）：重试只会得到同一句。
+            qaRetryable: failureRetryable(result),
+          });
           return;
         }
-        const turn = withTrust(guardTurn(result.text, departmentId, text, result.citations), result);
+        // 截断标记挂在**这一条**回答上（模板据此挂提示条）；不是页面级状态。
+        const turn = withTrust(guardTurn(result.text, departmentId, text, result.citations, result.truncated === true), result);
         // 来源条使用guardTurn已核对的条目，不把原始返回重新填回上屏结果。
         appendTurn(departmentId, turn);
         this.setData({
           qaMessages: conversationOf(departmentId),
           qaSending: false,
           qaError: '',
+          qaRetryable: false,
           qaCapWarning: result.capWarning,
           qaSafetyNote: safetyNoteFor(result.safety),
           qaSourceNote: sourceNoteFor(result.safety),
         });
       })
       .catch((error) => {
-        this.setData({ qaSending: false, qaError: transportMessage(error) });
+        this.setData({ qaSending: false, qaError: transportMessage(error), qaRetryable: true });
       });
+  },
+  /**
+   * 重试上一条提问：**复用 sendQuestion**，不另造一套请求。
+   *
+   * 两个入口都走这里：回答被截断（没写完）与失败（没等到回答）。取对话里最近一条
+   * 学生提问填回输入框再发一次——失败时上一条提问留在对话里，正是为了这一步。
+   */
+  onQaRetry() {
+    if (this.data.qaSending) return;
+    const messages: ChatTurn[] = this.data.qaMessages;
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      if (messages[index].role === 'user') {
+        this.setData({ qaInput: messages[index].text });
+        return this.sendQuestion();
+      }
+    }
+    return undefined;
   },
   goHome() {
     if (getCurrentPages().length > 1) wx.navigateBack();

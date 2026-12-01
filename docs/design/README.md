@@ -63,6 +63,8 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 - [国赛 AI 升级提案（失物 AI 闭环与可信看板，01–04 屏已定稿 2026-11-28）](national-ai-upgrade-2026-11/README.md)
 
+- [AI 回答被截断（四图设计先行，已按图实现；措辞待负责人拍板）](ai-truncation-20261129/README.md)
+
 - [失物招领 v2（岭南红交互重构及真机截图修正，01–15 屏已定稿）](lost-found-v2/README.md)
 
 - [失物招领受控体验（LF-2 阶段与受控计划评审件，13–27 屏已定稿）](lost-found/README.md)

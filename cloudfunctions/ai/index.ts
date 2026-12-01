@@ -18,7 +18,17 @@
  */
 import * as cloud from 'wx-server-sdk';
 import { Config, ModelTarget, loadConfig, resolveModelTarget, secretsOf } from './config';
-import { AiFailure, MessageInputKind, describeError, fail, messageFor, redactSecrets, toFailure } from './errors';
+import {
+  AiFailure,
+  MessageInputKind,
+  describeError,
+  fail,
+  messageFor,
+  redactSecrets,
+  toFailure,
+  withDefaultStage,
+  withStage,
+} from './errors';
 import { isTimeoutError, withTimeout } from './http';
 import { ModelCallResult, ModelInvocation, ModelResponseFailure, callModel } from './providers';
 import { SafetyOutcome, WechatSecurityApi, checkImage, checkText, rejectionDetail } from './safety';
@@ -26,6 +36,7 @@ import { runProbe } from './probe';
 import { buildActivityContext, DepartmentActivityCorpus, isActivityQuestion, isDepartmentActivityCorpus } from './rag';
 import {
   ActionName,
+  AiFailureStage,
   AiResponse,
   CallUsage,
   ConversationMessage,
@@ -33,6 +44,7 @@ import {
   FailureClass,
   MessageRole,
   NormalizedImage,
+  OUTPUT_TRUNCATED_WARNING,
   SafetyReport,
   SubCallRecord,
   TokenUsage,
@@ -140,6 +152,11 @@ const MESSAGE_ROLES: MessageRole[] = ['system', 'user', 'assistant'];
 const DEPARTMENT_QA_FEATURE = 'department-qa';
 /** 部门动态检索注入的 top-k：动态条目只有标题级信息，三条足够覆盖且不挤占提示词预算。 */
 const ACTIVITY_RETRIEVAL_K = 3;
+/**
+ * 事件里 `departmentId` 的长度上限：部门 id 由语料登记（形如 `student-union`），
+ * 这里只是别让超长字符串进日志或参与比较。
+ */
+const MAX_EVENT_DEPARTMENT_ID_CHARS = 64;
 
 /**
  * 构建注入的部门动态语料（scripts/build.mjs → dist/cloudfunctions/ai/department-corpus.js）。
@@ -209,6 +226,8 @@ export interface AiEvent {
   text?: unknown;
   maxTokens?: unknown;
   timeoutMs?: unknown;
+  /** 部门问答的限定部门（缺省或空串表示不限定，用于部门列表页的通用问答）。 */
+  departmentId?: unknown;
   [key: string]: unknown;
 }
 
@@ -228,6 +247,8 @@ interface RunLog {
   model: string;
   safety: SafetyReport | null;
   warnings: string[];
+  /** 模型输出是否被单次 max_tokens 上限截断（finish_reason=length）；与失败无关，正文照旧返回。 */
+  truncated: boolean;
   accountingFailed: boolean;
   /** 部门动态检索注入的引用清单（chat 动作才可能有值）。 */
   activityCitations: DepartmentActivityCitation[];
@@ -315,7 +336,7 @@ function stripDataUrl(raw: string): { base64: string; mimeType: string } {
  */
 async function resolveImage(raw: unknown, config: Config, openid: string): Promise<NormalizedImage> {
   if (raw === null || raw === undefined || typeof raw !== 'object') {
-    fail('invalid_request', '图片参数需要 {"fileID":"cloud://..."} 或 {"base64":"..."}');
+    fail('invalid_request', '图片参数需要 {"fileID":"cloud://..."} 或 {"base64":"..."}', { stage: 'image' });
   }
   const source = raw as { fileID?: unknown; base64?: unknown; mimeType?: unknown };
   let base64 = '';
@@ -333,14 +354,19 @@ async function resolveImage(raw: unknown, config: Config, openid: string): Promi
       const value = downloaded === null || downloaded === undefined
         ? undefined
         : (downloaded as { fileContent?: unknown }).fileContent;
-      if (!Buffer.isBuffer(value)) fail('invalid_request', '云存储图片下载结果异常');
+      if (!Buffer.isBuffer(value)) fail('invalid_request', '云存储图片下载结果异常', { stage: 'image' });
       content = value as Buffer;
     } catch (error) {
       if (error instanceof AiFailure) throw error;
       if (isTimeoutError(error)) {
-        fail('model_unavailable', `云存储图片下载超时（${config.downloadTimeoutMs}ms，AI_DOWNLOAD_TIMEOUT_MS）`);
+        // 阶段是 image 而不是 model：失败发生在取图，模型请求根本没发出去。
+        fail(
+          'model_unavailable',
+          `云存储图片下载超时（${config.downloadTimeoutMs}ms，AI_DOWNLOAD_TIMEOUT_MS）`,
+          { stage: 'image' },
+        );
       }
-      fail('invalid_request', '云存储图片下载失败');
+      fail('invalid_request', '云存储图片下载失败', { stage: 'image' });
     }
     if (mimeType === '') {
       const guessed = mimeFromFileID(source.fileID);
@@ -348,6 +374,7 @@ async function resolveImage(raw: unknown, config: Config, openid: string): Promi
         fail(
           'invalid_request',
           `无法从 fileID 判断图片格式；请在 image.mimeType 里显式给出（${ALLOWED_IMAGE_MIME.join(' / ')}）`,
+          { stage: 'image' },
         );
       }
       mimeType = guessed;
@@ -358,27 +385,28 @@ async function resolveImage(raw: unknown, config: Config, openid: string): Promi
     base64 = parsed.base64;
     if (mimeType === '' && parsed.mimeType !== '') mimeType = parsed.mimeType;
   } else {
-    fail('invalid_request', '图片参数需要 fileID 或 base64');
+    fail('invalid_request', '图片参数需要 fileID 或 base64', { stage: 'image' });
   }
   if (mimeType === '') {
     fail(
       'invalid_request',
       `base64 图片必须显式给出 mimeType（${ALLOWED_IMAGE_MIME.join(' / ')}），或用 data:image/png;base64,… 形式；`
       + '默认按 PNG 处理会让非图片悄悄通过格式门，因此不再猜。',
+      { stage: 'image' },
     );
   }
   if (!ALLOWED_IMAGE_MIME.includes(mimeType)) {
-    fail('invalid_request', `图片格式 ${mimeType} 不支持，只接受 ${ALLOWED_IMAGE_MIME.join(' / ')}`);
+    fail('invalid_request', `图片格式 ${mimeType} 不支持，只接受 ${ALLOWED_IMAGE_MIME.join(' / ')}`, { stage: 'image' });
   }
   // base64 长度换算成字节上限（偏保守），再解一次拿精确值判断是否超出配置上限。
   const approximateBytes = Math.floor((base64.length * 3) / 4);
   if (approximateBytes > config.maxImageBytes) {
-    fail('invalid_request', `图片约 ${approximateBytes} 字节，超过上限 ${config.maxImageBytes} 字节（AI_MAX_IMAGE_BYTES）`);
+    fail('invalid_request', `图片约 ${approximateBytes} 字节，超过上限 ${config.maxImageBytes} 字节（AI_MAX_IMAGE_BYTES）`, { stage: 'image' });
   }
   const bytes = Buffer.from(base64, 'base64').byteLength;
-  if (bytes === 0) fail('invalid_request', '图片内容为空或不是合法 base64');
+  if (bytes === 0) fail('invalid_request', '图片内容为空或不是合法 base64', { stage: 'image' });
   if (bytes > config.maxImageBytes) {
-    fail('invalid_request', `图片 ${bytes} 字节，超过上限 ${config.maxImageBytes} 字节（AI_MAX_IMAGE_BYTES）`);
+    fail('invalid_request', `图片 ${bytes} 字节，超过上限 ${config.maxImageBytes} 字节（AI_MAX_IMAGE_BYTES）`, { stage: 'image' });
   }
   return { base64, mimeType };
 }
@@ -407,7 +435,7 @@ function parseMessages(raw: unknown): ConversationMessage[] {
     const text = typeof source.text === 'string' ? source.text : typeof source.content === 'string' ? source.content : '';
     if (text === '' && source.image === undefined) fail('invalid_request', 'messages 的每条消息都需要 text（或 content）');
     if (text.length > MAX_MESSAGE_CHARS) {
-      fail('invalid_request', `单条消息超过 ${MAX_MESSAGE_CHARS} 字，请调用方先截断或分段`);
+      fail('invalid_request', `单条消息超过 ${MAX_MESSAGE_CHARS} 字，请调用方先截断或分段`, { stage: 'input_length' });
     }
     // 消息级图片刻意不支持：vision 只认事件顶层的 image 字段，避免同一张图被塞进多条消息重复计费。
     if (source.image !== undefined) fail('invalid_request', '消息级图片暂不支持，请用事件顶层的 image 字段（vision 动作）');
@@ -424,7 +452,7 @@ function attachImage(messages: ConversationMessage[], image: NormalizedImage): v
       return;
     }
   }
-  fail('invalid_request', 'vision 动作需要至少一条 user 消息来承载图片');
+  fail('invalid_request', 'vision 动作需要至少一条 user 消息来承载图片', { stage: 'image' });
 }
 
 /**
@@ -450,7 +478,13 @@ function modelTimeoutMs(log: RunLog, startedAt: number, requested: unknown): num
   const asked = typeof requested === 'number' && Number.isFinite(requested) ? requested : log.config.timeoutMs;
   const budget = Math.min(asked, log.config.timeoutMs, remaining);
   if (budget < 1000) {
-    fail('model_unavailable', `本次调用剩余时间不足以发起模型请求（剩余约 ${Math.max(0, Math.round(remaining))}ms）`);
+    // 阶段是 budget 而不是 model：这次根本没发请求，问题在总截止里没剩时间（余量写进 timings 便于排查）。
+    log.timings.budgetShortfallMs = Math.max(0, Math.round(remaining));
+    fail(
+      'model_unavailable',
+      `本次调用剩余时间不足以发起模型请求（剩余约 ${Math.max(0, Math.round(remaining))}ms）`,
+      { stage: 'budget' },
+    );
   }
   return Math.floor(budget);
 }
@@ -541,7 +575,8 @@ async function invokeModel(log: RunLog, target: ModelTarget, invocation: ModelIn
       durationMs: Date.now() - startedAt,
       usage: failureUsage ?? toCallUsage(ZERO_USAGE, log.config),
     });
-    throw failure;
+    // 阶段固定为 model：能走到这里就说明请求已经发出去（或正要发），卡的是模型这一段。
+    throw withStage(failure, 'model');
   }
 }
 
@@ -563,6 +598,7 @@ async function moderateText(
   openid: string,
   startedAt: number,
   maxChunks: number,
+  stage: AiFailureStage = 'input_safety',
 ): Promise<SafetyOutcome> {
   const chunks: string[] = [];
   for (let index = 0; index < text.length && chunks.length < maxChunks; index += MODERATION_CHUNK_CHARS) {
@@ -575,13 +611,14 @@ async function moderateText(
   for (const chunk of chunks) {
     const outcome = await checkSafely(
       log,
-      () => checkText(log.config, { text: chunk, wechat, openid, timeoutMs: moderationTimeoutMs(log, startedAt) }),
+      () => checkText(log.config, { text: chunk, wechat, openid, timeoutMs: moderationTimeoutMs(log, startedAt), stage }),
       'text-moderation',
+      stage,
     );
     last = outcome;
     if (outcome.rejected) return outcome;
   }
-  if (last === null) fail('internal', '内容安全检测没有产生任何结果');
+  if (last === null) fail('internal', '内容安全检测没有产生任何结果', { stage });
   if (truncated) {
     // 检测只覆盖了前一段：把范围写进报告并置 checked=false，同时让它成为本次调用的结论
     // （`checked` 只降不升，后面的输出检测不会把它冲回 true）。
@@ -610,8 +647,9 @@ async function moderateImage(
 ): Promise<SafetyOutcome> {
   return checkSafely(
     log,
-    () => checkImage(log.config, { image, wechat, openid, timeoutMs: moderationTimeoutMs(log, startedAt) }),
+    () => checkImage(log.config, { image, wechat, openid, timeoutMs: moderationTimeoutMs(log, startedAt), stage: 'image' }),
     'image-moderation',
+    'image',
   );
 }
 
@@ -635,8 +673,18 @@ function noteUnchecked(log: RunLog, outcome: SafetyOutcome): void {
   pushWarning(log, `内容安全检测未完整执行（checked=false）：${rejectionDetail(outcome)}`);
 }
 
-/** 内容安全检测的记账包装：检测本身的失败也要留记录，然后按原分类抛出。 */
-async function checkSafely(log: RunLog, run: () => Promise<SafetyOutcome>, api: string): Promise<SafetyOutcome> {
+/**
+ * 内容安全检测的记账包装：检测本身的失败也要留记录，然后按原分类抛出。
+ *
+ * `stage` 只管「失败归到哪一段」，不改分类、不改文案：检测层自己分不清这一遍是
+ * 用户输入、用户图片还是即将上屏的模型输出，只有调用点知道。
+ */
+async function checkSafely(
+  log: RunLog,
+  run: () => Promise<SafetyOutcome>,
+  api: string,
+  stage: AiFailureStage = '',
+): Promise<SafetyOutcome> {
   const startedAt = Date.now();
   try {
     const outcome = await run();
@@ -671,7 +719,8 @@ async function checkSafely(log: RunLog, run: () => Promise<SafetyOutcome>, api: 
       durationMs: Date.now() - startedAt,
       usage: toCallUsage(ZERO_USAGE, log.config),
     });
-    throw failure;
+    // 检测层已在源头带上阶段；这里只兜底「源头没写」的情况（例如适配器把异常包了一层）。
+    throw withStage(failure, stage);
   }
 }
 
@@ -697,8 +746,15 @@ function moderationUsage(log: RunLog, outcome: SafetyOutcome): CallUsage {
 }
 
 /** 内容被判违规：统一抛 `content_rejected`，细节留给维护者；图片用专属文案（换一张）。 */
-function rejectContent(outcome: SafetyOutcome, inputKind: MessageInputKind = 'text'): never {
-  throw new AiFailure('content_rejected', rejectionDetail(outcome), { message: messageFor('content_rejected', inputKind) });
+function rejectContent(
+  outcome: SafetyOutcome,
+  inputKind: MessageInputKind = 'text',
+  stage: AiFailureStage = 'input_safety',
+): never {
+  throw new AiFailure('content_rejected', rejectionDetail(outcome), {
+    message: messageFor('content_rejected', inputKind),
+    stage,
+  });
 }
 
 /**
@@ -710,7 +766,8 @@ async function readSummary(config: Config, now: Date): Promise<UsageSummary> {
   try {
     return await readUsageSummary(db, config, now);
   } catch (error) {
-    fail('internal', `读取月度用量失败，无法判断成本上限：${describeError(error)}`);
+    // 阶段是 budget：卡在成本核算，既不是模型也不是用户参数。
+    fail('internal', `读取月度用量失败，无法判断成本上限：${describeError(error)}`, { stage: 'budget' });
   }
 }
 
@@ -739,11 +796,14 @@ async function moderateOutput(
       'internal',
       `模型输出 ${text.length} 字，超过一次检测能覆盖的 ${MAX_OUTPUT_CHARS} 字（${MODERATION_CHUNK_CHARS}×${MAX_OUTPUT_CHUNKS}）：`
       + '为避免未经检测的文字上屏，本次不返回结果。',
-      { message: '这次的 AI 回答过长，无法完整做内容安全检查，已丢弃该回答；请重试或把问题问得更具体一些。' },
+      {
+        message: '这次的 AI 回答过长，无法完整做内容安全检查，已丢弃该回答；请重试或把问题问得更具体一些。',
+        stage: 'output_safety',
+      },
     );
   }
-  const outputOutcome = await moderateText(log, text, wechat, openid, startedAt, MAX_OUTPUT_CHUNKS);
-  if (outputOutcome.rejected) rejectContent(outputOutcome);
+  const outputOutcome = await moderateText(log, text, wechat, openid, startedAt, MAX_OUTPUT_CHUNKS, 'output_safety');
+  if (outputOutcome.rejected) rejectContent(outputOutcome, 'text', 'output_safety');
 }
 
 /**
@@ -769,7 +829,15 @@ async function runVision(
     maxTokens: perCallMaxTokens,
     timeoutMs: target.timeoutMs,
   });
-  if (bands.length <= 1) return (await call(context.system)).text;
+  if (bands.length <= 1) {
+    // 单带也要把 finishReason 带出来：丢掉它，被上限截断的半张表会被读成「模型没识别出课程」。
+    const single = await call(context.system);
+    if (single.finishReason === 'length') {
+      log.truncated = true;
+      pushWarning(log, OUTPUT_TRUNCATED_WARNING);
+    }
+    return single.text;
+  }
 
   const startedAt = Date.now();
   // 每一带失败都要留住失败对象而不是立刻抛出：一带超时不该让其余带的结果一起丢掉。
@@ -779,6 +847,8 @@ async function runVision(
       // 输出被上限截断要能被识别：否则截断的 JSON 会被读成「这一带没有可用结果」，
       // 排查时会往模型或并发方向找，而真正的原因是上限不够。
       if (result.finishReason === 'length') {
+        log.truncated = true;
+        pushWarning(log, OUTPUT_TRUNCATED_WARNING);
         pushWarning(log, `第 ${band.from}-${band.to} 节这一带的输出达到上限（finish_reason=length，上限 ${perCallMaxTokens} token），结果可能被截断。`);
       }
       return {
@@ -838,10 +908,10 @@ async function runModelAction(log: RunLog, event: AiEvent, startedAt: number, op
   // 没有可信依据时不发模型请求，也就不存在「模型凭常识补一个官方日期」的机会。
   if (!vision && log.feature === ADVANCEMENT_QA_FEATURE) {
     if (advancementCorpus === null) {
-      fail('internal', '升学语料未随函数部署（dist/cloudfunctions/ai/advancement-corpus.js 缺失或损坏），升学问答拒答');
+      fail('internal', '升学语料未随函数部署（dist/cloudfunctions/ai/advancement-corpus.js 缺失或损坏），升学问答拒答', { stage: 'citation' });
     }
     const scopeOutcome = resolveAdvancementScope(advancementCorpus, event.scope);
-    if ('error' in scopeOutcome) fail('invalid_request', `升学问答范围校验未通过：${scopeOutcome.error}`);
+    if ('error' in scopeOutcome) fail('invalid_request', `升学问答范围校验未通过：${scopeOutcome.error}`, { stage: 'citation' });
     // scope 是澄清选项的声明，不能覆盖当前问题中明确相反的年份、地区或类别。
     const userMessages = messages.filter(message => message.role === 'user');
     const query = userMessages[userMessages.length - 1]?.text ?? '';
@@ -849,14 +919,14 @@ async function runModelAction(log: RunLog, event: AiEvent, startedAt: number, op
     try {
       questionScope = require('./advancement-query').ask(query, ADVANCEMENT_MAX_SOURCES, scopeOutcome.scope);
     } catch {
-      fail('internal', '升学范围守门模块缺失或损坏，已拒绝调用');
+      fail('internal', '升学范围守门模块缺失或损坏，已拒绝调用', { stage: 'citation' });
     }
     if (questionScope.behavior !== 'answer' || questionScope.resolvedScope?.category !== scopeOutcome.scope.category
       || questionScope.resolvedScope?.year !== scopeOutcome.scope.year || questionScope.resolvedScope?.region !== scopeOutcome.scope.region) {
-      fail('invalid_request', '升学问题与声明范围不一致，或当前问题需要澄清/拒答');
+      fail('invalid_request', '升学问题与声明范围不一致，或当前问题需要澄清/拒答', { stage: 'citation' });
     }
     const sourceOutcome = resolveAdvancementSources(advancementCorpus, event.passageIds, scopeOutcome.scope);
-    if ('error' in sourceOutcome) fail('invalid_request', `升学问答资料来源校验未通过：${sourceOutcome.error}`);
+    if ('error' in sourceOutcome) fail('invalid_request', `升学问答资料来源校验未通过：${sourceOutcome.error}`, { stage: 'citation' });
     // 纪律只保留服务端一份；来源卡片元信息回传给客户端，不重复送进模型与输入审核。
     system = injectedAdvancementText(sourceOutcome.sources, scopeOutcome.scope);
     log.advancementResult = {
@@ -872,14 +942,52 @@ async function runModelAction(log: RunLog, event: AiEvent, startedAt: number, op
 
   // 部门动态检索注入：在输入检测之前拼进 system，注入文本与消息一起过内容安全。
   // 只对动态类问题检索（意图词表见 rag.ts），无命中 / 非动态类 / 语料缺失时不注入（system 原样）。
+  //
+  // 部门限定：事件可带 `departmentId`（部门页面自己知道自己是谁）。带了这个 id，检索就**只在该部门
+  // 的动态里打分**——跨部门打分会让「A 部门最近有什么动态」引用上 B 部门的公告，回复与引用互相矛盾。
+  // 指定部门而语料里根本没有它时按参数错误拒绝（fail-closed）：降级成全校检索等于悄悄换了个问题。
   if (!vision && log.feature === DEPARTMENT_QA_FEATURE) {
+    const departmentId = safeString(event.departmentId).trim();
+    if (departmentId !== '' && departmentId.length > MAX_EVENT_DEPARTMENT_ID_CHARS) {
+      // stage 取值集合是固定的九项 + 空串（见 types.ts 的 AiFailureStage）：部门限定属于参数校验，
+      // 不新增阶段值，靠 detail 说清是哪个部门的请求有问题。
+      fail('invalid_request', `departmentId 最长 ${MAX_EVENT_DEPARTMENT_ID_CHARS} 个字符，收到 ${departmentId.length} 个`);
+    }
+    if (departmentId !== '' && departmentCorpus !== null
+      && !departmentCorpus.departments.some((record) => record.id === departmentId)) {
+      fail(
+        'invalid_request',
+        `部门动态语料里没有部门 ${departmentId}（已收录：${departmentCorpus.departments.map((record) => record.id).join('、')}）；`
+        + '不限定部门的问法请不要带 departmentId',
+      );
+    }
     const query = activitySearchQuestion(messages);
+    if (departmentCorpus === null) {
+      // fail-open 是有意取舍（语料缺失不该让整个问答不可用），但**不能静默**：
+      // 少了这条告警，维护者会看到「部门问答没引用任何动态」却无从判断是没命中还是没语料。
+      pushWarning(
+        log,
+        departmentId === ''
+          ? '部门动态语料缺失（department-corpus.js 未构建或校验失败）：本次未做动态检索，按纯语料回答。'
+          : `部门动态语料缺失（department-corpus.js 未构建或校验失败）：本次未做部门 ${departmentId} 的动态检索，按纯语料回答。`,
+      );
+    }
     if (query !== '' && departmentCorpus !== null) {
-      const context = buildActivityContext(departmentCorpus, query, ACTIVITY_RETRIEVAL_K);
+      const context = buildActivityContext(
+        departmentCorpus,
+        query,
+        ACTIVITY_RETRIEVAL_K,
+        departmentId === '' ? undefined : departmentId,
+      );
       if (context.injectedText !== '') {
         system = `${system}\n\n${context.injectedText}`;
         log.activityCitations = context.citations;
-        pushWarning(log, `部门动态检索命中 ${context.citations.length} 条（top-${ACTIVITY_RETRIEVAL_K}）`);
+        pushWarning(
+          log,
+          departmentId === ''
+            ? `部门动态检索命中 ${context.citations.length} 条（top-${ACTIVITY_RETRIEVAL_K}）`
+            : `部门动态检索命中 ${context.citations.length} 条（top-${ACTIVITY_RETRIEVAL_K}，仅部门 ${departmentId}）`,
+        );
       }
     }
   }
@@ -892,19 +1000,19 @@ async function runModelAction(log: RunLog, event: AiEvent, startedAt: number, op
   if (!vision && log.feature === DEFENSE_FEATURE) {
     const rawMaterialId = event.materialId;
     if (typeof rawMaterialId !== 'string' || rawMaterialId.trim() === '' || rawMaterialId.length > MAX_DEFENSE_MATERIAL_ID_CHARS) {
-      fail('invalid_request', '项目讲解与答辩练习需要 materialId（材料 id，非空字符串）');
+      fail('invalid_request', '项目讲解与答辩练习需要 materialId（材料 id，非空字符串）', { stage: 'defense' });
     }
     const materialId = rawMaterialId.trim();
     const materials = loadDefenseMaterials();
     if (materials === null) {
-      fail('internal', '答辩练习材料未随函数部署（dist/cloudfunctions/ai/defense-materials.js 缺失或损坏），已拒绝调用');
+      fail('internal', '答辩练习材料未随函数部署（dist/cloudfunctions/ai/defense-materials.js 缺失或损坏），已拒绝调用', { stage: 'defense' });
     }
     const material = materials.find((item) => item.id === materialId);
     if (material === undefined) {
-      fail('invalid_request', `答辩练习没有 id 为 ${materialId} 的材料（可用：${materials.map((item) => item.id).join('、')}）`);
+      fail('invalid_request', `答辩练习没有 id 为 ${materialId} 的材料（可用：${materials.map((item) => item.id).join('、')}）`, { stage: 'defense' });
     }
     if (material.text.length > MAX_DEFENSE_MATERIAL_CHARS) {
-      fail('internal', `答辩练习材料 ${material.id} 有 ${material.text.length} 字，超过 ${MAX_DEFENSE_MATERIAL_CHARS} 字上限`);
+      fail('internal', `答辩练习材料 ${material.id} 有 ${material.text.length} 字，超过 ${MAX_DEFENSE_MATERIAL_CHARS} 字上限`, { stage: 'defense' });
     }
     defenseMaterial = material.text;
     system = defenseSystem(defenseMaterial);
@@ -920,17 +1028,20 @@ async function runModelAction(log: RunLog, event: AiEvent, startedAt: number, op
       `本次输入共 ${input.text.length} 字（其中 system ${input.systemChars} 字），`
       + `超过一次内容安全检测能覆盖的 ${MAX_INPUT_CHARS} 字（${MODERATION_CHUNK_CHARS}×${MAX_INPUT_CHUNKS}）：`
       + '未过检的文字不能送进模型，请调用方精简历史或材料后重试。',
-      { message: '本次对话或材料太长，超出单次安全检测能覆盖的范围，请精简后重试（或清空对话重新开始）。' },
+      {
+        message: '本次对话或材料太长，超出单次安全检测能覆盖的范围，请精简后重试（或清空对话重新开始）。',
+        stage: 'input_length',
+      },
     );
   }
 
   if (!vision && event.image !== undefined && event.image !== null) {
-    fail('invalid_request', '图片请走 vision 动作；chat 动作只处理文字');
+    fail('invalid_request', '图片请走 vision 动作；chat 动作只处理文字', { stage: 'image' });
   }
   let image: NormalizedImage | undefined;
   if (vision) {
     if (event.image === undefined || event.image === null) {
-      fail('invalid_request', 'vision 动作需要 image（云存储 fileID 或 base64）');
+      fail('invalid_request', 'vision 动作需要 image（云存储 fileID 或 base64）', { stage: 'image' });
     }
     image = await resolveImage(event.image, log.config, openid);
     attachImage(messages, image);
@@ -940,7 +1051,7 @@ async function runModelAction(log: RunLog, event: AiEvent, startedAt: number, op
   //    输入长度已按上限收敛，所以这一步必然是整段检完（`checked` 只会因检测被关闭而变假）。
   if (image !== undefined) {
     const imageOutcome = await moderateImage(log, image, wechat, openid, startedAt);
-    if (imageOutcome.rejected) rejectContent(imageOutcome, 'image');
+    if (imageOutcome.rejected) rejectContent(imageOutcome, 'image', 'image');
   }
   if (input.text !== '') {
     const textOutcome = await timed(log, 'inputSafetyMs', () => moderateText(log, input.text, wechat, openid, startedAt, MAX_INPUT_CHUNKS));
@@ -953,14 +1064,21 @@ async function runModelAction(log: RunLog, event: AiEvent, startedAt: number, op
     maxTokens: typeof event.maxTokens === 'number' ? event.maxTokens : undefined,
     timeoutMs: modelTimeoutMs(log, startedAt, event.timeoutMs),
   });
-  const result = vision
-    ? await runVision(log, event, target, { system, messages })
-    : (await timed(log, 'modelMs', () => invokeModel(log, target, {
+  const modelResult = vision
+    ? { text: await runVision(log, event, target, { system, messages }), finishReason: '' }
+    : await timed(log, 'modelMs', () => invokeModel(log, target, {
       system,
       messages,
       maxTokens: target.maxTokens,
       timeoutMs: target.timeoutMs,
-    }))).text;
+    }));
+  // 输出被单次上限截断要能被识别：正文照旧返回（调用方要展示已生成的部分），
+  // 但必须带上 truncated 与一条短代码告警，否则「回答只有半句」在客户端与失败无从区分。
+  if (modelResult.finishReason === 'length') {
+    log.truncated = true;
+    pushWarning(log, OUTPUT_TRUNCATED_WARNING);
+  }
+  const result = modelResult.text;
 
   // 4) 输出内容安全：AI 生成的文字上屏前再检一次（分带识别在**合并后**的文本上只检一次）。
   await timed(log, 'outputSafetyMs', () => moderateOutput(log, result, wechat, openid, startedAt));
@@ -979,7 +1097,7 @@ async function runModelAction(log: RunLog, event: AiEvent, startedAt: number, op
       fail(
         'citation_unverified',
         `升学问答的模型回答未通过出处校验（${verdict.violations.join('、')}），已丢弃该回答，请调用方展示原文摘录`,
-        { message: '这条回答没能核对上官方原文的出处，已改为展示检索到的原文摘录。' },
+        { message: '这条回答没能核对上官方原文的出处，已改为展示检索到的原文摘录。', stage: 'citation' },
       );
     }
   }
@@ -993,7 +1111,7 @@ async function runModelAction(log: RunLog, event: AiEvent, startedAt: number, op
       fail(
         'citation_unverified',
         `答辩练习的模型回答未通过格式与引用校验（${verdict.problems.join('、')}），已丢弃该回答`,
-        { message: DEFENSE_REJECTED_MESSAGE },
+        { message: DEFENSE_REJECTED_MESSAGE, stage: 'defense' },
       );
     }
   }
@@ -1022,6 +1140,7 @@ function baseResponse(options: {
     usageSummary: log === null || !log.isAdmin ? null : log.summary,
     capWarning: log === null || !log.isAdmin ? '' : capWarningFor(log.summary),
     warnings: log === null ? [] : log.warnings.slice(),
+    truncated: log === null ? false : log.truncated,
     citations: log === null ? [] : log.activityCitations.slice(),
     advancement: log === null ? null : log.advancementResult,
     probe: null,
@@ -1062,18 +1181,22 @@ function failureResponse(error: unknown, options: {
   startedAt: number;
   secrets: string[];
 }): AiResponse {
-  const failure: AiFailure = toFailure(error);
+  // 兜底阶段：额度用尽 / 出处校验这两个分类本身就等价于一个阶段，调用点漏写时补上，不猜别的。
+  const failure: AiFailure = withDefaultStage(toFailure(error));
   const response = baseResponse(options);
   response.ok = false;
   response.failureClass = failure.failureClass;
   response.message = failure.message;
   response.detail = redactSecrets(failure.detail, options.secrets);
+  response.stage = failure.stage;
   return response;
 }
 
 function successResponse(log: RunLog, action: ActionName, startedAt: number): AiResponse {
   const response = baseResponse({ log, action, feature: log.feature, startedAt });
   response.ok = true;
+  // 成功时阶段固定空串（而不是缺省字段）：调用方可以无条件读 stage，不必先判 undefined。
+  response.stage = '';
   return response;
 }
 
@@ -1114,10 +1237,12 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
         usageSummary: null,
         capWarning: '',
         warnings: [],
+        truncated: false,
         citations: [],
         advancement: null,
         probe: result.record,
         transparency: null,
+        stage: '',
         elapsedMs: Date.now() - startedAt,
       };
     } catch (error) {
@@ -1165,6 +1290,7 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
       model: '',
       safety: null,
       warnings: [],
+      truncated: false,
       accountingFailed: false,
       activityCitations: [],
       advancementResult: null,
@@ -1218,7 +1344,13 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
     }
 
     // 先核对调用记录与汇总：记账写入失败时不能靠过时汇总继续放行。
-    await assertNoUnaccountedRecords(db, summary);
+    // 这一步失败属于「成本核算」阶段（budget），不是模型阶段——补上阶段再抛，
+    // 调用方据此区分「网关没响应」与「账目对不上，需要维护者核对」。
+    try {
+      await assertNoUnaccountedRecords(db, summary);
+    } catch (error) {
+      throw withStage(toFailure(error), 'budget');
+    }
     // 上限判定：达到上限直接拒绝，接近阈值只告警（告警随返回值带出）。
     assertWithinCap(summary);
 
@@ -1235,6 +1367,8 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
       if (outcome.rejected) {
         response.ok = false;
         response.failureClass = 'content_rejected';
+        // 判定命中同样是「失败返回」：ok=false 却不带阶段，调用方只能看到一条泛化文案。
+        response.stage = 'input_safety';
         response.message = messageFor('content_rejected');
         response.detail = rejectionDetail(outcome);
       }
@@ -1250,6 +1384,8 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
       if (outcome.rejected) {
         response.ok = false;
         response.failureClass = 'content_rejected';
+        // 图片走的是图片检测入口，阶段也要分开：文字被拦该改文案，图片被拦该换一张。
+        response.stage = 'image';
         // 图片检测入口：文案用图片专属默认值（换一张），与文字路径的「修改后重试」区分。
         response.message = messageFor('content_rejected', 'image');
         response.detail = rejectionDetail(outcome);

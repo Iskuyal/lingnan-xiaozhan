@@ -1,0 +1,17 @@
+红态留档：来源越界（部门检索限定）
+来源：服务端修复子代理改动前单跑 tests/ai-department-scope.test.cjs（主代理未独立复跑）
+
+改动前，rag.retrieveActivities 没有部门参数，五个部门的活动摊平成同一个文档池
+（cloudfunctions/ai/rag.ts:104-118 documentsOf 只做 flatten，:148-164 打分不分部门）。
+断言「限定的 citations 全为该部门」时命中其他部门条目，用例失败；
+跨部门两组语料（自造 crossCorpus：两部门各两条都含「总结大会」）先建过滤索引再建全量索引时串味，
+因为旧实现只有一个模块级索引单例。
+
+改后：8 条全绿，含
+- 真实语料，'student-union' 提问『有没有总结大会之类的最新动态』→ citations 全为该部门；
+- 'not-a-real-department' → fail('invalid_request') 且 http.length === 0（未调用模型）。
+
+主代理独立核验过判别力：同一问题在不限定部门时真实语料命中 4 个部门（young-volunteers /
+student-youth-league / student-union / veteran-affairs-service），限定 student-union 后 1 条。
+
+已知未覆盖：departmentCorpus === null 分支无测试（harness 无模块覆写钩子、语料是模块级常量）。

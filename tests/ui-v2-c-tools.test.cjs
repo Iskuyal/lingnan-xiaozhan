@@ -315,12 +315,16 @@ test('升学：没有可核对出处时不发模型请求，直接给固定话�
     assert.equal(requested.length, 1, 'refuse 不花额度');
     assert.ok(page.data.result.links.length > 0);
 
-    // 澄清后变成可答：这时才发第二次请求
-    page.ask('普通专升本的加分政策是什么？');
+    // 澄清后变成可答：这时才发第二次请求。
+    // 新契约下缺年份/地区不再反问，仍然会澄清的是「问题自带多个年份、没说清核对哪一年」。
+    page.ask('2026年广东普通专升本和2025年的区别');
     assert.equal(page.data.result.behavior, 'clarify');
-    assert.equal(requested.length, 1);
-    page.onChoice({ currentTarget: { dataset: { value: '2026 年广东省' } } });
+    assert.deepEqual(Array.from(page.data.result.choices), ['2026 年', '2025 年']);
+    assert.equal(requested.length, 1, '多年份澄清也不花额度');
+    assert.equal(page.data.modelPhase, 'idle');
+    page.onChoice({ currentTarget: { dataset: { value: '2026 年' } } });
     assert.equal(page.data.result.behavior, 'answer');
+    assert.equal(page.data.result.resolvedScope.year, 2026);
     assert.equal(requested.length, 2);
 
     // 发给服务端的只有段落 id 与范围，不带原文正文

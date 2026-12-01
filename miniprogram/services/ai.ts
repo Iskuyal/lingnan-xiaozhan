@@ -24,6 +24,18 @@ export const AI_FUNCTION = 'ai';
 export const DEPARTMENT_QA_FEATURE = 'department-qa';
 
 /**
+ * 课表助手的 feature 名（06）。集中在这里是为了让提示文案的分流（truncationNotice）
+ * 不必在页面里猜字符串。
+ */
+export const TIMETABLE_ASSISTANT_FEATURE = 'timetable-assistant';
+
+/**
+ * 升学问答的 feature 名（08）。**唯一定义在 ai.ts**：services/advancement/model.ts 原样转出，
+ * 页面与测试的引用路径不变，同时避免「提示文案」与「事件组装」各写一份字面量。
+ */
+export const ADVANCEMENT_QA_FEATURE = 'advancement-qa';
+
+/**
  * 失败分类，与服务端 `cloudfunctions/ai/types.ts` 的 `FailureClass` 一一对应。
  *
  * 小程序**不引用云函数目录**（构建布局有断言），因此在这里同步一份联合类型：
@@ -146,6 +158,22 @@ export interface AiCallResult {
    * 客户端只做形状收敛，不新增字段。
    */
   transparency: TransparencyPayload | null;
+  /**
+   * 模型输出因单次上限被截断（服务端 `finish_reason=length`）。
+   *
+   * **正文仍是可用的一部分，不是失败**：但它一定不是完整结论，页面必须明说（文案见
+   * {@link truncationNotice}），升学那条路还要降级为原文摘录——半句话读起来像结论，
+   * 这才是真正的风险（2026-11-29 national 复盘）。
+   */
+  truncated?: boolean;
+  /**
+   * 失败阶段（服务端 `AiFailureStage`）：'quota' / 'input_length' / 'input_safety' /
+   * 'image' / 'model' / 'output_safety' / 'citation' / 'defense' / 'budget' / ''。
+   *
+   * 只描述「卡在哪一步」，不新增失败分类：文案按它分化（见 {@link failureNotice}），
+   * 客户端超时这一条服务端给不了，由 {@link timedOutResult} 补成 'client_timeout'。
+   */
+  stage?: string;
 }
 
 /** 月度脱敏聚合（04 屏看板的数据源；不含 userKey / 明细 / 个人日限额 / 密钥）。 */
@@ -427,6 +455,15 @@ export const AI_CALL_TIMEOUT_MS = 75000;
 /** 客户端超时标记（写在 `warnings` 里）：把「我们没等到」与「服务端说失败」分开排查。 */
 export const CLIENT_TIMEOUT_WARNING = 'client_timeout';
 
+/**
+ * 客户端超时在 `stage` 里的取值。
+ *
+ * **故意与 `CLIENT_TIMEOUT_WARNING` 分开**：短代码是 warnings 的对外契约（服务端对账、
+ * 既有测试都认它），阶段是给文案分流用的；两者取值恰好一样，但改一个不该连带改另一个。
+ * 服务端的 `AiFailureStage` 里没有这一档——服务端根本没被等到。
+ */
+export const CLIENT_TIMEOUT_STAGE = 'client_timeout';
+
 /** 超时哨兵：只在本模块内部流转，不传给调用方。 */
 const TIMED_OUT = Symbol('ai-call-timeout');
 
@@ -462,6 +499,7 @@ export function timedOutResult(detail = ''): AiCallResult {
     advancement: null,
     elapsedMs: 0,
     transparency: null,
+    stage: CLIENT_TIMEOUT_STAGE,
   };
 }
 
@@ -517,6 +555,9 @@ export function aiResultOf(result: unknown): AiCallResult {
       ? source.elapsedMs
       : 0,
     transparency: transparencyOf(source.transparency),
+    // 只认严格的 true：缺字段、false、'true' 都按「没截断」处理，宁可少提示也别误报。
+    truncated: source.truncated === true,
+    stage: typeof source.stage === 'string' ? source.stage : '',
   };
 }
 
@@ -567,6 +608,53 @@ export function userMessage(result: AiCallResult, inputKind: AiInputKind = 'text
 }
 
 /**
+ * 只有这三种阶段值得单独说一句话（设计图 04 的对照表）：没等到（可重试）、额度用完
+ * （重试没用）、客户端超时（本质上和没等到一样）。其余阶段既有文案已经各自独立，
+ * 这一版不动——改它们等于把已经验收过的措辞重写一遍。
+ */
+const ACTIONABLE_STAGES = ['model', 'quota', CLIENT_TIMEOUT_STAGE];
+
+/**
+ * 页面上屏的失败文案，优先级与 {@link userMessage} 一致：**服务端 `message` 优先**，
+ * 其次才是阶段文案，最后才回退本地表。
+ *
+ * 真实顺序（与下方实现逐条对应）：
+ * 1. 服务端 `message` 非空就直接用它——负责人改云函数的 `AI_MSG_*` 环境变量应当立刻生效，
+ *    改措辞不用改代码（见 docs/development/cloud/ai.md）；
+ * 2. `message` 为空、且 `stage` 属于 {@link ACTIONABLE_STAGES}（model / quota / client_timeout）
+ *    时，用 {@link failureNotice} 的一句话：学生下一步动作不同（重试 ≠ 等下个月），
+ *    只说「AI 暂时不可用」等于把判断丢给学生
+ *    （设计图 docs/design/ai-truncation-20261129/04-failure-stage-copy.html）；
+ * 3. 其余走 {@link userMessage} 的本地表兜底，既有文案一条都不变。
+ *
+ * 为什么不是「阶段优先」：服务端默认文案对 model / quota 这两档本来就已给出可执行的下一步，
+ * 客户端抢过来改写会打断 `AI_MSG_*` 这条既有契约——负责人改了措辞，界面上却不是他写的那句。
+ */
+export function failureText(result: AiCallResult, inputKind: AiInputKind = 'text'): string {
+  if (result.ok) return '';
+  if (result.message !== '') return result.message;
+  if (typeof result.stage === 'string' && ACTIONABLE_STAGES.indexOf(result.stage) >= 0) {
+    const notice = failureNotice(result.stage);
+    return notice.hint === '' ? notice.text : notice.text + '；' + notice.hint;
+  }
+  return userMessage(result, inputKind);
+}
+
+/**
+ * 这次失败要不要给重试入口。
+ *
+ * 只有「额度用完」不给：重试会得到同一句，等于让学生白点（设计图 04 的 B）。
+ * 服务端还没给 `stage` 的老版本连 `quota_exhausted` 分类都没有时，按可重试处理——
+ * 宁可多给一个能用的按钮，也不要把一次偶发失败说成定局。
+ */
+export function failureRetryable(result: AiCallResult): boolean {
+  if (result.ok) return false;
+  const stage = typeof result.stage === 'string' ? result.stage : '';
+  if (stage !== '') return failureNotice(stage).retry;
+  return result.failureClass !== 'quota_exhausted';
+}
+
+/**
  * 调用未到达云端（未部署/超时/权限/网络）时的兜底文案；原始错误打控制台留排查。
  * 与五类业务失败文案分开：传输失败不是「AI 内部错误」，两者排查方向不同。
  */
@@ -613,4 +701,119 @@ export function visionEvent(
   if (maxTokens !== undefined) event.maxTokens = maxTokens;
   if (bands !== undefined) event.bands = bands;
   return event;
+}
+
+/**
+ * 一条「低调提示」：主句 + 补充说明 + 是否给重试入口。
+ *
+ * 三处 AI 落点（课表助手、部门问答、升学降级）共用同一个形状，视觉语言也共用一套
+ * （设计图 docs/design/ai-truncation-20261129/ 的琥珀提示条），不要在页面里各写一份。
+ */
+export interface AiNotice {
+  /** 主句：一句话说清发生了什么，面向学生，不出现技术名词。 */
+  text: string;
+  /** 补充说明（可空串）：告诉学生现在还能看什么、下一步做什么。 */
+  hint: string;
+  /** 是否给重试入口。**额度用完不给**——重试只会再失败一次。 */
+  retry: boolean;
+}
+
+/**
+ * 「这次回答被截断了」要不要提示、提示什么。
+ *
+ * 刻意集中在服务层：三个页面各写一份的话，文案迟早分叉，而「半句话被当成结论」
+ * 恰恰是这次要修的问题（见 docs/evidence/national-2026-12/fix-plan-20261129.md）。
+ *
+ * 只有 `truncated === true` 才返回提示；其它情况（完整回答、失败、没有结果）一律 null。
+ * 三处的差异只在补充说明：课表助手没有原文可退；部门问答的检索原文仍在气泡下面；
+ * 升学问答已经整条换成官方原文摘录，要说明「原文是完整的」。
+ */
+export function truncationNotice(feature: string, result: AiCallResult | null): AiNotice | null {
+  if (result === null || result.truncated !== true) return null;
+  if (feature === DEPARTMENT_QA_FEATURE) {
+    return {
+      text: '回答可能不完整，可点重试',
+      hint: '已检索到的原文条目仍可查看，就在下面',
+      retry: true,
+    };
+  }
+  if (feature === ADVANCEMENT_QA_FEATURE) {
+    return {
+      text: 'AI 归纳的回答不完整，已改为展示官方原文',
+      hint: '原文是完整的；想再看一次归纳，可以点重试。',
+      retry: true,
+    };
+  }
+  if (feature === TIMETABLE_ASSISTANT_FEATURE) {
+    return {
+      text: '回答可能不完整，可点重试',
+      hint: '上面是这次已经写出来的部分',
+      retry: true,
+    };
+  }
+  // 未来新增的落点：不猜它有没有原文可退，只给最保守的一句。
+  return { text: '回答可能不完整，可点重试', hint: '', retry: true };
+}
+
+/**
+ * 失败阶段的一句话（服务端 `stage` / 客户端超时共用）。
+ *
+ * 只分化「学生能感知到差别」的几种：没等到、额度用完、输入有问题、内容没过检查、图片没认出来、
+ * 出处没对上。其余阶段合并成一句兜底——**技术分类不进文案**，排查靠控制台里的 `detail`。
+ */
+export function failureNotice(stage: string): AiNotice {
+  switch (stage) {
+    case 'quota':
+      return {
+        text: '这个月的 AI 用量已经用完',
+        hint: '下个月恢复；这段时间答案照旧可以看官方原文。',
+        retry: false,
+      };
+    case 'model':
+    case CLIENT_TIMEOUT_STAGE:
+      return {
+        text: '这次没等到回答，请再试一次',
+        hint: '已经写好的内容都在，重试不会丢。',
+        retry: true,
+      };
+    case 'budget':
+      return {
+        text: '这次等得有点久，先停下来了',
+        hint: '已经写好的内容都在，请再试一次。',
+        retry: true,
+      };
+    case 'input_length':
+      return {
+        text: '这句话有点长，暂时处理不了',
+        hint: '换成短一些的说法再问一次。',
+        retry: true,
+      };
+    case 'input_safety':
+    case 'output_safety':
+      return {
+        text: '这次的内容没能通过安全检查',
+        hint: '换个说法或换张图片再试一次。',
+        retry: true,
+      };
+    case 'image':
+      return {
+        text: '这张图片没能认出来',
+        hint: '换一张更清楚的截图再试一次。',
+        retry: true,
+      };
+    case 'citation':
+      return {
+        text: '这条回答没对上官方原文',
+        hint: '已经改为展示检索到的原文摘录，可以自己核对。',
+        retry: true,
+      };
+    case 'defense':
+      return {
+        text: '这次没能点评出来',
+        hint: '可以再说一遍，或者先把要点整理成小标题。',
+        retry: true,
+      };
+    default:
+      return { text: '这次没能完成，请再试一次', hint: '', retry: true };
+  }
 }

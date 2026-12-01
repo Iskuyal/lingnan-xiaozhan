@@ -30,7 +30,13 @@ import {
   ask,
   selectScope,
 } from '../../services/advancement/index';
-import { canAskModel, advancementChatEvent, modelOutcome, sourceLabel } from '../../services/advancement/model';
+import {
+  advancementChatEvent,
+  canAskModel,
+  modelOutcome,
+  scopeAssumedNoteOf,
+  sourceLabel,
+} from '../../services/advancement/model';
 import { callAi, transportMessage } from '../../services/ai';
 import { TrustBar, toggleTrustBar, trustBarOf } from '../../services/ai-trust';
 import { openUiTab } from '../../ui/navigation';
@@ -213,6 +219,16 @@ Page({
     /** 这次回答的适用范围（类别/年份/地区），仅 answer 时有值。 */
     scopeLabel: '',
     scopeRows: [] as ToolsScopeRow[],
+    /**
+     * 「年份/地区是替你补的」说明。用户没写就按收录资料的默认范围作答，
+     * 但**默认必须看得见**：以为问的是今年、实际答的是语料最新那一年，是会误事的。
+     */
+    scopeAssumedNote: '',
+    /**
+     * 这次的模型解释被单次输出上限截断（服务端 `truncated`）。
+     * 截断的正文不上屏（降级为原文摘录），这个标记只用来挂那条说明——两件事分开。
+     */
+    modelTruncated: false,
     /** 当前被选中的出处编号：正文与原文区块共用，点一侧亮另一侧。 */
     activeRef: '',
     /**
@@ -259,6 +275,10 @@ Page({
       // 选定范围后范围条要跟着换，否则屏幕上还挂着上一轮（或不存在的）适用范围。
       scopeLabel: scopeLabelOf(result.resolvedScope),
       scopeRows: scopeRowsOf(result.resolvedScope),
+      // 选定之后范围就是用户自己挑的，不再说「替你补的」。
+      scopeAssumedNote: scopeAssumedNoteOf(result),
+      // 新一轮提问：上一轮的截断提示不能留在新答案下面。
+      modelTruncated: false,
     });
     this.startModel(token, this.data.asked, result);
   },
@@ -281,6 +301,8 @@ Page({
       sources: [],
       scopeLabel: scopeLabelOf(result.resolvedScope),
       scopeRows: scopeRowsOf(result.resolvedScope),
+      scopeAssumedNote: scopeAssumedNoteOf(result),
+      modelTruncated: false,
     });
     this.startModel(token, question, result);
   },
@@ -295,6 +317,7 @@ Page({
       modelText: result.answer,
       modelNote: '已取消这次的模型解释，下面是检索到的官方原文（未改写）。',
       modelRefused: false,
+      modelTruncated: false,
       segments: answerSegments(result.answer, result.citations),
     });
   },
@@ -322,6 +345,8 @@ Page({
       sources: [],
       scopeLabel: '',
       scopeRows: [],
+      scopeAssumedNote: '',
+      modelTruncated: false,
       activeRef: '',
     });
     if (typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 200 });
@@ -350,6 +375,7 @@ Page({
         modelNote: '',
         modelLabel: '',
         modelRefused: false,
+        modelTruncated: false,
         segments: [],
         sources: toSources(result.citations),
       });
@@ -361,6 +387,7 @@ Page({
       modelText: '',
       modelNote: '',
       modelRefused: false,
+      modelTruncated: false,
       segments: [],
       sources: toSources(result.citations),
     });
@@ -381,6 +408,8 @@ Page({
           modelText: outcome.text,
           modelNote: outcome.note,
           modelRefused: outcome.kind === 'refused',
+          // 只有「本来能上屏却被截断」才有话说：降级到原文之后要告诉用户为什么没看到模型解释。
+          modelTruncated: outcome.kind === 'fallback' && call.truncated === true,
           segments: answerSegments(outcome.text, result.citations),
           trust,
         });
@@ -394,6 +423,8 @@ Page({
           modelText: outcome.text,
           modelNote: outcome.note,
           modelRefused: false,
+          // 传输层失败时没有服务端结论，也就谈不上「被截断」。
+          modelTruncated: false,
           segments: answerSegments(outcome.text, result.citations),
           // 没能调用模型：没有耗时也没有安全结论，这一条只能是琥珀态。
           trust: null,

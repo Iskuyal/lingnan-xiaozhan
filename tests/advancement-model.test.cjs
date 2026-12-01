@@ -281,8 +281,11 @@ test('页面：换问题后，上一个问题的模型回答不上屏', async ()
   const { page, calls, pending, restore } = loadPage();
   try {
     page.onLoad();
-    // 第二个问题：换成一个会先澄清的题（不发模型请求），第一题的答案随后才回来。
-    page.ask('转段考核包括哪几个部分？');
+    // 第二个问题：换成一个仍会先澄清的题——问题自带两个年份且没说清核对哪一年，
+    // 契约里这类「范围真的没说清」不许套默认值（fix-plan-20261129.md 第 3 条）。
+    // 它会澄清、不发新请求，于是第一题的答案回来时只能被丢掉。
+    page.ask('2026年广东普通专升本和2025年的区别');
+    assert.equal(page.data.result.behavior, 'clarify');
     assert.equal(page.data.modelPhase, 'idle');
     assert.equal(calls.ai.length, 1, '澄清路径不再发模型请求');
 
@@ -290,7 +293,7 @@ test('页面：换问题后，上一个问题的模型回答不上屏', async ()
     await flush();
     assert.equal(page.data.modelPhase, 'idle', '第一题的回答不能落到第二题下面');
     assert.equal(page.data.modelText, '');
-    assert.equal(page.data.asked, '转段考核包括哪几个部分？');
+    assert.equal(page.data.asked, '2026年广东普通专升本和2025年的区别');
   } finally {
     restore();
   }
@@ -360,12 +363,17 @@ test('页面：澄清选项把问题变成答案后，也会走模型解释', as
   const { page, calls, pending, restore } = loadPage();
   try {
     page.onLoad();
-    page.ask('普通专升本的加分政策是什么？');
+    // 澄清点在类别上（两类考试都可能被问成「报名时间」）：缺年份/地区已不再反问，
+    // 所以这里用「类别真歧义」这一路来验证「选定后从澄清变答案 → 才发第二次请求」。
+    page.ask('报名时间是什么时候？');
     assert.equal(page.data.result.behavior, 'clarify');
+    assert.deepEqual(Array.from(page.data.result.choices), ['普通专升本', '三二分段专升本转段', '实习 / 就业']);
     assert.equal(calls.ai.length, 1);
-    page.onChoice({ currentTarget: { dataset: { value: '2026 年广东省' } } });
+    page.onChoice({ currentTarget: { dataset: { value: '普通专升本' } } });
     assert.equal(page.data.result.behavior, 'answer');
-    assert.equal(page.data.asked, '普通专升本的加分政策是什么？', '保留原问题');
+    assert.equal(page.data.result.assumedYear, true, '类别定下来后年份仍是默认值');
+    assert.equal(page.data.result.assumedRegion, true);
+    assert.equal(page.data.asked, '报名时间是什么时候？', '保留原问题');
     assert.equal(page.data.modelPhase, 'loading');
     assert.equal(calls.ai.length, 2);
     pending[1].resolve(callResult());

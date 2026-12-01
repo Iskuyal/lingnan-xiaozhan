@@ -94,6 +94,7 @@ async function consumeCounter(db: UsageDb, id: string, limit: number, now: Date,
   if ((count as number) > limit) {
     throw new AiFailure('quota_exhausted', `${label}调用次数超过 ${limit} 次`, {
       message: `${label} AI 调用次数已达上限，请稍后再试。`,
+      stage: 'quota',
     });
   }
 }
@@ -134,6 +135,8 @@ export async function consumeProbeWindow(db: UsageDb, now: Date): Promise<void> 
     if (!isDuplicate(error)) throw error;
     throw new AiFailure('quota_exhausted', '维护者探测在当前十分钟窗口已执行', {
       message: '内容安全探测刚执行过，请十分钟后再试。',
+      // 探测窗口同样属于「额度」这一步：不是模型失败，也不是参数问题。
+      stage: 'quota',
     });
   }
 }

@@ -65,6 +65,15 @@ export interface AskResult {
    * 检索这一层给出——页面不重新推断范围，避免两处判断漂移。
    */
   resolvedScope?: ResolvedScope;
+  /**
+   * 下面两个标记只在 behavior === 'answer' 且**该维度用了默认值**时为 true：
+   * 问题与调用方都没写年份（取该类别最新收录的年份）、没写地区（取广东省）。
+   *
+   * 默认值本身要返回（否则一句简单的问题就会被反问一次），但「这是我替你补的」必须能被看见：
+   * 页面据此提示本次范围，服务端据此知道这次是默认范围而不是用户点明的范围。
+   */
+  assumedYear?: boolean;
+  assumedRegion?: boolean;
 }
 
 /**
@@ -157,6 +166,15 @@ function yearsOf(question: string): number[] {
 }
 
 const REGIONS = /广东|北京|天津|河北|山西|内蒙古|辽宁|吉林|黑龙江|上海|江苏|浙江|安徽|福建|江西|山东|河南|湖北|湖南|广西|海南|重庆|四川|贵州|云南|西藏|陕西|甘肃|青海|宁夏|新疆|香港|澳门|台湾|全国|海外|国外/g;
+
+/**
+ * 未写地区时的默认适用范围。
+ *
+ * 语料只有广东省的官方文件（每份文档的 applicableRegion 都是广东省），所以「不写地区」
+ * 在事实上只有一个可答范围。反问一次只会让用户多点一次，命中段落却仍然是广东的——
+ * 因此默认值必须显式标记（assumedRegion），不能装作用户点过。
+ */
+const DEFAULT_REGION = '广东省';
 
 function scopeQuestion(answer: string, options: Array<{ label: string; scope: AskScope }>): AskResult {
   const choiceScopes: Record<string, AskScope> = {};
@@ -321,9 +339,19 @@ export function ask(question: string, topN: number = 2, scope: AskScope = {}): A
   if (explicitYears.length > 1 && (scope.year === undefined || !explicitYears.includes(scope.year))) {
     return scopeQuestion('问题中有多个年份，请先选择要核对的年份。', explicitYears.map((year) => ({ label: `${year} 年`, scope: { year } })));
   }
-  const year = explicitYears.length === 1 ? explicitYears[0] : scope.year ?? null;
   const years = coveredYears(classification.category);
-  if (year !== null && !years.includes(year)) {
+  let year = explicitYears.length === 1 ? explicitYears[0] : scope.year ?? null;
+  // 未写年份不再反问：取该类别**最新收录**的年份，并标记这是默认值（assumedYear）。
+  // 只有语料一条年份都没收录时才退回澄清——那时没有可用的默认值，猜一个等于编造。
+  let assumedYear = false;
+  if (year === null) {
+    if (years.length === 0) {
+      return scopeQuestion('这个类别还没有收录任何年份的官方文件，请先确认适用范围。', []);
+    }
+    year = years[years.length - 1];
+    assumedYear = true;
+  }
+  if (!years.includes(year)) {
     return {
       behavior: 'refuse',
       answer: `无法核实：语料只收录 ${years.join('、')} 年的官方文件，${year} 年还没有收录。我不会把 ${years[years.length - 1]} 年的日期当成 ${year} 年的答案。`,
@@ -335,17 +363,14 @@ export function ask(question: string, topN: number = 2, scope: AskScope = {}): A
   }
 
   const regions = [...new Set(trimmed.match(REGIONS) ?? [])];
-  const region = regions.length > 0 ? regions[0] === '广东' ? '广东省' : regions[0] : scope.region;
-  if (regions.some((value) => value !== '广东') || (region !== undefined && region !== '广东省')) {
+  const explicitRegion = regions.length > 0 ? regions[0] === '广东' ? '广东省' : regions[0] : scope.region;
+  if (regions.some((value) => value !== '广东') || (explicitRegion !== undefined && explicitRegion !== '广东省')) {
     return { behavior: 'refuse', answer: '无法核实：当前语料只收录广东省资料，不能用它回答其他地区的问题。请查相应地区官方公告。',
       note: '地区未收录或问题涉及多个地区', citations: [], choices: [], links: OFFICIAL_LINKS };
   }
-  if (year === null || region === undefined) {
-    const options = year === null
-      ? years.map((value) => ({ label: region === undefined ? `${value} 年广东省` : `${value} 年`, scope: { year: value, region: '广东省' } }))
-      : [{ label: '广东省', scope: { region: '广东省' } }];
-    return scopeQuestion('请先确认你要查的年份和地区。当前语料只有广东省的已收录年份，未确认前不给日期或条件答案。', options);
-  }
+  // 未写地区同理：语料只覆盖广东省，默认就是广东省，并标记 assumedRegion。
+  const assumedRegion = explicitRegion === undefined;
+  const region = explicitRegion ?? DEFAULT_REGION;
 
   const pool = PASSAGES.filter((passage) => (passage.document.category === classification.category
     || passage.categories?.includes(classification.category))
@@ -367,13 +392,21 @@ export function ask(question: string, topN: number = 2, scope: AskScope = {}): A
   }
 
   const top = ranked.slice(0, topN).map((entry) => entry.passage);
+  // 默认值必须写进 note：resolvedScope 里只是数字，用户看不出「这个 2026 是我自己写的，
+  // 还是系统替他定的」。默认年份取的是本次实际使用的那一年，不写死任何年份。
+  const assumedNotes = [
+    assumedYear ? `问题未写年份，按语料最新收录的 ${year} 年回答` : '',
+    assumedRegion ? `问题未写地区，语料只收录${DEFAULT_REGION}` : '',
+  ].filter((note) => note !== '');
   return {
     behavior: 'answer',
     answer: top.map((passage) => passage.text).join('\n'),
-    note: `原文摘录 · 未改写 · 语料核查于 ${CORPUS_COLLECTED_AT}`,
+    note: [`原文摘录 · 未改写 · 语料核查于 ${CORPUS_COLLECTED_AT}`, ...assumedNotes].join(' · '),
     citations: top.map(citationOf),
     choices: [],
     links: [],
     resolvedScope: { category: classification.category, year, region },
+    assumedYear,
+    assumedRegion,
   };
 }

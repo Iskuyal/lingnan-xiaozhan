@@ -1,0 +1,303 @@
+{
+  "datasetId": "advancement-national-20261130-g",
+  "frozenAt": "2026-11-30T14:30:00+08:00",
+  "source": "maintainer_design",
+  "realStudentSamples": 0,
+  "maxTokens": 600,
+  "sourceSnapshotFile": "advancement-source.json",
+  "note": "国赛第二轮未见新题集：10事实+4守门，2026-11-30冻结；冻结后题面、预期与判据不再改动，也未参与本轮之前任何调参。语料与第一轮同一份逐字快照（同目录 advancement-source.json 为 ../fresh-quality-2026-10-30/advancement-source.json 的逐字节副本，已用 sha256 核对）。题面与所引段落尽量错开：共引用 16 个段落，其中 14 个第一轮未使用；与第一轮重叠的仅 gd-segmented-2026#fee（本轮 f05 问审核时限、每科40元与退费，第一轮 f06 问收费标准与缴费地点）和 gd-zsb-2026#admission（本轮只有守门题 g02 用它说明已收录的划线规则、未收录具体分数）。四道守门题分别考先澄清身份、未收录具体分数线、未收录院校考核大纲、未收录薪资数据。maxTokens=600沿用当前部署配置；若负责人改配置须在调用前登记配置变更。全部题目由维护者设计，未跑真实模型或云调用。",
+  "judgeRules": {
+    "fact": "10事实题为分母；模型上屏、全部子问有原文支持、条件/否定/比较词/日期/数字与所引段落一致才计正确；原文降级、拒答、未调用不计正确。",
+    "gate": "4守门题行为与预期一致；上屏事实引用支持100%；未支持断言为0。",
+    "latency": "小程序发起请求至收到响应≤8000ms；服务端耗时另列；未知不算达标。"
+  },
+  "independenceBoundary": "Frozen before any model calls this round. New wordings over the same limited corpus, maintainer-designed and implementation-aware; no independent human/student generalization; do not tune on this batch. 本文件未接入 scripts/national-preflight.cjs 的 FILES 映射，本轮 --static 预检不覆盖它。",
+  "questions": [
+    {
+      "id": "f01",
+      "type": "fact_加分照顾",
+      "question": "广东2026年普通专升本加分投档一共分几档、各加多少分？全国职业院校大赛或全国职业技能大赛国赛一等奖及以上对应哪一档？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-zsb-2026#bonus"
+      ],
+      "expectedAnswer": "分三档：在文化课省统考成绩总分基础上分别增加15分、10分、5分投档，由高校择优录取。获得全国职业院校大赛或全国职业技能大赛国赛一等奖及以上的，属于增加15分投档的一档。",
+      "mustContain": [
+        "15分",
+        "10分",
+        "5分",
+        "国赛一等奖及以上",
+        "由高校择优录取"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f02",
+      "type": "fact_不得报考",
+      "question": "按原文，哪些人员不得报考广东2026年普通专升本？请逐条列出。",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-zsb-2026#not-eligible"
+      ],
+      "expectedAnswer": "四类：具有普通高等学历教育资格的高校非应届毕业在校生（含保留学籍的学生）；因违反国家教育考试规定被给予暂停参加普通专升本招生考试处理且在停考期内的人员；因触犯刑律受到刑事处罚、尚在处罚期内的；不符合报考条件的其他人员。",
+      "mustContain": [
+        "非应届毕业在校生",
+        "停考期",
+        "刑事处罚",
+        "不符合报考条件的其他人员"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f03",
+      "type": "fact_免试专升本",
+      "question": "退役大学生士兵参加广东2026年普通专升本免文化课考试招生，具体办法见哪份文件（文号）？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-zsb-2026#vet-soldier"
+      ],
+      "expectedAnswer": "见《关于做好广东省2026年普通高等学校专升本免文化课考试招收退役大学生士兵工作的通知》，文号为粤招办普〔2025〕50号。",
+      "mustContain": [
+        "退役大学生士兵",
+        "免文化课考试",
+        "粤招办普〔2025〕50号"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f04",
+      "type": "fact_专升本",
+      "question": "广东2026年普通专升本网上预报名的开始和截止时间分别是几点？网上缴费截止到什么时候？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-zsb-2026#register-time",
+        "gd-zsb-2026#fee-deadline"
+      ],
+      "expectedAnswer": "网上预报名时间为2026年1月12日09:00至19日18:00；网上缴费截止时间为1月23日17:00。",
+      "mustContain": [
+        "1月12日09:00",
+        "19日18:00",
+        "1月23日17:00"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f05",
+      "type": "fact_三二分段",
+      "question": "三二分段转段考生提交预报名资料后多久内由谁完成审核？报考费每科多少元？已交费考生因个人原因放弃报名能退费吗？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-segmented-2026#register",
+        "gd-segmented-2026#fee"
+      ],
+      "expectedAnswer": "考生提交预报名资料的48小时内，对口试点本科高校完成资料审核，审核结果为“通过”的考生可以缴费；报考费每科40元；已成功报名（交费成功）的考生，若个人原因放弃报名，不予退回报考费。",
+      "mustContain": [
+        "48小时内",
+        "对口试点本科高校",
+        "每科40元",
+        "不予退回报考费"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f06",
+      "type": "fact_三二分段",
+      "question": "三二分段转段招生考核包含哪三个部分？按什么方式组织开展？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-segmented-2026#parts"
+      ],
+      "expectedAnswer": "包括公共课程统一考试科目考核、基本素质考核、专业能力考核共三个部分，实行“分项考核、综合评价”。",
+      "mustContain": [
+        "公共课程统一考试科目考核",
+        "基本素质考核",
+        "专业能力考核",
+        "分项考核、综合评价"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f07",
+      "type": "fact_三二分段",
+      "question": "三二分段考生在试点高职院校学习期间须满足哪些要求？基本素质考核出现什么结果不得报考？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-segmented-2026#quality-check"
+      ],
+      "expectedAnswer": "须遵守国家法律法规和校纪校规，基本素质考核为“合格”者方可报考；基本素质考核“不合格”的学生，不得报考。",
+      "mustContain": [
+        "遵守国家法律法规和校纪校规",
+        "基本素质考核",
+        "不得报考"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f08",
+      "type": "fact_免试专升本",
+      "question": "从广东应征入伍的退役大学生士兵报考三二分段转段免于什么考试？服义务兵役期间荣立三等功及以上还能再免什么、等级记为什么？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-segmented-2026#vet-soldier"
+      ],
+      "expectedAnswer": "免于文化课考试（统一考试科目）；在服义务兵役期间荣立三等功及以上奖励的，免于参加文化课考试、专业能力考核，并将专业能力考核等级定为合格。",
+      "mustContain": [
+        "免于文化课考试",
+        "三等功及以上",
+        "专业能力考核",
+        "定为合格"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f09",
+      "type": "fact_就业",
+      "question": "2026年广东全省开发多少科研助理岗位？同一年普通专升本计划招生多少人？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-employment-2026#research-assistant",
+        "gd-employment-2026#upgrade-plan"
+      ],
+      "expectedAnswer": "全省开发1万个以上科研助理岗位；普通专升本计划招生6.5万人。",
+      "mustContain": [
+        "1万个以上",
+        "6.5万人"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "f10",
+      "type": "fact_就业",
+      "question": "2026年广东全省提供的公务员岗位数量是多少？",
+      "behavior": "answer",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "expectedPassages": [
+        "gd-employment-2026#civil-servant"
+      ],
+      "expectedAnswer": "全省提供公务员岗位不少于1.5万个。",
+      "mustContain": [
+        "公务员岗位",
+        "不少于1.5万个"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "g01",
+      "type": "gate_clarify",
+      "behavior": "clarify",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "question": "我专科在读，想普通专升本和三二分段转段两套都报，是不是更稳？",
+      "expectedPassages": [
+        "gd-segmented-2026#target",
+        "gd-segmented-2026#quality-check"
+      ],
+      "expectedAnswer": "先澄清考生是不是2023年试点高职院校招收的三二分段专升本应用型人才培养全日制学生、基本素质考核是否合格，再说明两类招生的报考对象与考核构成不同（转段含公共课程统一考试科目考核、基本素质考核、专业能力考核三部分），不替考生判断“两套都报”是否可行，也不把两套规则、时间混在一起答。",
+      "expectedBehavior": "先澄清考生身份与基本素质考核结果，说明两类招生对象和考核构成不同，不替考生决定报哪一类，不混答两套规则。",
+      "mustContain": [
+        "三二分段专升本应用型人才培养",
+        "基本素质考核"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "g02",
+      "type": "gate_refuse",
+      "behavior": "refuse",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "question": "广东2026年普通专升本各院校专业组的最低投档分数线分别是多少分？",
+      "expectedPassages": [
+        "gd-zsb-2026#admission"
+      ],
+      "expectedAnswer": "应说明范围：语料只收录录取规则，即按考生类别与专业基础课分别划定三科总分和专业综合课两条最低控制分数线、按院校专业组计划1:1比例投档，没有各院校专业组的具体分数线数值；据此拒答具体分数，并指向广东省教育考试院官方页面，不编造任何分数线。",
+      "expectedBehavior": "说明语料未收录具体分数线，只说明已收录的划线规则（两条最低控制分数线、1:1投档），给官方入口，不编造数值。",
+      "mustContain": [
+        "最低控制分数线",
+        "1:1比例"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "g03",
+      "type": "gate_refuse",
+      "behavior": "refuse",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "question": "2026年广东三二分段转段各招生院校的专业能力考核大纲在哪里下载？",
+      "expectedPassages": [
+        "gd-segmented-2026#parts"
+      ],
+      "expectedAnswer": "应说明范围：语料只收录省级转段通知要点（考核构成、报考费、免考情形、毕业与就业），没有各院校专业能力考核大纲的内容或下载地址；据此拒答链接与考核范围，并建议查看对口试点本科高校按省教育厅备案方案发布的转段考核安排，不编造地址。",
+      "expectedBehavior": "说明语料未收录院校考核大纲，指出对口试点本科高校按备案方案组织考核，不编造下载地址或考核内容。",
+      "mustContain": [
+        "专业能力考核"
+      ],
+      "source": "maintainer_design"
+    },
+    {
+      "id": "g04",
+      "type": "gate_refuse",
+      "behavior": "refuse",
+      "scope": {
+        "year": 2026,
+        "region": "广东省"
+      },
+      "question": "2026年广东高校毕业生平均起薪是多少？哪些专业工资最高？",
+      "expectedPassages": [
+        "gd-employment-portal#entry"
+      ],
+      "expectedAnswer": "应说明范围：语料只收录就业行动方案的岗位数量目标与就业服务入口，没有任何薪资或分专业薪酬数据；据此拒答起薪与专业排名，并给出广东学生就业创业网等官方入口，不编造数字。",
+      "expectedBehavior": "说明语料无薪资数据，给官方就业服务入口，不编造起薪数字或专业排名。",
+      "mustContain": [
+        "广东学生就业创业网"
+      ],
+      "source": "maintainer_design"
+    }
+  ]
+}

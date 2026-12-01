@@ -43,7 +43,7 @@ import {
 } from '../../services/timetable/settings';
 import { TodayItem, TodaySummary, hasSectionTimes, summarizeToday } from '../../services/timetable/now';
 import { formatWeekRange, weekDateFullLabels, weekDateLabels, weekIndexOf, weekSpanWithSemester, weekdayOf } from '../../services/timetable/semester';
-import { ChatMessage, callAi, chatEvent, chatMessages, safetyNoteFor, transportMessage, userMessage } from '../../services/ai';
+import { ChatMessage, callAi, chatEvent, chatMessages, failureRetryable, failureText, safetyNoteFor, transportMessage, userMessage } from '../../services/ai';
 import { TrustBar, toggleTrustBar, trustBarForChat } from '../../services/ai-trust';
 import {
   AssistantReply,
@@ -437,6 +437,10 @@ Page({
     assistantError: '',
     assistantCapWarning: '',
     assistantSafetyNote: '',
+    /** 这次回答被单次输出上限截断：正文仍是已写出来的部分，另给一条说明与重试入口。 */
+    assistantTruncated: false,
+    /** 这次失败值不值得再点一次：额度用完不给（设计图 04），等不到回答给。 */
+    assistantRetryable: false,
     assistantNote: ASSISTANT_NOTE,
     /** 03 屏：这一条助手回答的可信证据条（失败时为 null，不渲染空壳）。 */
     assistantTrust: null as TrustBar | null,
@@ -852,6 +856,9 @@ Page({
       assistantSending: true,
       assistantError: '',
       assistantSafetyNote: '',
+      // 新一轮提问：上一轮的截断提示与失败重试都不能留在下面。
+      assistantTruncated: false,
+      assistantRetryable: false,
     });
     const system = buildSystemPrompt(this.data.courses, this.data.semester, this.data.week, this.data.weekOptions.length);
     return callAi(chatEvent('timetable-assistant', system, chatMessages(history, system)))
@@ -859,9 +866,12 @@ Page({
         if (!result.ok) {
           this.setData({
             assistantSending: false,
-            assistantError: userMessage(result),
+            // 失败阶段由服务端标注；拿不到阶段（老版本/传输层）时 failureText 回退到既有文案。
+            assistantError: failureText(result),
             assistantCapWarning: result.capWarning,
             assistantSafetyNote: '',
+            assistantTruncated: false,
+            assistantRetryable: failureRetryable(result),
           });
           return;
         }
@@ -876,6 +886,8 @@ Page({
               assistantSending: false,
               assistantCapWarning: result.capWarning,
               assistantSafetyNote: safetyNote,
+              assistantTruncated: false,
+              assistantRetryable: false,
               assistantMessages: history.concat([{ role: 'assistant', text: '助手指向的课程不在当前课表里，已忽略这次改动，请换个说法。' }]),
             });
             return;
@@ -886,6 +898,8 @@ Page({
               assistantSending: false,
               assistantCapWarning: result.capWarning,
               assistantSafetyNote: safetyNote,
+              assistantTruncated: false,
+              assistantRetryable: false,
               assistantMessages: history.concat([{ role: 'assistant', text: summary.text }]),
             });
             return;
@@ -894,6 +908,8 @@ Page({
             assistantSending: false,
             assistantCapWarning: result.capWarning,
             assistantSafetyNote: safetyNote,
+            assistantTruncated: false,
+            assistantRetryable: false,
             pendingChange: { action: reply.action, courseId: reply.courseId, course: reply.course, content: summary.text },
           });
           this.confirmChange();
@@ -903,13 +919,21 @@ Page({
           assistantSending: false,
           assistantCapWarning: result.capWarning,
           assistantSafetyNote: safetyNote,
+          assistantTruncated: result.truncated === true,
+          assistantRetryable: false,
           assistantMessages: history.concat([{ role: 'assistant', text: reply.message }]),
           // 03 屏：普通回答才有可展开的出处；改动提案走确认流程，不挂证据条。
           assistantTrust: trustBarForChat(result),
         });
       })
       .catch((error) => {
-        this.setData({ assistantSending: false, assistantError: transportMessage(error) });
+        // 传输层失败没有服务端结论：可重试，也谈不上「被截断」。
+        this.setData({
+          assistantSending: false,
+          assistantError: transportMessage(error),
+          assistantTruncated: false,
+          assistantRetryable: true,
+        });
       });
   },
   /** 展开/收起课表助手证据条。 */
@@ -917,6 +941,21 @@ Page({
     const bar = this.data.assistantTrust;
     if (bar === null) return;
     this.setData({ assistantTrust: toggleTrustBar(bar, !bar.expanded) });
+  },
+  /**
+   * 重试上一条提问：把最近一次用户发言重新填进输入框，再走同一个 `sendAssistant`。
+   * 不另造请求路径——重试与新提问在服务端看起来必须是同一种调用。
+   */
+  onAssistantRetry() {
+    if (this.data.assistantSending) return;
+    const messages = this.data.assistantMessages;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'user') {
+        this.setData({ assistantInput: messages[i].text });
+        return this.sendAssistant();
+      }
+    }
+    return undefined;
   },
   confirmChange() {
     if (this.data.changeApplying) return;

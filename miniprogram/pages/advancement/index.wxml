@@ -36,6 +36,7 @@
           <view class="st-kv-key">{{row.key}}</view>
           <view class="st-kv-val">{{row.value}}</view>
         </view>
+        <view class="qa-scope-assumed" wx:if="{{scopeAssumedNote !== ''}}">{{scopeAssumedNote}}</view>
       </view>
 
       <view class="qa-pending" wx:if="{{modelPhase === 'loading'}}">
@@ -87,6 +88,10 @@
             data-url="{{trust.sources[0].sourceUrl}}"
             bindtap="onCopySource"
           >复制官方原文链接核对</button>
+        </view>
+        <view class="qa-cut-note" wx:if="{{modelTruncated}}">
+          <view class="qa-cut-lead">AI 归纳的回答不完整，已改为展示官方原文</view>
+          <view class="qa-cut-rest">原文是完整的；想再看一次归纳，可以点下面的重试。</view>
         </view>
         <view class="u2-sm u2-muted qa-answer-caveat">这里只解释收录文件，不据此判断你本人能否报考。</view>
         <view id="qa-retry" class="u2-text-link qa-retry" wx:if="{{modelPhase === 'fallback'}}" bindtap="onRetryModel">重试 AI 解释</view>

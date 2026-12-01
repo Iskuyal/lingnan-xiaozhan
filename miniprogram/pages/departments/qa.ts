@@ -111,6 +111,12 @@ export type ChatTurn = ChatMessage & {
    * 页面不在 WXML 里做函数调用，展开/收起也只改这一个字段。
    */
   trust?: TrustBar;
+  /**
+   * 这条回答被单次输出上限截断（模型没写完）：正文仍是可用的一部分，模板据此挂一条
+   * 「可能不完整」提示 + 重试入口。**逐条携带**，不能放页面级字段——否则后面一条完整回答
+   * 会让上一条的提示消失，学生就分不清哪条是半句话（设计图 02）。
+   */
+  truncated?: boolean;
 };
 
 /** 单个组织的语料段落：缺失字段如实标注「官网未公布」，不写任何推测值。 */
@@ -634,7 +640,7 @@ function warn(message: string, detail: string): void {
  * `trust` 由调用方用 `trustBarOf` 单独挂上（它需要整份 `AiCallResult`，包括耗时与
  * 内容安全结论，而守卫只看文本）。`guardTurn` 保留原签名，避免既有调用点大改。
  */
-export function guardTurn(answer: string, departmentId: string, question = '', citations: DepartmentActivityCitation[] = []): ChatTurn {
+export function guardTurn(answer: string, departmentId: string, question = '', citations: DepartmentActivityCitation[] = [], truncated = false): ChatTurn {
   if (citations.length > 0) {
     // 检索来源身份可核对，不代表自由生成的主办方、详情或最新进度有依据。
     // 动态来源只含标题：上屏限制为随包资料中的原条目，模型原话另留以便复核。
@@ -660,6 +666,7 @@ export function guardTurn(answer: string, departmentId: string, question = '', c
       replaced: true,
       modelText: answer.trim(),
       citations: trustedCitations,
+      ...(truncated ? { truncated: true } : {}),
     };
   }
   const guard = guardAnswer(answer, { department: findDepartmentById(departmentId), question });
@@ -670,6 +677,8 @@ export function guardTurn(answer: string, departmentId: string, question = '', c
     turn.modelText = answer.trim();
     warn('部门问答命中防幻觉守卫：', guard.reasons.join('、'));
   }
+  // 截断标记与守卫无关：守卫替换过也要提示（替换后的如实回答同样只是被截断正文的一段依据）。
+  if (truncated) turn.truncated = true;
   return turn;
 }
 
@@ -729,10 +738,19 @@ export function historyMessages(history: ChatTurn[], system: string): ChatMessag
  *
  * 两个部门页面（列表页与详情页）都从这里取事件：`system` 与按预算剪过的历史必须配对，
  * 这个不变量只留一处，页面里不再各拼一次（漏配的后果是长对话被服务端整次拒绝）。
+ *
+ * `departmentId` 只对 `department-qa` 有意义：服务端拿它把动态检索限定在该部门内
+ * （否则问 A 部门会检索到 B 部门的公告）。因此**不给 chatEvent 加参数**——那是与
+ * 课表助手共用的组装函数，改它会波及另一条链路；这里在事件上补字段即可。
+ *
+ * 空串（列表页还没选定部门）**不写**这个字段：事件与旧版本逐字节相同，
+ * 老云函数与不认这个字段的调用方行为一律不变（服务端也把缺席当作「不限定」）。
  */
-export function qaChatEvent(history: ChatTurn[]): Record<string, unknown> {
+export function qaChatEvent(history: ChatTurn[], departmentId = ''): Record<string, unknown> {
   const system = buildSystemPrompt();
-  return chatEvent(DEPARTMENT_QA_FEATURE, system, historyMessages(history, system));
+  const event = chatEvent(DEPARTMENT_QA_FEATURE, system, historyMessages(history, system));
+  if (departmentId !== '') event.departmentId = departmentId;
+  return event;
 }
 
 // ---------------------------------------------------------------------------

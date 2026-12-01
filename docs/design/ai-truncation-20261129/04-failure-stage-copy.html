@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>失败阶段 · 模型没答上来 vs 本月额度用完</title>
+  <link rel="stylesheet" href="_tokens.css">
+  <link rel="stylesheet" href="_mockup.css">
+  <style>
+    .stage-title { margin:24px 0 0; color:var(--brand-deep); font-size:13px; font-weight:700; }
+    .stage-cap { margin-top:2px; color:var(--text-3); font-size:10px; line-height:1.6; }
+
+    /* 失败条：沿用既有 .tt2-warn / .qa-warn 的琥珀块，字号 12px/1.75，不新造颜色。 */
+    .fail { margin-top:8px; padding:10px 12px; border-radius:9px; background:#fff5e8; }
+    .fail-lead { color:#83501e; font-size:12px; font-weight:700; line-height:1.7; }
+    .fail-rest { margin-top:2px; color:#83501e; font-size:12px; line-height:1.75; }
+
+    .bubble { margin-top:10px; padding:13px 14px; border-radius:14px; background:#ffffff; border-radius:14px 14px 14px 4px; font-size:13px; line-height:1.8; }
+    .bubble.user { margin-left:28px; background:#fff0ef; border-radius:14px 14px 4px 14px; }
+    .keep { margin-top:2px; color:var(--text-3); font-size:10px; line-height:1.6; }
+    .rule { margin:26px 0 0; height:1px; background:rgba(43,36,34,.15); }
+    .table { margin-top:8px; width:100%; border-collapse:collapse; font-size:11px; }
+    .table th { padding:6px 0; text-align:left; color:var(--text-3); font-weight:600; border-bottom:1px solid rgba(43,36,34,.15); }
+    .table td { padding:7px 0; color:var(--text-2); line-height:1.65; border-bottom:1px solid rgba(43,36,34,.08); vertical-align:top; }
+    .table td.k { width:88px; color:var(--brand-deep); font-weight:700; }
+  </style>
+</head>
+<body>
+  <div class="statusbar"><span>9:41</span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="battery"></span></span></div>
+  <div class="navbar"><span class="nav-back">‹</span><span class="nav-title">失败文案对照</span><span class="nav-capsule"><i></i><i></i><b></b></span></div>
+  <main class="page">
+    <div class="eyebrow">同一句「没答上来」，学生该做的事不一样</div>
+    <h1 class="page-title">两种失败</h1>
+    <div class="copy" style="margin-top:8px">阶段不同，提示语不同；都不出现模型、额度参数、校验这类技术名词。</div>
+
+    <div class="stage-title">A · 模型这次没答上来（model）</div>
+    <div class="stage-cap">多见于等太久没返回；重试有意义，原文照旧可看。</div>
+    <div class="bubble user">这周还有哪几门课？</div>
+    <div class="fail">
+      <div class="fail-lead">这次没等到回答，请再试一次</div>
+      <div class="fail-rest">课表没有改动，已经写好的内容都在。</div>
+    </div>
+    <div class="keep">输入框里的问题保留，可以直接再发一次。</div>
+
+    <div class="rule"></div>
+
+    <div class="stage-title">B · 本月的 AI 用量用完了（quota）</div>
+    <div class="stage-cap">重试也没用；明确说出「什么时候恢复」，别让学生白点。</div>
+    <div class="bubble user">转段考核包括哪几个部分？</div>
+    <div class="fail">
+      <div class="fail-lead">这个月的 AI 用量已经用完</div>
+      <div class="fail-rest">下个月恢复；这段时间答案照旧可以看官方原文。</div>
+    </div>
+    <div class="keep">不给重试入口——重试只会得到同一句。</div>
+
+    <div class="rule"></div>
+
+    <div class="stage-title">同样的规则用在这几处</div>
+    <table class="table">
+      <tr><th>阶段</th><th>学生看到的一句话</th><th>给不给重试</th></tr>
+      <tr><td class="k">model</td><td>这次没等到回答，请再试一次</td><td>给</td></tr>
+      <tr><td class="k">quota</td><td>这个月的 AI 用量已经用完</td><td>不给</td></tr>
+      <tr><td class="k">client_timeout</td><td>这次没等到回答，请再试一次</td><td>给</td></tr>
+      <tr><td class="k">其它阶段</td><td>沿用原来的失败文案，不改</td><td>给</td></tr>
+    </table>
+
+    <div class="quiet" style="margin-top:18px">「其它阶段」= 输入太长 / 内容未通过 / 图片没看清 / 出处没核对上 / 服务过载。它们的既有文案已经各自独立，这一版不动。</div>
+  </main>
+</body>
+</html>

@@ -24,6 +24,7 @@ const OWNER = 'openid-owner';
 const OTHER = 'openid-other';
 const BYSTANDER = 'openid-bystander';
 const NOW = Date.now();
+const dayOffset = (days) => new Date(NOW + days * 86400000).toISOString().slice(0, 10);
 
 function postInput(overrides = {}) {
   return {
@@ -31,7 +32,7 @@ function postInput(overrides = {}) {
     category: '钥匙',
     title: '在一教捡到一串钥匙',
     description: '蓝色挂绳，共三把，其中一把是车钥匙。',
-    timeRange: { start: '2026-11-24', end: '2026-11-25' },
+    timeRange: { start: dayOffset(-2), end: dayOffset(-1) },
     locationArea: '一教',
     images: [],
     verificationTraits: '挂绳内侧写着两个字',
