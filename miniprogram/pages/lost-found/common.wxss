@@ -1,6 +1,6 @@
 /* Shared Lingnan Red v2 styles for the five lost-and-found pages. */
 page { background: var(--canvas, #f5f6f8); }
-.page { min-height: 100vh; padding: 20px 20px 24px; color: var(--text, #2b2422); }
+.page { min-height: 100vh; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); color: var(--text, #2b2422); }
 .page button { box-sizing: border-box; margin: 0; line-height: 1.4; }
 .page button::after { border: 0; }
 .page button[disabled] { background: #ebedf1; border-color: #c6c8d0; color: var(--text-3, #746760); }

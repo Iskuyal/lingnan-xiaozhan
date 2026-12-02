@@ -164,7 +164,7 @@
 
       <view class="field">
         <view class="field-label"><text class="req">*</text> 标题</view>
-        <input class="input" value="{{title}}" bindinput="onTitle" maxlength="30" placeholder="{{type === 'lost' ? '例如：丢失一副白色蓝牙耳机' : '例如：在一教捡到一串钥匙'}}" />
+        <input class="input" value="{{title}}" bindinput="onTitle" maxlength="30" cursor-spacing="96" placeholder="{{type === 'lost' ? '例如：丢失一副白色蓝牙耳机' : '例如：在一教捡到一串钥匙'}}" />
       </view>
 
       <view class="field">
@@ -203,13 +203,13 @@
         <view class="chip-row location-options">
           <button wx:for="{{locationOptions}}" wx:key="*this" class="chip compact {{locationArea === item ? 'on' : ''}}" data-area="{{item}}" bindtap="pickLocation">{{item}}</button>
         </view>
-        <input class="input" value="{{locationArea}}" bindinput="onLocation" maxlength="60" placeholder="例如：一教 / 图书馆 / 食堂 / 宿舍区" />
+        <input class="input" value="{{locationArea}}" bindinput="onLocation" maxlength="60" cursor-spacing="96" placeholder="例如：一教 / 图书馆 / 食堂 / 宿舍区" />
         <view class="field-hint">只到楼宇或片区，不填具体教室与门牌</view>
       </view>
 
       <view class="field">
         <view class="field-label"><text class="req">*</text> 公开描述</view>
-        <textarea class="input textarea" value="{{description}}" bindinput="onDescription" maxlength="500" placeholder="外观、发现/丢失的经过等（不要写联系方式）"></textarea>
+        <textarea class="input textarea" value="{{description}}" bindinput="onDescription" maxlength="500" cursor-spacing="96" placeholder="外观、发现/丢失的经过等（不要写联系方式）"></textarea>
         <view class="field-hint">请勿填写手机号、微信号、精确宿舍；联系方式会在发布前被拦截</view>
       </view>
 
@@ -220,7 +220,7 @@
         <view class="lock-title"><image class="icon" src="/assets/ui-v2/v2-lf-lock.svg" />私密核验特征</view>
         <text class="tag amber">仅你可见</text>
       </view>
-      <textarea class="input textarea textarea-sm private-field" value="{{verificationTraits}}" bindinput="onTraits" maxlength="200" placeholder="例如：挂绳内侧写着两个字"></textarea>
+      <textarea class="input textarea textarea-sm private-field" value="{{verificationTraits}}" bindinput="onTraits" maxlength="200" cursor-spacing="96" placeholder="例如：挂绳内侧写着两个字"></textarea>
       <view class="field-hint">建议保留至少一个不公开的细节，用于人工核验认领人。</view>
     </view>
     <view class="note-info">图片上传在原型验证阶段暂未开放，当前发布仅支持文字。</view>

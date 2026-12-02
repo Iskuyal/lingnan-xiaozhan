@@ -19,7 +19,7 @@
 .st-screen-body {
   flex: 1;
   min-height: 0;
-  padding-bottom: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
 }
 
 /* ── 目标日主卡的数字（u2-hero 只有 36px 的时间位，设计 12 要 52px） ── */

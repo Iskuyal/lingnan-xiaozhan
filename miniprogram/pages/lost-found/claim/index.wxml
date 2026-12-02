@@ -168,7 +168,7 @@
       <view wx:if="{{claims.length > 0}}" class="card">
         <view class="field first">
           <view class="field-label">处理说明（要求补充时写清要补什么）</view>
-          <textarea class="input textarea textarea-sm" value="{{reviewNote}}" bindinput="onNote" maxlength="200" placeholder="例如：请再描述一个只有失主才知道的细节，例如挂绳上的字"></textarea>
+          <textarea class="input textarea textarea-sm" value="{{reviewNote}}" bindinput="onNote" maxlength="200" cursor-spacing="24" placeholder="例如：请再描述一个只有失主才知道的细节，例如挂绳上的字"></textarea>
         </view>
       </view>
       <view wx:if="{{claims.length > 0}}" class="section-head"><text class="section-title">收到的申请</text><text class="muted">共 {{claims.length}} 条</text></view>
@@ -208,11 +208,11 @@
         <view class="card">
           <view class="field">
             <view class="field-label"><text class="req">*</text> 你与该物品的关系</view>
-            <input class="input" value="{{relation}}" bindinput="onRelation" maxlength="100" placeholder="例如：本人遗失 / 代同学认领（需说明）" />
+            <input class="input" value="{{relation}}" bindinput="onRelation" maxlength="100" cursor-spacing="96" placeholder="例如：本人遗失 / 代同学认领（需说明）" />
           </view>
           <view class="field">
             <view class="field-label"><text class="req">*</text> 未公开的核验信息</view>
-            <textarea class="input textarea" value="{{evidence}}" bindinput="onEvidence" maxlength="500" placeholder="只有失主才知道的特征：颜色细节、划痕、编号局部、内部物品等"></textarea>
+            <textarea class="input textarea" value="{{evidence}}" bindinput="onEvidence" maxlength="500" cursor-spacing="96" placeholder="只有失主才知道的特征：颜色细节、划痕、编号局部、内部物品等"></textarea>
             <view class="field-hint">不要在这里填写手机号、微信号；核验通过后由双方协商交接</view>
           </view>
         </view>
