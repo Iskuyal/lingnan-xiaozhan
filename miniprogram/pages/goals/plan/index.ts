@@ -44,12 +44,15 @@ import {
   StudyPlan,
   blockDescribe,
   buildPlan,
+  formatCheckInTime,
   hoursLabel,
   loadPlan,
+  planCheckInSummary,
   planGrid,
   readConstraints,
   removePlan,
   savePlan,
+  toggleBlockCheckIn,
 } from '../../../services/goals/plan';
 import { Course, SectionRange } from '../../../services/timetable/types';
 import { TimetableSettings, emptySettings, loadSettings } from '../../../services/timetable/settings';
@@ -171,6 +174,9 @@ interface PlanItemView {
   window: string;
   /** 学习分钟数：学习 30 分钟。 */
   minutes: string;
+  /** 本机打卡完成态与记录时间（仅已保存计划有效）。 */
+  checked: boolean;
+  checkedText: string;
 }
 
 /** 设计 18 的冲突卡：原计划时段 + 撞上的课程。 */
@@ -352,6 +358,13 @@ Page({
     conflictRestNote: '',
     evidenceRows: [] as KvRowView[],
     savedSourceNote: '',
+    /** 本机打卡进度（由已保存计划派生，不上传云端）。 */
+    checkInDone: 0,
+    checkInTotal: 0,
+    checkInDoneMinutes: 0,
+    checkInPercent: 0,
+    checkInRemaining: 0,
+    checkInAllDone: false,
     /* ── 基础规则（设计 49）：五组控件直接映射 PlanConstraints ── */
     rulesOpen: false,
     ruleMinutes: RULE_MINUTES,
@@ -437,10 +450,12 @@ Page({
     this.showSavedPlan(saved);
     const createdAt = saved.createdAt;
     return this.loadTimetable().then(() => {
-      if (this.data.savedView && this.data.plan?.createdAt === createdAt) this.showSavedPlan(saved);
+      const latest = loadPlan();
+      if (latest !== null && this.data.savedView && this.data.plan?.createdAt === createdAt) this.showSavedPlan(latest);
     }).catch(() => {
       this.coursesKnown = false;
-      if (this.data.savedView && this.data.plan?.createdAt === createdAt) this.showSavedPlan(saved);
+      const latest = loadPlan();
+      if (latest !== null && this.data.savedView && this.data.plan?.createdAt === createdAt) this.showSavedPlan(latest);
     });
   },
 
@@ -515,6 +530,25 @@ Page({
   onKeepSaved() {
     wx.showToast({ title: '保留原计划，未做改动', icon: 'none' });
     this.scrollToResult();
+  },
+
+  /** 本机学习计划打卡：仅在当前有效已保存计划态写入本机 study-plan/v1，0 云调用、0 AI 调用。 */
+  onToggleCheckIn(event: TapEvent) {
+    if (this.data.screen !== 'saved' || this.data.plan === null) return;
+    const blockId = event?.currentTarget?.dataset?.id ?? '';
+    if (blockId === '') return;
+    const current = this.data.plan;
+    const updated = toggleBlockCheckIn(current, blockId, this.now());
+    if (updated === current) return;
+    try {
+      savePlan(updated);
+    } catch (error) {
+      wx.showModal({ title: '打卡保存失败', content: problemOf(error), showCancel: false });
+      return;
+    }
+    const checked = Boolean(updated.checkIns && updated.checkIns[blockId]);
+    this.showSavedPlan(updated);
+    wx.showToast({ title: checked ? '已记录完成' : '已取消完成', icon: 'none' });
   },
 
   now(): number {
@@ -1141,17 +1175,35 @@ Page({
     })) as StepBarView[];
     const rangeText = plan === null ? '' : this.rangeTextOf(plan);
     const focus = plan === null ? '' : this.focusOf(plan);
+    const checkIn = plan === null
+      ? { doneCount: 0, totalCount: 0, doneMinutes: 0, totalMinutes: 0, percent: 0, remainingCount: 0, allDone: false }
+      : planCheckInSummary(plan);
+    const statCells: StatCellView[] = plan === null
+      ? []
+      : screen === 'saved'
+        ? [
+          { value: `${checkIn.doneCount}/${checkIn.totalCount}`, unit: '段', caption: '本周已完成' },
+          { value: String(checkIn.doneMinutes), unit: '分', caption: `已学 / 共 ${plan.totalMinutes} 分` },
+          { value: String(conflicts), unit: '处', caption: '已知课表冲突' },
+        ]
+        : [
+          { value: String(plan.blocks.length), unit: '次', caption: '本周安排' },
+          { value: String(plan.totalMinutes), unit: '分钟', caption: '总学习时长' },
+          { value: String(conflicts), unit: '', caption: '已知冲突' },
+        ];
     this.setData({
       screen,
       navTitle: NAV_TITLES[screen],
       heroTitle: this.heroTitleOf(screen, focus),
       heroLead: this.heroLeadOf(screen, rangeText, plan),
       stepBar,
-      statCells: plan === null ? [] : [
-        { value: String(plan.blocks.length), unit: '次', caption: '本周安排' },
-        { value: String(plan.totalMinutes), unit: '分钟', caption: '总学习时长' },
-        { value: String(conflicts), unit: '', caption: '已知冲突' },
-      ],
+      statCells,
+      checkInDone: checkIn.doneCount,
+      checkInTotal: checkIn.totalCount,
+      checkInDoneMinutes: checkIn.doneMinutes,
+      checkInPercent: checkIn.percent,
+      checkInRemaining: checkIn.remainingCount,
+      checkInAllDone: checkIn.allDone,
       planItems: plan === null ? [] : this.planItemsOf(plan),
       planRangeText: rangeText,
       planMinutesText: plan === null || plan.blocks.length === 0 ? '' : this.minutesTextOf(plan),
@@ -1203,8 +1255,12 @@ Page({
   /** 计划段的展示数据：日期块 + 题目 + 节次窗口 + 学习分钟数（窗口与分钟数分开写）。 */
   planItemsOf(plan: StudyPlan): PlanItemView[] {
     const monday = mondayOf(plan.today);
+    const checkIns = plan.checkIns ?? {};
     return plan.blocks.map((block) => {
       const date = monday === '' ? '' : addDays(monday, (block.week - plan.week) * 7 + block.weekday - 1);
+      const checkedAt = checkIns[block.id];
+      const checked = typeof checkedAt === 'number' && Number.isFinite(checkedAt) && checkedAt > 0;
+      const formatted = checked ? formatCheckInTime(checkedAt) : '';
       return {
         id: block.id,
         weekday: `周${WEEKDAY_SHORT[block.weekday - 1] ?? ''}`,
@@ -1213,6 +1269,8 @@ Page({
         title: block.topic,
         window: `第 ${block.startSection}–${block.endSection} 节内`,
         minutes: `学习 ${block.minutes} 分钟`,
+        checked,
+        checkedText: formatted === '' ? '' : `已记录 · ${formatted}`,
       };
     });
   },

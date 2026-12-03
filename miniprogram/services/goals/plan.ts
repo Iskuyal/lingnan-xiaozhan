@@ -123,6 +123,18 @@ export interface StudyPlan {
   dropped: string[];
   /** 生成时间（毫秒），只用于本机显示「什么时候排的」。 */
   createdAt: number;
+  /** 本机各学习段的完成打卡时间戳（blockId -> 毫秒），仅存本机、不上传云端。 */
+  checkIns?: Record<string, number>;
+}
+
+export interface PlanCheckInSummary {
+  doneCount: number;
+  totalCount: number;
+  doneMinutes: number;
+  totalMinutes: number;
+  percent: number;
+  remainingCount: number;
+  allDone: boolean;
 }
 
 export interface BuildPlanInput {
@@ -871,6 +883,72 @@ function stringList(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '');
 }
 
+function normalizeCheckIns(raw: unknown, blocks: PlanBlock[]): Record<string, number> | undefined | null {
+  if (raw === undefined) return undefined;
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const validIds = new Set(blocks.map((block) => block.id));
+  const cleaned: Record<string, number> = {};
+  for (const [blockId, ts] of Object.entries(raw as Record<string, unknown>)) {
+    if (!validIds.has(blockId)) return null;
+    if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) return null;
+    cleaned[blockId] = Math.round(ts);
+  }
+  return Object.keys(cleaned).length === 0 ? undefined : cleaned;
+}
+
+/** 切换某一段的本机完成打卡状态；未知 blockId 原样返回，不修改原对象。 */
+export function toggleBlockCheckIn(plan: StudyPlan, blockId: string, now: number = Date.now()): StudyPlan {
+  if (!plan.blocks.some((block) => block.id === blockId)) return plan;
+  const next: Record<string, number> = { ...(plan.checkIns ?? {}) };
+  if (Object.prototype.hasOwnProperty.call(next, blockId)) {
+    delete next[blockId];
+  } else {
+    next[blockId] = Math.max(1, Math.round(Number.isFinite(now) && now > 0 ? now : Date.now()));
+  }
+  const copy: StudyPlan = { ...plan };
+  if (Object.keys(next).length === 0) {
+    delete copy.checkIns;
+  } else {
+    copy.checkIns = next;
+  }
+  return copy;
+}
+
+/** 统计当前计划的本机打卡完成进度。 */
+export function planCheckInSummary(plan: StudyPlan): PlanCheckInSummary {
+  const checkIns = plan.checkIns ?? {};
+  const totalCount = plan.blocks.length;
+  const totalMinutes = plan.blocks.reduce((sum, block) => sum + block.minutes, 0);
+  let doneCount = 0;
+  let doneMinutes = 0;
+  for (const block of plan.blocks) {
+    const ts = checkIns[block.id];
+    if (typeof ts === 'number' && Number.isFinite(ts) && ts > 0) {
+      doneCount += 1;
+      doneMinutes += block.minutes;
+    }
+  }
+  const remainingCount = Math.max(0, totalCount - doneCount);
+  const percent = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
+  return {
+    doneCount,
+    totalCount,
+    doneMinutes,
+    totalMinutes,
+    percent,
+    remainingCount,
+    allDone: totalCount > 0 && doneCount === totalCount,
+  };
+}
+
+/** 把打卡时间戳按北京时间（UTC+8）格式化为「MM-DD HH:mm」。 */
+export function formatCheckInTime(timestamp: number): string {
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp <= 0) return '';
+  const shanghai = new Date(timestamp + 8 * 60 * 60 * 1000);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${pad(shanghai.getUTCMonth() + 1)}-${pad(shanghai.getUTCDate())} ${pad(shanghai.getUTCHours())}:${pad(shanghai.getUTCMinutes())}`;
+}
+
 /**
  * 把本机读到的东西收敛成一份计划；结构不对返回 null（整条丢弃）。
  * **不修补、不猜**：一段的星期或节次读不出来，说明这份数据已经不可信，宁可不要它。
@@ -885,6 +963,8 @@ export function normalizePlan(raw: unknown): StudyPlan | null {
     if (block === null) return null;
     blocks.push(block);
   }
+  const checkIns = normalizeCheckIns(source.checkIns, blocks);
+  if (checkIns === null) return null;
   const goalName = typeof source.goalName === 'string' ? source.goalName.trim() : '';
   const goalDate = typeof source.goalDate === 'string' ? source.goalDate.trim() : '';
   const today = typeof source.today === 'string' ? source.today.trim() : '';
@@ -904,7 +984,7 @@ export function normalizePlan(raw: unknown): StudyPlan | null {
     && typeof item.value === 'string' && item.value.trim() !== '' && item.value.length <= 100 && typeof item.quote === 'string'
     && item.quote.trim() !== '' && item.quote.length <= 120 && typeof source.constraintText === 'string' && source.constraintText.includes(item.quote)) : [];
   if (source.origin === 'ai-constraints' && (!Array.isArray(source.aiEvidence) || aiEvidence.length === 0 || aiEvidence.length !== source.aiEvidence.length)) return null;
-  return {
+  const normalized: StudyPlan = {
     goalName,
     origin: source.origin === 'ai-constraints' ? 'ai-constraints' : 'rules',
     aiEvidence,
@@ -927,6 +1007,8 @@ export function normalizePlan(raw: unknown): StudyPlan | null {
     dropped: stringList(source.dropped),
     createdAt,
   };
+  if (checkIns !== undefined) normalized.checkIns = checkIns;
+  return normalized;
 }
 
 /** 读取本机计划。**不会有第二条**（同时只保留最近排的一次），读到坏数据只丢这一条并返回 null。 */

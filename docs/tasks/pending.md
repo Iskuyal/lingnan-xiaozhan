@@ -4,14 +4,14 @@
 
 **本轮已完成（已推送 `origin/main` 并部署回读云端）**：
 
-- **代码收口与加固（`main@0ac915b`）**：补全 11 页微信原生分享与部门详情可信条；补入失物招领岭南真实楼宇、深链轨迹自动加载、照片 1MB 预压缩、100 条分批读取及候选公开摘要；升学 `onLoad` 改为零云调用本地原文示例；AI 记账闸门支持在途短等与审核扩展参数；AI 可信看板补齐 8 项能力；产出[学习计划本机打卡设计图](../design/study-plan-checkin-2026-12/README.md)（待评审，未改代码）；修复 `verify-lost-found-phase3.cjs` 跨月日期缺陷。
+- **代码收口与加固（`main@0ac915b` 及本机打卡定稿实现）**：补全 11 页微信原生分享与部门详情可信条；补入失物招领岭南真实楼宇、深链轨迹自动加载、照片 1MB 预压缩、100 条分批读取及候选公开摘要；升学 `onLoad` 改为零云调用本地原文示例；AI 记账闸门支持在途短等与审核扩展参数；AI 可信看板补齐 8 项能力；[学习计划本机打卡](../design/study-plan-checkin-2026-12/README.md)已定稿并按 TDD 落地（同步 ADR-0005 增补，0 云端写入、0 AI 调用）；修复 `verify-lost-found-phase3.cjs` 跨月日期缺陷。
 - **云函数部署与回读（`cloudbase-d2gjtbbwu3575cd7b`）**：`ai`（22/22 根文件 SHA256 一致、106/106 依赖匹配）与 `lost-found`（16/16 根文件 SHA256 一致、104/104 依赖匹配）均 Active、0 漏洞、0 原生二进制文件，旧版已备份至 `artifacts/rollback-2026-12-03/`。
 - **真云只读核验与失物 AI 双链路冒烟**：`ai.transparency`、`lost-found.listPosts`、升学 `onLoad` 0 云调用均通过；`lost-found-match`（14.0s / `safety.checked=true` / `parsedKind=rerank`）与 `lost-found-draft`（19.9s / `safety.checked=true` / `discardDraftPhoto deleted=1`）真云双通，并当场修复真实视觉模型将 `sensitiveHints`/`privateTraits` 返回为字符串导致客户端静默丢失的解析缺陷。2026-12 累计 172 次 / 0.043649 元，12-03 日限额已用 2/60（余 58）。
 
 **待负责人拍板与后续收口（12-17 团队硬截止前）**：
 
 1. **部门 14 题人工签字确认**：负责人复核[阶段 3 回归报告](../evidence/national-2026-12/stage3-regression-20261202.md)第 5 节初核表（重点 f07/f12 口径）并签字落档。
-2. **可选设计与清理拍板**：决定[学习计划本机打卡](../design/study-plan-checkin-2026-12/README.md)是否纳入 12-10 RC1（或保留 ADR-0005 边界赛后再做）；确认是否清理本地未跟踪 `.firecrawl/` 与已合并旧工作树；如希望进一步压缩审核耗时，可在控制台核实模型支持后配置 `AI_SAFETY_EXTRA_BODY_JSON`。
+2. **可选配置与清理**：确认是否清理本地未跟踪 `.firecrawl/` 与已合并旧工作树；如希望进一步压缩审核耗时，可在控制台核实模型支持后配置 `AI_SAFETY_EXTRA_BODY_JSON`。
 3. **体验版与真实学生试用（加分项）**：上传微信体验版、补真机截图与新版演示视频，邀请 3–5 名本校学生实测并留存脱敏反馈表（不编造数据）。
 4. **国赛提交包重编与演练（12-11 至 12-14）**：锁定 RC1 唯一提交，重做 01–08 八项交付件（含 7 项 PDF、演示视频、源码 ZIP 与 SHA256 校验），在干净目录完成解压、安装、类型检查与构建演练。
 

@@ -355,7 +355,7 @@
         <view class="u2-kicker">{{screen === 'expired' ? '历史快照 · 目标有变化' : '已保存在本机'}}</view>
         <view class="gp-row-between gp-hero">
           <view class="u2-h1">{{heroTitle}}</view>
-          <view class="u2-tag {{screen === 'expired' ? '' : 'gp-tag-ok'}}">{{screen === 'expired' ? '历史记录' : '离线可查看'}}</view>
+          <view class="u2-tag {{screen === 'expired' ? '' : 'gp-tag-ok'}}">{{screen === 'expired' ? '历史记录' : (checkInAllDone ? '100%' : '离线可打卡')}}</view>
         </view>
         <view class="u2-lead">{{heroLead}}</view>
 
@@ -368,19 +368,38 @@
               <view class="st-stat-caption">{{item.caption}}</view>
             </view>
           </view>
+          <view class="gp-progress" wx:if="{{screen === 'saved' && checkInTotal > 0}}">
+            <view class="gp-progress-meta">
+              <text>本周完成进度</text>
+              <text class="gp-progress-strong">{{checkInPercent}}% · {{checkInAllDone ? '全部达成' : ('还差 ' + checkInRemaining + ' 段')}}</text>
+            </view>
+            <view class="gp-progress-track">
+              <view class="gp-progress-fill" style="width: {{checkInPercent}}%;"></view>
+            </view>
+          </view>
           <view class="gp-divider"></view>
-          <view class="gp-window-note">节次为可用窗口，具体起点未定。</view>
-          <view class="st-plan-item" wx:for="{{planItems}}" wx:key="id">
-            <view class="st-plan-date">
+          <view class="gp-window-note">{{screen === 'saved' ? '节次为可用窗口，点右侧按钮记录完成状态。' : '节次为可用窗口，具体起点未定。'}}</view>
+          <view class="st-plan-item {{item.checked ? 'gp-plan-done' : ''}}" wx:for="{{planItems}}" wx:key="id">
+            <view class="st-plan-date {{item.checked ? 'gp-plan-date-done' : ''}}">
               <text>{{item.weekday}}</text>
               <text class="st-plan-day">{{item.day}}</text>
             </view>
             <view class="st-plan-main">
-              <view class="u2-card-title">{{item.title}}</view>
+              <view class="u2-card-title {{item.checked ? 'gp-plan-title-done' : ''}}">{{item.title}}</view>
               <view class="gp-plan-window"><text>{{item.window}}</text><text>{{item.minutes}}</text></view>
+              <view class="gp-plan-stamp" wx:if="{{item.checkedText}}">{{item.checkedText}}</view>
             </view>
+            <view
+              wx:if="{{screen === 'saved'}}"
+              class="gp-check-btn {{item.checked ? 'gp-check-btn-on' : ''}}"
+              data-id="{{item.id}}"
+              hover-class="pressed"
+              bindtap="onToggleCheckIn"
+            >{{item.checked ? '✓ 已完成' : '标记完成'}}</view>
           </view>
         </view>
+
+        <view class="gp-notice-ok gp-gap-top" wx:if="{{screen === 'saved' && checkInAllDone}}">本周安排的 {{checkInTotal}} 段学习已全部打卡。如需继续备考下一周，可点击「重新生成计划」重新核对课表空档；若某段误点，再次点击「已完成」即可取消。</view>
 
         <!-- 保存时的逐段核对结果：冲突 / 已过去 / 未核对，都摆出来 -->
         <view class="u2-card gp-gap-top" wx:if="{{savedRows.length}}">
@@ -456,7 +475,7 @@
         </view>
       </block>
 
-      <view class="gp-page-foot">保存后可重开查看，并在对应周课表中独立列出；不计正式课程数，完成记录与自动重排尚未实现。</view>
+      <view class="gp-page-foot">保存后可重开查看、在本机勾选完成并在对应周课表中独立列出；不计正式课程数，不做云端同步与自动重排。</view>
     </block>
   </view>
 
