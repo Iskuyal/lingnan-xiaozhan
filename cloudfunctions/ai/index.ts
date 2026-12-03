@@ -60,6 +60,7 @@ import {
   assertNoUnaccountedRecords,
   capWarningFor,
   countUnaccountedRecords,
+  markAccountingGateFailed,
   newRequestId,
   readUsageSummary,
   releaseAccountingGate,
@@ -1272,7 +1273,7 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
     // `releaseGate` 更不能占闸门：它本身就是解锁动作，占了就永远解不开。
     if (action !== 'usage' && action !== 'transparency' && action !== 'releaseGate') {
       gateMonth = shanghaiMonth(now);
-      await acquireAccountingGate(db, gateMonth, requestId, now);
+      await acquireAccountingGate(db, gateMonth, requestId, now, { waitMs: config.gateWaitMs });
       gateHeld = true;
     }
     const summary = await readSummary(config, now);
@@ -1401,9 +1402,13 @@ export async function main(event: AiEvent = {}): Promise<AiResponse> {
     // catch 里 action 仍可能是 null（未知动作/在读配置前就失败），统一收敛成空字符串。
     return failureResponse(error, { log, action: action ?? '', feature, startedAt, secrets });
   } finally {
-    // 未能确认所有子调用记账成功时保留闸门；下一笔请求必须等维护者核账。
-    if (gateHeld && (log === null || !log.accountingFailed)) {
-      await releaseAccountingGate(db, gateMonth).catch(() => undefined);
+    // 未能确认所有子调用记账成功时保留并标记故障闸门；下一笔请求立刻 fail-closed 等维护者核账。
+    if (gateHeld) {
+      if (log === null || !log.accountingFailed) {
+        await releaseAccountingGate(db, gateMonth).catch(() => undefined);
+      } else {
+        await markAccountingGateFailed(db, gateMonth).catch(() => undefined);
+      }
     }
   }
 }

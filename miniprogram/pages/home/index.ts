@@ -6,6 +6,7 @@ import { TimetableSettings, emptySettings, loadSettings } from '../../services/t
 import { listCourses } from '../../services/timetable/index';
 import { TodayBrief, TimelineRow, buildTodayBrief } from '../../services/timetable/brief';
 import { openTimetable, openUiTab } from '../../ui/navigation';
+import { homeShare } from '../../services/share';
 
 /** 只声明页面用到的事件字段，避免依赖 typings 内部结构。 */
 interface TapEvent {
@@ -260,6 +261,12 @@ Page({
     const id = key.split(':')[0];
     if (id === '') return;
     wx.navigateTo({ url: `/pages/timetable/edit/index?scope=saved&id=${encodeURIComponent(id)}` });
+  },
+  onShareAppMessage() {
+    return homeShare();
+  },
+  onShareTimeline() {
+    return { title: homeShare().title, query: '' };
   },
 });
 

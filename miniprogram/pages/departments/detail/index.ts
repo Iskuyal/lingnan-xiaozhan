@@ -5,6 +5,7 @@ import {
   type DepartmentDetailView,
 } from '../../../services/departments';
 import { callAi, failureRetryable, failureText, transportMessage } from '../../../services/ai';
+import { departmentDetailShare, departmentDetailTimeline } from '../../../services/share';
 import {
   ChatTurn,
   QA_OFFLINE_NOTE,
@@ -19,9 +20,12 @@ import {
   qaChatEvent,
   qaDismissed,
   qaPanelPatch,
+  replaceConversation,
   resetConversation,
   safetyNoteFor,
   sourceNoteFor,
+  toggledTrustTurn,
+  withTrust,
 } from '../qa';
 
 interface InputEvent {
@@ -29,7 +33,7 @@ interface InputEvent {
 }
 
 interface DatasetEvent {
-  currentTarget: { dataset: { text?: string; url?: string } };
+  currentTarget: { dataset: { text?: string; url?: string; index?: number } };
 }
 
 /**
@@ -152,7 +156,7 @@ Page({
           return;
         }
         // 截断标记挂在**这一条**回答上（模板据此挂提示条）；不是页面级状态。
-        const turn = guardTurn(result.text, departmentId, text, result.citations, result.truncated === true);
+        const turn = withTrust(guardTurn(result.text, departmentId, text, result.citations, result.truncated === true), result);
         // 来源条使用guardTurn已核对的条目，不把原始返回重新填回上屏结果。
         appendTurn(departmentId, turn);
         this.setData({
@@ -190,6 +194,15 @@ Page({
   copyActivitySource(event: DatasetEvent) {
     copyActivitySourceUrl(event.currentTarget.dataset.url ?? '');
   },
+  /** 展开/收起某条回答的可信证据条（03 屏，与部门列表页对齐）。 */
+  toggleTrust(event: DatasetEvent) {
+    const index = event.currentTarget.dataset.index;
+    if (typeof index !== 'number' || this.data.qaDepartmentId === '') return;
+    const departmentId = this.data.qaDepartmentId;
+    const next = toggledTrustTurn(conversationOf(departmentId), index);
+    replaceConversation(departmentId, next);
+    this.setData({ qaMessages: conversationOf(departmentId) });
+  },
   goBackToList() {
     if (getCurrentPages().length > 1) wx.navigateBack();
     else wx.reLaunch({ url: '/pages/departments/index' });
@@ -202,5 +215,11 @@ Page({
       success: () => wx.showToast({ title: '来源链接已复制', icon: 'none' }),
       fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }),
     });
+  },
+  onShareAppMessage() {
+    return departmentDetailShare(this.data.detail);
+  },
+  onShareTimeline() {
+    return departmentDetailTimeline(this.data.detail);
   },
 });

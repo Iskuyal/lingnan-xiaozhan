@@ -18,6 +18,7 @@ import {
 } from '../../services/lost-found/index';
 import { PostType, PostView, TimeSlot } from '../../services/lost-found/types';
 import { formatPostTime } from '../../services/lost-found/format';
+import { campusShare, lostFoundListShare } from '../../services/share';
 
 interface DatasetEvent {
   currentTarget: { dataset: { type?: string; category?: string; area?: string; range?: string; slot?: string; id?: string } };
@@ -229,5 +230,9 @@ Page({
     wx.navigateBack({
       fail: () => wx.switchTab({ url: '/pages/campus/index' }),
     });
+  },
+
+  onShareAppMessage() {
+    return this.data.gateBlocked ? campusShare() : lostFoundListShare();
   },
 });

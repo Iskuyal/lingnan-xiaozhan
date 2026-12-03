@@ -33,6 +33,8 @@ export interface Config {
   totalDeadlineMs: number;
   /** 云存储下载（vision 的 fileID 路径）单次超时：下载同样可能一直不返回。 */
   downloadTimeoutMs: number;
+  /** 正常并发命中在途记账闸门时的最长排队时长（毫秒），0 表示不排队。 */
+  gateWaitMs: number;
   maxTokens: number;
   temperature: number;
   /** 追加进模型请求体的 JSON，用于关闭思考模式等厂商特有参数。 */
@@ -67,6 +69,8 @@ export interface SafetyConfig {
   scene: number;
   /** 第三方审核单次调用的最大输出 token（只要求返回一个短 JSON）。 */
   maxTokens: number;
+  /** 追加进第三方审核请求体的 JSON，用于关闭审核模型思考模式等厂商特有参数。 */
+  extraBody: Record<string, unknown>;
 }
 
 export function envString(env: NodeJS.ProcessEnv, name: string, fallback: string): string {
@@ -149,6 +153,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     totalDeadlineMs,
     // 下载超时同样受总截止约束：不能比一次云函数调用能用的时间还长。
     downloadTimeoutMs: Math.floor(clamp(envNumber(env, 'AI_DOWNLOAD_TIMEOUT_MS', 5000), 1000, totalDeadlineMs)),
+    // 正常并发命中健康在途闸门时的最长排队等待（默认 8 秒，受总截止约束；故障闸门立即拒绝不等待）。
+    gateWaitMs: Math.floor(clamp(envNumber(env, 'AI_GATE_WAIT_MS', 8000), 0, totalDeadlineMs)),
     maxTokens: Math.floor(clamp(envNumber(env, 'AI_MAX_TOKENS', 1024), 1, 8192)),
     temperature: clamp(envNumber(env, 'AI_TEMPERATURE', 0.2), 0, 2),
     extraBody: envJson(env, 'AI_EXTRA_BODY_JSON'),
@@ -189,6 +195,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       // 推理型审核模型可能先消耗数百 reasoning token 才输出判定 JSON（2026-12-01 t06 在 256 上限处触发
       // finish_reason=length 正文为空），默认值提到 1024，仍受 16..2048 钳制且可由环境变量覆盖。
       maxTokens: Math.floor(clamp(envNumber(env, 'AI_SAFETY_MAX_TOKENS', 1024), 16, 2048)),
+      extraBody: envJson(env, 'AI_SAFETY_EXTRA_BODY_JSON'),
     },
   };
 }
@@ -257,7 +264,7 @@ export function resolveSafetyTarget(config: Config): ModelTarget | null {
     timeoutMs: safety.timeoutMs,
     maxTokens: safety.maxTokens,
     temperature: 0,
-    extraBody: {},
+    extraBody: safety.extraBody,
   };
 }
 

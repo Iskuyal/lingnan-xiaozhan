@@ -1,5 +1,6 @@
 import { getNewsDetail, formatSyncTime, messageOf, SOURCE_LABEL } from '../../../services/news/index';
 import { NewsSourceMeta } from '../../../services/news/types';
+import { newsDetailShare, newsDetailTimeline } from '../../../services/share';
 
 /** 正文按段落渲染，带上序号作为 wx:key，避免重复段落触发列表警告。 */
 interface BodyParagraph {
@@ -92,5 +93,11 @@ Page({
   goBack() {
     if (getCurrentPages().length > 1) wx.navigateBack();
     else wx.reLaunch({ url: '/pages/news/index' });
+  },
+  onShareAppMessage() {
+    return newsDetailShare(this.data.article);
+  },
+  onShareTimeline() {
+    return newsDetailTimeline(this.data.article);
   },
 });

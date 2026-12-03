@@ -223,7 +223,7 @@
       <textarea class="input textarea textarea-sm private-field" value="{{verificationTraits}}" bindinput="onTraits" maxlength="200" cursor-spacing="96" placeholder="例如：挂绳内侧写着两个字"></textarea>
       <view class="field-hint">建议保留至少一个不公开的细节，用于人工核验认领人。</view>
     </view>
-    <view class="note-info">图片上传在原型验证阶段暂未开放，当前发布仅支持文字。</view>
+    <view class="note-info">为保护隐私，公开帖子仅展示文字；上方拍照仅用于 AI 脱敏起草，识别完成后自动删除临时云图。</view>
     <view class="check-row" role="checkbox" aria-checked="{{agree}}" bindtap="onAgree">
       <view class="check-box {{agree ? 'checked' : ''}}"></view>
       <text>我确认以上内容不含真实证件号、联系方式与精确位置，并同意仅用于失物匹配及按规则删除。</text>

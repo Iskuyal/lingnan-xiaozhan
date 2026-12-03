@@ -11,7 +11,7 @@
  * 与规格定下的 50 元上限，换中转、换模型、调整上限都只改配置，不动代码。
  */
 import { Config } from './config';
-import { fail } from './errors';
+import { AiFailure, fail } from './errors';
 import { CallUsage, SubCallRecord, TokenUsage, UsageSummary } from './types';
 
 export const USAGE_RECORD_COLLECTION = 'ai_usage_records';
@@ -278,14 +278,98 @@ function accountingGateId(month: string): string {
   return `accounting-gate:${month}`;
 }
 
-export async function acquireAccountingGate(db: UsageDb, month: string, requestId: string, now: Date): Promise<void> {
-  try {
-    await db.collection(USAGE_MONTH_COLLECTION).add({
-      data: { _id: accountingGateId(month), requestId, createdAt: now.toISOString() },
-    });
-  } catch {
-    fail('internal', 'AI 记账闸门正在使用或待核对，已暂停新调用；维护者须确认上笔用量后处理');
+const DEFAULT_GATE_POLL_MS = 150;
+const DEFAULT_GATE_STALE_MS = 65000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export interface AcquireGateOptions {
+  waitMs?: number;
+  pollMs?: number;
+  staleMs?: number;
+}
+
+/**
+ * 判断现有闸门是否属于「健康在途请求」：只有明确标为 inflight 且未超过单次函数寿命的闸门才值得短暂排队；
+ * 标为 failed、缺状态标记（历史/异常遗留）或超时的闸门一律立刻 fail-closed，绝不放行未核对账目。
+ */
+function isHealthyInflightGate(raw: unknown, staleMs: number): boolean {
+  if (raw === null || raw === undefined || typeof raw !== 'object') return false;
+  const doc = raw as { status?: unknown; createdAt?: unknown };
+  if (doc.status !== 'inflight') return false;
+  if (typeof doc.createdAt !== 'string' || doc.createdAt === '') return false;
+  const createdMs = Date.parse(doc.createdAt);
+  if (!Number.isFinite(createdMs)) return false;
+  return Date.now() - createdMs < staleMs;
+}
+
+export async function acquireAccountingGate(
+  db: UsageDb,
+  month: string,
+  requestId: string,
+  now: Date,
+  options: AcquireGateOptions = {},
+): Promise<void> {
+  const id = accountingGateId(month);
+  const waitMs = typeof options.waitMs === 'number' && Number.isFinite(options.waitMs) && options.waitMs > 0 ? options.waitMs : 0;
+  const pollMs = typeof options.pollMs === 'number' && Number.isFinite(options.pollMs) && options.pollMs > 0 ? options.pollMs : DEFAULT_GATE_POLL_MS;
+  const staleMs = typeof options.staleMs === 'number' && Number.isFinite(options.staleMs) && options.staleMs > 0 ? options.staleMs : DEFAULT_GATE_STALE_MS;
+  const deadline = Date.now() + waitMs;
+
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await db.collection(USAGE_MONTH_COLLECTION).add({
+        data: { _id: id, requestId, status: 'inflight', createdAt: attempt === 0 ? now.toISOString() : new Date().toISOString() },
+      });
+      return;
+    } catch {
+      if (waitMs <= 0) {
+        fail('internal', 'AI 记账闸门正在使用或待核对，已暂停新调用；维护者须确认上笔用量后处理', { stage: 'budget' });
+      }
+      let existing: unknown = null;
+      let vanished = false;
+      try {
+        const snapshot = await db.collection(USAGE_MONTH_COLLECTION).doc(id).get();
+        existing = snapshot?.data ?? null;
+        if (existing === null) vanished = true;
+      } catch (readError) {
+        if (isMissingDocumentError(readError)) {
+          vanished = true;
+        } else {
+          fail('internal', 'AI 记账闸门正在使用或待核对，已暂停新调用；维护者须确认上笔用量后处理', { stage: 'budget' });
+        }
+      }
+      if (vanished) {
+        if (Date.now() < deadline) continue;
+        throw new AiFailure('model_unavailable', 'AI 记账闸门排队超时，当前并发请求仍在处理中', {
+          message: '当前同时使用 AI 的同学较多，请稍后几秒重试。',
+          stage: 'budget',
+          timedOut: true,
+        });
+      }
+      if (!isHealthyInflightGate(existing, staleMs)) {
+        fail('internal', 'AI 记账闸门正在使用或待核对，已暂停新调用；维护者须确认上笔用量后处理', { stage: 'budget' });
+      }
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        throw new AiFailure('model_unavailable', 'AI 记账闸门排队超时，当前并发请求仍在处理中', {
+          message: '当前同时使用 AI 的同学较多，请稍后几秒重试。',
+          stage: 'budget',
+          timedOut: true,
+        });
+      }
+      await sleep(Math.min(pollMs, remaining));
+    }
   }
+}
+
+/** 记账失败时显式把闸门标为 failed，使后续请求立刻 fail-closed 而不浪费等待时间。 */
+export async function markAccountingGateFailed(db: UsageDb, month: string): Promise<void> {
+  await db.collection(USAGE_MONTH_COLLECTION).doc(accountingGateId(month)).update({
+    data: { status: 'failed' },
+  });
 }
 
 export async function releaseAccountingGate(db: UsageDb, month: string): Promise<void> {

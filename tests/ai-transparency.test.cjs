@@ -168,7 +168,7 @@ test('04 屏 WXML 覆盖成本熔断、聚合指标、落点矩阵与「不含�
   assert.ok(markup.includes('refreshUsage'), '要有刷新入口');
   // 矩阵文案由页面脚本提供（WXML 只 wx:for），因此落点清单在 TS 里断言。
   const script = fs.readFileSync(path.resolve('miniprogram/pages/campus/ai-trust/index.ts'), 'utf8');
-  for (const name of ['部门问答', '升学与实习', '课表截图识别', '课表助手', '失物招领']) {
+  for (const name of ['部门问答', '升学与实习', '课表截图识别', '课表助手', '班群通知调课', '学习计划约束', '答辩练习陪练', '失物招领']) {
     assert.ok(script.includes(name), `落点矩阵缺少「${name}」`);
   }
 });

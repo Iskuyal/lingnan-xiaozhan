@@ -61,6 +61,8 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
+- [学习计划本机打卡（ADR-0005 边界扩展提案，01 屏待评审，尚未改代码）](study-plan-checkin-2026-12/README.md)
+
 - [国赛 AI 升级提案（失物 AI 闭环与可信看板，01–04 屏已定稿 2026-11-28）](national-ai-upgrade-2026-11/README.md)
 
 - [AI 回答被截断（四图设计先行，已按图实现；措辞待负责人拍板）](ai-truncation-20261129/README.md)

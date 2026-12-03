@@ -106,13 +106,23 @@ function loadEntry(db, openid, env) {
   return moduleExports.main;
 }
 
+function dayOffset(offsetDays) {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function postInput(overrides = {}) {
   return {
     type: 'found',
     category: '钥匙',
     title: '在一教捡到一串钥匙',
     description: '蓝色挂绳，共三把，其中一把是车钥匙。',
-    timeRange: { start: '2026-11-24', end: '2026-11-25' },
+    // listPosts 默认筛选「近 7 天」，相对当前日期取值避免脚本随日历跨月失效。
+    timeRange: { start: dayOffset(-1), end: dayOffset(0) },
     locationArea: '一教',
     images: [],
     verificationTraits: '挂绳内侧写着两个字',

@@ -78,7 +78,7 @@
             </view>
           </view>
           <view class="evidence">
-            <view class="card-desc">公开描述：{{item.candidateBrief}}</view>
+            <view class="card-desc" wx:if="{{item.candidateBrief !== ''}}">公开描述：{{item.candidateBrief}}</view>
             <view wx:for="{{item.similarities}}" wx:key="*this" wx:for-item="line" class="evidence-row"><text class="tag green">相符</text><text>{{line}}</text></view>
             <view wx:for="{{item.conflicts}}" wx:key="*this" wx:for-item="line" class="evidence-row"><text class="tag red">冲突</text><text>{{line}}</text></view>
             <view wx:for="{{item.uncertainties}}" wx:key="*this" wx:for-item="line" class="evidence-row"><text class="tag">不确定</text><text>{{line}}</text></view>

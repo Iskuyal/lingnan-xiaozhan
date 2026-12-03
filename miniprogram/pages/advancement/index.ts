@@ -39,6 +39,7 @@ import {
 } from '../../services/advancement/model';
 import { callAi, transportMessage } from '../../services/ai';
 import { TrustBar, toggleTrustBar, trustBarOf } from '../../services/ai-trust';
+import { advancementShare } from '../../services/share';
 import { openUiTab } from '../../ui/navigation';
 
 interface InputEvent {
@@ -210,6 +211,8 @@ Page({
     modelNote: '',
     /** 主文本的标签：模型解释与拒答要区分开，降级时明确写「原文摘录」。 */
     modelLabel: '',
+    /** 底部发起或重试 AI 解释的按钮文案：初始本地示例用「用 AI 依据原文解释」，降级后用「重试 AI 解释」。 */
+    modelRetryLabel: '重试 AI 解释',
     /** 拒答形态：主文本是模型说的「无法核实」，下面仍列原文。 */
     modelRefused: false,
     /** 主文本拆成文字/编号片段，模板里把 `[S1]` 画成可点标记。 */
@@ -244,7 +247,9 @@ Page({
    */
   requestToken: 0,
   onLoad() {
-    this.ask('2026年广东普通专升本什么时候网上预报名？');
+    // 进入页面先即时展示本地官方原文示例（0 次付费 AI 调用、0 额度消耗），
+    // 用户点击「用 AI 依据原文解释」、点示例胶囊或主动提问后才发起模型解释。
+    this.ask('2026年广东普通专升本什么时候网上预报名？', { autoModel: false });
   },
   onInput(event: InputEvent) {
     this.setData({ question: event.detail.value });
@@ -283,27 +288,31 @@ Page({
     this.startModel(token, this.data.asked, result);
   },
   /** 提问入口：新问题一律清空上一题的澄清选择，并让在途回答失效。 */
-  ask(question: string) {
+  ask(question: string, options: { autoModel?: boolean } = {}) {
     this.scope = {};
     const token = this.beginRequest();
     const result = ask(question);
+    const localOnly = options.autoModel === false && canAskModel(result);
     this.setData({
       asked: question,
       result,
       hasResult: true,
       activeRef: '',
-      modelPhase: 'idle',
-      modelText: '',
-      modelNote: '',
-      modelLabel: '',
+      modelPhase: localOnly ? 'fallback' : 'idle',
+      modelText: localOnly ? result.answer : '',
+      modelNote: localOnly ? '示例已先行展示官方原文；点击下方按钮或主动提问后才发起 AI 解释，不自动消耗额度。' : '',
+      modelLabel: localOnly ? '原文摘录' : '',
+      modelRetryLabel: localOnly ? '用 AI 依据原文解释' : '重试 AI 解释',
       modelRefused: false,
-      segments: [],
-      sources: [],
+      segments: localOnly ? answerSegments(result.answer, result.citations) : [],
+      sources: localOnly ? toSources(result.citations) : [],
       scopeLabel: scopeLabelOf(result.resolvedScope),
       scopeRows: scopeRowsOf(result.resolvedScope),
       scopeAssumedNote: scopeAssumedNoteOf(result),
       modelTruncated: false,
+      trust: null,
     });
+    if (localOnly) return;
     this.startModel(token, question, result);
   },
   /** 用户取消等待：在途回答作废，立刻显示本地原文摘录。 */
@@ -314,6 +323,7 @@ Page({
     this.setData({
       modelPhase: 'fallback',
       modelLabel: '原文摘录',
+      modelRetryLabel: '重试 AI 解释',
       modelText: result.answer,
       modelNote: '已取消这次的模型解释，下面是检索到的官方原文（未改写）。',
       modelRefused: false,
@@ -384,12 +394,14 @@ Page({
     this.setData({
       modelPhase: 'loading',
       modelLabel: '',
+      modelRetryLabel: '重试 AI 解释',
       modelText: '',
       modelNote: '',
       modelRefused: false,
       modelTruncated: false,
       segments: [],
       sources: toSources(result.citations),
+      trust: null,
     });
     const event = advancementChatEvent(question, result.resolvedScope, result.citations);
     callAi(event)
@@ -458,5 +470,8 @@ Page({
     openUiTab('today').catch(() => {
       wx.reLaunch({ url: '/pages/home/index' });
     });
+  },
+  onShareAppMessage() {
+    return advancementShare();
   },
 });

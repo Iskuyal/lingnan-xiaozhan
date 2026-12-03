@@ -299,12 +299,12 @@ test('升学：没有可核对出处时不发模型请求，直接给固定话�
   try {
     const { page } = loadPage('advancement', stub.wx);
     page.onLoad();
-    assert.equal(requested.length, 1, '首题有出处，才发了一次模型请求');
+    assert.equal(requested.length, 0, '进入页面先展本地原文，不自动发模型请求');
 
     // 类别不明 → clarify：不发请求，页面上是固定话术
     page.ask('报名时间是什么时候？');
     assert.equal(page.data.result.behavior, 'clarify');
-    assert.equal(requested.length, 1, 'clarify 不花额度');
+    assert.equal(requested.length, 0, 'clarify 不花额度');
     assert.equal(page.data.modelPhase, 'idle');
     assert.equal(page.data.modelText, '');
     assert.equal(page.data.segments.length, 0);
@@ -312,23 +312,23 @@ test('升学：没有可核对出处时不发模型请求，直接给固定话�
     // 问分数线 → refuse：仍然不发请求，并给官方入口
     page.ask('2026年广东普通专升本录取分数线是多少？');
     assert.equal(page.data.result.behavior, 'refuse');
-    assert.equal(requested.length, 1, 'refuse 不花额度');
+    assert.equal(requested.length, 0, 'refuse 不花额度');
     assert.ok(page.data.result.links.length > 0);
 
-    // 澄清后变成可答：这时才发第二次请求。
+    // 澄清后变成可答：这时才发第一次请求。
     // 新契约下缺年份/地区不再反问，仍然会澄清的是「问题自带多个年份、没说清核对哪一年」。
     page.ask('2026年广东普通专升本和2025年的区别');
     assert.equal(page.data.result.behavior, 'clarify');
     assert.deepEqual(Array.from(page.data.result.choices), ['2026 年', '2025 年']);
-    assert.equal(requested.length, 1, '多年份澄清也不花额度');
+    assert.equal(requested.length, 0, '多年份澄清也不花额度');
     assert.equal(page.data.modelPhase, 'idle');
     page.onChoice({ currentTarget: { dataset: { value: '2026 年' } } });
     assert.equal(page.data.result.behavior, 'answer');
     assert.equal(page.data.result.resolvedScope.year, 2026);
-    assert.equal(requested.length, 2);
+    assert.equal(requested.length, 1);
 
     // 发给服务端的只有段落 id 与范围，不带原文正文
-    const event = requested[1];
+    const event = requested[0];
     assert.deepEqual(
       JSON.parse(JSON.stringify(event.passageIds)),
       page.data.result.citations.map((citation) => citation.passageId),
@@ -349,6 +349,7 @@ test('升学：模型失败时退回「原文摘录」，正文与出处编号�
   try {
     const { page } = loadPage('advancement', stub.wx);
     page.onLoad();
+    page.onRetryModel();
     await flush();
 
     assert.equal(page.data.modelPhase, 'fallback');

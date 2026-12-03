@@ -29,6 +29,7 @@ import {
 import { MatchView, PostView } from '../../../services/lost-found/types';
 
 import { formatPostTime } from '../../../services/lost-found/format';
+import { lostFoundDetailShare } from '../../../services/share';
 
 interface DatasetEvent {
   currentTarget: { dataset: { id?: string; matchId?: string; feedback?: string } };
@@ -140,10 +141,12 @@ Page({
 
   /** 落地候选并同步双态标记：AI 排过的才画金色，其余画规则召回。 */
   applyMatches(matches: MatchView[]) {
-    // `candidateBrief` 是页面补充的展示字段（候选的公开描述由点击时另读，
-    // 列表阶段留空）：WXML 里不做可选链，缺字段会让整段文本变成 undefined。
+    // 优先使用服务端随公开视图返回的 candidateBrief；旧版后端缺失时收敛为空串避免 WXML 渲染 undefined。
     this.setData({
-      matches: matches.map((match) => ({ ...match, candidateBrief: '' })),
+      matches: matches.map((match) => ({
+        ...match,
+        candidateBrief: typeof match.candidateBrief === 'string' ? match.candidateBrief : '',
+      })),
       aiRanked: matches.map((match) => isAiRanked(match)),
       matchStageNote: matchStageNote(matches),
     });
@@ -294,5 +297,10 @@ Page({
     wx.navigateBack({
       fail: () => wx.switchTab({ url: '/pages/campus/index' }),
     });
+  },
+
+  /** 分享只取公开白名单字段，草稿与受控拒绝态自动退回校园页。 */
+  onShareAppMessage() {
+    return lostFoundDetailShare(this.data.post, this.data.gateBlocked);
   },
 });

@@ -25,6 +25,7 @@ import {
 } from '../../services/calendar/index';
 import { noonOf } from '../../services/dates/index';
 import { openUiTab } from '../../ui/navigation';
+import { calendarShare } from '../../services/share';
 
 interface TapEvent {
   currentTarget: { dataset: { url?: string; id?: string } };
@@ -147,5 +148,11 @@ Page({
     openUiTab('today').catch(() => {
       wx.reLaunch({ url: '/pages/home/index' });
     });
+  },
+  onShareAppMessage() {
+    return calendarShare();
+  },
+  onShareTimeline() {
+    return { title: calendarShare().title, query: '' };
   },
 });

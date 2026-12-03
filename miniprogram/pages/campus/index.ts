@@ -2,6 +2,7 @@ import { school } from '../../services/school';
 import { listNews, formatSyncTime, messageOf, RECENT_LIMIT, SOURCE_LABEL } from '../../services/news/index';
 import { NewsListItem, NewsSourceMeta } from '../../services/news/types';
 import { listPosts } from '../../services/lost-found/index';
+import { campusShare } from '../../services/share';
 
 /**
  * 校园聚合页（设计图 19）：学校资料、两个资料入口、最近资讯与出处。
@@ -80,5 +81,8 @@ Page({
       success: () => wx.showToast({ title: '官网链接已复制', icon: 'none' }),
       fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }),
     });
+  },
+  onShareAppMessage() {
+    return campusShare();
   },
 });

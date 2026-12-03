@@ -1,5 +1,6 @@
 import { listNews, formatSyncTime, messageOf, LIST_LIMIT, SOURCE_LABEL } from '../../services/news/index';
 import { NewsListItem, NewsSourceMeta } from '../../services/news/types';
+import { newsListShare } from '../../services/share';
 
 /** 只声明页面用到的事件字段，避免依赖 typings 内部结构。 */
 interface TapEvent {
@@ -100,5 +101,8 @@ Page({
   goHome() {
     if (getCurrentPages().length > 1) wx.navigateBack();
     else wx.reLaunch({ url: '/pages/home/index' });
+  },
+  onShareAppMessage() {
+    return newsListShare();
   },
 });

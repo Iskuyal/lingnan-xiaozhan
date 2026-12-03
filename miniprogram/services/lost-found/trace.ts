@@ -49,7 +49,19 @@ export interface TraceOutcome {
  * 写法更多（实训楼、二教、三教…）。这里只用于「把教室串折成片区」，
  * 结果写进 `locationArea`（自由文本，服务端只校验非空与长度）。
  */
-const TRACE_AREAS: string[] = [...LOCATION_AREAS, '实训楼', '二教', '三教'];
+const TRACE_AREAS: string[] = [
+  ...LOCATION_AREAS,
+  '博雅楼',
+  '崇礼楼',
+  '体育馆',
+  '足球篮球场',
+  '运动场',
+  '创新应用中心',
+  '创新实验室',
+  '实训楼',
+  '二教',
+  '三教',
+];
 
 /**
  * 已知的**更长楼宇名**：它们包含短片区名（「第一教学楼」含「一教」），

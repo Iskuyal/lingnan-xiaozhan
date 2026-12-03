@@ -94,7 +94,7 @@
           <view class="qa-cut-rest">原文是完整的；想再看一次归纳，可以点下面的重试。</view>
         </view>
         <view class="u2-sm u2-muted qa-answer-caveat">这里只解释收录文件，不据此判断你本人能否报考。</view>
-        <view id="qa-retry" class="u2-text-link qa-retry" wx:if="{{modelPhase === 'fallback'}}" bindtap="onRetryModel">重试 AI 解释</view>
+        <view id="qa-retry" class="u2-text-link qa-retry" wx:if="{{modelPhase === 'fallback'}}" bindtap="onRetryModel">{{modelRetryLabel}}</view>
       </view>
 
       <block wx:if="{{sources.length > 0}}">

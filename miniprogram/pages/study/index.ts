@@ -1,5 +1,6 @@
 import { loadGoals, nearestGoal } from '../../services/goals/index';
 import { loadPlan } from '../../services/goals/plan';
+import { studyShare } from '../../services/share';
 
 /**
  * 学习聚合页（设计图 11）：最近的目标日与本周计划在上，四个学习工具在下。
@@ -96,5 +97,8 @@ Page({
     const route = event.currentTarget.dataset.route;
     if (typeof route !== 'string' || route === '') return;
     wx.navigateTo({ url: route });
+  },
+  onShareAppMessage() {
+    return studyShare();
   },
 });

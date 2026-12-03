@@ -119,7 +119,10 @@ test('页面：返回 truncated 时主文本是原文摘录，并渲染不完整
   const { page, calls, pending } = loadPage();
   page.onLoad();
   await flush();
-  assert.equal(calls.ai.length, 1, '进入页面就该发一次模型请求');
+  assert.equal(calls.ai.length, 0, '进入页面先展示本地原文，不自动消耗 AI 额度');
+  page.onRetryModel();
+  await flush();
+  assert.equal(calls.ai.length, 1, '点击 AI 解释后发一次模型请求');
   pending[0].resolve(callResult({ truncated: true, warnings: ['output_truncated'] }));
   await flush();
   assert.equal(page.data.modelPhase, 'fallback', '截断后落回降级态');

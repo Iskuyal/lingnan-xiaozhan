@@ -122,6 +122,8 @@ export interface MatchView {
   feedback: 'helpful' | 'irrelevant' | 'misleading' | '';
   expiresAt: number;
   createdAt: number;
+  /** 候选帖公开摘要（仅白名单公开字段，由服务端在读候选时附带）。 */
+  candidateBrief?: string;
 }
 
 /** 云函数统一返回(与 lost-found/index.ts 的 LostFoundResponse 对齐)。 */

@@ -1,5 +1,23 @@
 # 待办总表
 
+## 2026年12月3日 国赛收口修复与加固已推主干（待云函数部署与真机收尾）
+
+**本轮已完成（已提交并推送 `origin/main`，云函数尚未重新部署）**：
+
+- **微信原生分享与部门详情可信条**：新增 `miniprogram/services/share.ts`，11 个主页面接入 `onShareAppMessage`（公开内容页含 `onShareTimeline`）；修补 `miniprogram/pages/departments/detail/index.ts` 缺失的 `withTrust` / `toggleTrust`。
+- **失物招领真机缺陷与分批读取**：补入真实岭南校园楼宇到 `trace.ts`；修复 `?type=lost` 深链自动加载课表轨迹、大照片 1MB 预压缩与文案冲突；`cloudfunctions/lost-found/posts.ts` 与 `matches.ts` 改用 100 条分批读取并补全匹配卡片公开摘要 `candidateBrief`。
+- **升学首屏零云调用与 AI 云函数加固**：升学 `onLoad` 改为本地原文示例（0 次云调用）；`cloudfunctions/ai` 记账闸门支持在途短等 `AI_GATE_WAIT_MS`、失败仍立即 Fail-Closed，新增 `AI_SAFETY_EXTRA_BODY_JSON` 审核扩展配置。
+- **AI 可信看板与待评审设计图**：`ai-trust` 补全全部 8 项 AI 能力清单；产出[学习计划本机打卡设计图](../design/study-plan-checkin-2026-12/README.md)（320/390 零溢出，待评审，未改业务代码）。
+- **门禁脚本跨月修复与全量验证**：修复 `scripts/verify-lost-found-phase3.cjs` 固定日期导致跨月 `G6-1` 失效的缺陷；本地 `main` 跟踪分支已改回 `origin/main`；`typecheck`、`npm test`（1708/1708）、`verify:lost-found-phase2`（37/37）、`verify:lost-found-phase3`（离线 23/23）、`eval:lost-found recall`、`check:national:static` 与 `docs:check` 全部通过。
+
+**待负责人审批与后续收口（12-17 团队硬截止前）**：
+
+1. **部署更新后的云函数并回读**：按 `build -> npm ci --ignore-scripts -> deploy -> 回读` 顺序重部署 `ai` 与 `lost-found` 云函数（若需压缩审核耗时，可在控制台核实模型支持后配置 `AI_SAFETY_EXTRA_BODY_JSON`）。
+2. **可选真云冒烟与设计拍板**：部署后补 1–2 次 `lost-found-draft` / `lost-found-match` 真云实测；决定[学习计划本机打卡](../design/study-plan-checkin-2026-12/README.md)是否纳入 12-10 RC1（或保留 ADR-0005 边界赛后再做）；确认是否清理本地未跟踪 `.firecrawl/boxuegu-track-10038.md` 与已合并旧工作树 `.agents/worktrees/codex-lost-found-controlled-experience`。
+3. **部门 14 题人工签字确认**：负责人复核[阶段 3 回归报告](../evidence/national-2026-12/stage3-regression-20261202.md)第 5 节初核表（重点 f07/f12 口径）并签字落档。
+4. **体验版与真实学生试用（加分项）**：上传微信体验版、补真机截图与新版演示视频，邀请 3–5 名本校学生实测并留存脱敏反馈表（不编造数据）。
+5. **国赛提交包重编与演练（12-11 至 12-14）**：锁定 RC1 唯一提交，重做 01–08 八项交付件（含 7 项 PDF、演示视频、源码 ZIP 与 SHA256 校验），在干净目录完成解压、安装、类型检查与构建演练。
+
 ## 2026年12月2日 主分支合并、审核防误拒修复与低清图/守门题补测完成，转入阶段 3 交互回归与国赛材料重编
 
 详见[12-02 合并后云端部署与补测记录](../evidence/national-2026-12/post-merge-verification-20261202.md)。

@@ -31,6 +31,7 @@ import {
 import { DraftSuggestion, adoptPatch, draftFromPhoto } from '../../../services/lost-found/ai';
 import { TraceSuggestion, loadTraceSuggestions } from '../../../services/lost-found/trace';
 import { PostType, PostView, TimeSlot } from '../../../services/lost-found/types';
+import { CompressionStep, planCompression } from '../../../services/timetable/photo';
 
 interface DatasetEvent {
   currentTarget: { dataset: { area?: string; type?: string; category?: string; slot?: string; label?: string } };
@@ -124,6 +125,9 @@ Page({
       .then((result) => {
         if (result.ok) {
           this.setData({ gateBlocked: false });
+          if (this.data.type === 'lost' && this.data.traceSuggestions.length === 0 && this.data.traceError === '') {
+            this.loadTrace();
+          }
           return;
         }
         if (result.failureClass === 'forbidden') {
@@ -279,6 +283,7 @@ Page({
         count: 1,
         mediaType: ['image'],
         sourceType: ['camera', 'album'],
+        sizeType: ['compressed'],
         success: (result) => {
           const files = result.tempFiles ?? [];
           const first = files.length > 0 ? files[0].tempFilePath : '';
@@ -300,12 +305,128 @@ Page({
       });
   },
 
-  /** 上传临时图 → 让 AI 起草 → 落地建议；失败只提示，不阻断。 */
-  runDraft(tempPath: string) {
+  /** 读取本机临时图片大小；测试桩无文件系统接口时返回 null，不阻断原流程。 */
+  draftPhotoSizeOf(filePath: string): Promise<number | null> {
+    return new Promise((resolve) => {
+      try {
+        if (typeof wx === 'undefined' || typeof wx.getFileSystemManager !== 'function') {
+          resolve(null);
+          return;
+        }
+        const manager = wx.getFileSystemManager();
+        if (manager === undefined || typeof manager.getFileInfo !== 'function') {
+          resolve(null);
+          return;
+        }
+        manager.getFileInfo({
+          filePath,
+          success: (result) => resolve(typeof result.size === 'number' ? result.size : null),
+          fail: () => resolve(null),
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  },
+
+  /** 走与课表识图一致的压缩阶梯，避免手机实拍原图超过 1MB 被服务端拒收。 */
+  async compressDraftPhoto(filePath: string, bytes: number): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
+    let current = filePath;
+    let size = bytes;
+    for (let attempt = 0; ; attempt += 1) {
+      const step = planCompression(size, attempt);
+      if (step === 'none') return { ok: true, path: current };
+      if (step === 'give-up') {
+        return { ok: false, message: '照片压缩后仍超过 1MB 上限，请换一张清晰小图或直接手工填写' };
+      }
+      const next = await this.applyDraftCompressionStep(step, current);
+      if (next === null) {
+        return { ok: false, message: '照片超过 1MB 且自动压缩失败，请换一张清晰小图或直接手工填写' };
+      }
+      current = next.path;
+      size = next.size;
+    }
+  },
+
+  applyDraftCompressionStep(
+    step: CompressionStep,
+    filePath: string,
+  ): Promise<{ path: string; size: number } | null> {
+    if (step === 'quality-80' || step === 'quality-60' || step === 'quality-40') {
+      const quality = Number(step.slice('quality-'.length));
+      return new Promise((resolve) => {
+        if (typeof wx === 'undefined' || typeof wx.compressImage !== 'function') {
+          resolve(null);
+          return;
+        }
+        wx.compressImage({
+          src: filePath,
+          quality,
+          success: (result) => {
+            void this.draftPhotoSizeOf(result.tempFilePath).then((size: number | null) => resolve(size === null ? null : { path: result.tempFilePath, size }));
+          },
+          fail: () => resolve(null),
+        });
+      });
+    }
+    const scale = Number(step.slice('canvas-'.length));
+    return new Promise((resolve) => {
+      if (typeof wx === 'undefined' || typeof wx.getImageInfo !== 'function' || typeof wx.createOffscreenCanvas !== 'function') {
+        resolve(null);
+        return;
+      }
+      wx.getImageInfo({
+        src: filePath,
+        success: (info) => {
+          try {
+            const canvas = wx.createOffscreenCanvas({
+              type: '2d',
+              width: Math.max(1, Math.floor(info.width * scale)),
+              height: Math.max(1, Math.floor(info.height * scale)),
+            });
+            const context = canvas.getContext('2d');
+            const image = canvas.createImage();
+            image.onload = () => {
+              try {
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                wx.canvasToTempFilePath({
+                  canvas,
+                  success: (result) => {
+                    void this.draftPhotoSizeOf(result.tempFilePath).then((size: number | null) => resolve(size === null ? null : { path: result.tempFilePath, size }));
+                  },
+                  fail: () => resolve(null),
+                });
+              } catch {
+                resolve(null);
+              }
+            };
+            image.onerror = () => resolve(null);
+            image.src = filePath;
+          } catch {
+            resolve(null);
+          }
+        },
+        fail: () => resolve(null),
+      });
+    });
+  },
+
+  /** 压缩（必要时）→ 上传临时图 → 让 AI 起草 → 落地建议；失败只提示，不阻断。 */
+  async runDraft(tempPath: string) {
     this.setData({
       draftBusy: true, draftError: '', draftSuggestion: null, draftPhotoPath: tempPath, draftChecked: false, draftCovered: false,
     });
-    const extension = /\.[A-Za-z0-9]+$/u.exec(tempPath);
+    let readyPath = tempPath;
+    const rawSize = await this.draftPhotoSizeOf(tempPath);
+    if (rawSize !== null) {
+      const compressed = await this.compressDraftPhoto(tempPath, rawSize);
+      if (!compressed.ok) {
+        this.setData({ draftBusy: false, draftError: compressed.message });
+        return null;
+      }
+      readyPath = compressed.path;
+    }
+    const extension = /\.[A-Za-z0-9]+$/u.exec(readyPath);
     const fileName = `draft${extension === null ? '.jpg' : extension[0].toLowerCase()}`;
     return prepareDraftPhoto(fileName)
       .then((prepared) => {
@@ -318,7 +439,7 @@ Page({
           this.setData({ draftBusy: false, draftError: '这次没能申请到上传路径，可以先手工填写' });
           return null;
         }
-        return uploadDraftPhoto(cloudPath, tempPath)
+        return uploadDraftPhoto(cloudPath, readyPath)
           .catch((error) => {
             this.setData({ draftBusy: false, draftError: transportMessage(error) });
             return '';

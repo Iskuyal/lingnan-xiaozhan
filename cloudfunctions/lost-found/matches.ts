@@ -8,7 +8,7 @@ import { MatchRecord, PostRecord, LostFoundResponse } from './types';
 import { isPostActive } from './state';
 import { explanationsLeakPrivate } from './security';
 import { record } from './audit';
-import { fail, ok } from './posts';
+import { fail, fetchAllWhere, ok } from './posts';
 
 const POSTS = 'lost_found_posts';
 const MATCHES = 'lost_found_matches';
@@ -22,6 +22,19 @@ interface Db {
 
 function newId(prefix: string, now: number): string {
   return `${prefix}-${now}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** 候选帖公开摘要（仅取白名单公开字段，绝不接触私密核验特征）。 */
+function briefOfPost(post: PostRecord): string {
+  const title = typeof post.title === 'string' ? post.title.trim() : '';
+  const area = typeof post.locationArea === 'string' ? post.locationArea.trim() : '';
+  const desc = typeof post.description === 'string' ? post.description.trim() : '';
+  const clipped = desc.length > 60 ? `${desc.slice(0, 60)}…` : desc;
+  return [title, area, clipped].filter((part) => part !== '').join(' · ');
+}
+
+export interface MatchViewRecord extends MatchRecord {
+  candidateBrief?: string;
 }
 
 function timeRangesOverlap(a: { start: string; end: string }, b: { start: string; end: string }): boolean {
@@ -53,8 +66,8 @@ export async function ruleRecall(
   if (!isPostActive(source.status)) return fail('conflict', '该帖子已不再参与匹配');
 
   const opposite = source.type === 'lost' ? 'found' : 'lost';
-  const result = await db.collection(POSTS).where({ deleted: false }).get();
-  const candidates = (result.data as (PostRecord & { _id: string })[])
+  const activePool = await fetchAllWhere<PostRecord & { _id: string }>(db, POSTS, { deleted: false });
+  const candidates = activePool
     .filter((post) => post.postId !== postId)
     .filter((post) => post.type === opposite)
     .filter((post) => isPostActive(post.status))
@@ -67,7 +80,8 @@ export async function ruleRecall(
     }))
     .sort((a, b) => a.distance - b.distance);
 
-  const records: MatchRecord[] = candidates.slice(0, 10).map((row, index) => ({
+  const selected = candidates.slice(0, 10);
+  const records: MatchRecord[] = selected.map((row, index) => ({
     matchId: newId('match', ctx.now + index),
     sourcePostId: postId,
     candidatePostId: row.post.postId,
@@ -88,7 +102,11 @@ export async function ruleRecall(
   for (const match of records) {
     await db.collection(MATCHES).add({ data: { ...match, _id: match.matchId } });
   }
-  return ok({ matches: records });
+  const views: MatchViewRecord[] = records.map((match, index) => ({
+    ...match,
+    candidateBrief: briefOfPost(selected[index].post),
+  }));
+  return ok({ matches: views });
 }
 
 export async function listMatches(
@@ -131,16 +149,16 @@ export async function listMatches(
  * 为什么在这里重查而不只信 `expiresAt`:列表会把结案帖从推荐里拿掉,
  * 候选却有缓存,不重查的话用户能从一个已完成的帖子点进别人的旧帖。
  */
-async function filterLiveCandidates(db: Db, rows: MatchRecord[]): Promise<MatchRecord[]> {
+async function filterLiveCandidates(db: Db, rows: MatchRecord[]): Promise<MatchViewRecord[]> {
   if (rows.length === 0) return rows;
-  const live: MatchRecord[] = [];
+  const live: MatchViewRecord[] = [];
   for (const row of rows) {
     try {
       const doc = await db.collection(POSTS).doc(row.candidatePostId).get();
       const post = doc.data as PostRecord;
       if (post.deleted === true) continue;
       if (!isPostActive(post.status)) continue;
-      live.push(row);
+      live.push({ ...row, candidateBrief: briefOfPost(post) });
     } catch {
       // 候选帖已被物理删除:同样视为失效。
     }

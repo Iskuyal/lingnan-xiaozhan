@@ -253,14 +253,18 @@ test('服务端返回解析：advancement 只有 verified === true 才算通过�
 
 // ---------- 页面：三态与过期请求 ----------
 
-test('页面：提问 → 等待 → 模型解释上屏（引用编号与出处卡片对应）', async () => {
+test('页面：进入页只展示本地官方原文示例（0 次模型调用），主动提问后才触发模型解释', async () => {
   const { page, calls, pending, restore } = loadPage();
   try {
     page.onLoad();
     assert.equal(page.data.hasResult, true);
     assert.equal(page.data.result.behavior, 'answer');
+    assert.equal(page.data.modelPhase, 'fallback', 'onLoad 仅展示本地原文示例，不自动发付费 AI 请求');
+    assert.equal(calls.ai.length, 0, '进入页面不该自动消耗 AI 额度');
+
+    page.ask('2026年广东普通专升本什么时候网上预报名？');
     assert.equal(page.data.modelPhase, 'loading');
-    assert.equal(calls.ai.length, 1, '有原文依据才发模型请求');
+    assert.equal(calls.ai.length, 1, '主动提问且有原文依据才发模型请求');
     const event = calls.ai[0];
     assert.equal(event.feature, 'advancement-qa');
     assert.equal(event.messages[0].text, '2026年广东普通专升本什么时候网上预报名？');
@@ -281,6 +285,7 @@ test('页面：换问题后，上一个问题的模型回答不上屏', async ()
   const { page, calls, pending, restore } = loadPage();
   try {
     page.onLoad();
+    page.ask('2026年广东普通专升本什么时候网上预报名？');
     // 第二个问题：换成一个仍会先澄清的题——问题自带两个年份且没说清核对哪一年，
     // 契约里这类「范围真的没说清」不许套默认值（fix-plan-20261129.md 第 3 条）。
     // 它会澄清、不发新请求，于是第一题的答案回来时只能被丢掉。
@@ -303,6 +308,7 @@ test('页面：取消等待后立刻显示原文摘录，在途回答作废', as
   const { page, pending, restore } = loadPage();
   try {
     page.onLoad();
+    page.ask('2026年广东普通专升本什么时候网上预报名？');
     assert.equal(page.data.modelPhase, 'loading');
     const localAnswer = page.data.result.answer;
     page.onCancelModel();
@@ -323,6 +329,7 @@ test('页面：模型失败时降级显示原文摘录，并可重试', async ()
   const { page, calls, pending, restore } = loadPage();
   try {
     page.onLoad();
+    page.ask('2026年广东普通专升本什么时候网上预报名？');
     pending[0].reject(new Error('云端未部署'));
     await flush();
     assert.equal(page.data.modelPhase, 'fallback');
@@ -353,7 +360,7 @@ test('页面：澄清与拒答都不调用模型，也不显示模型块', async
     assert.equal(page.data.result.behavior, 'refuse');
     assert.equal(page.data.modelPhase, 'idle');
     assert.equal(page.data.modelText, '');
-    assert.equal(calls.ai.length, 1, '两次守门提问都不发模型请求（只有 onLoad 那次答案题发过）');
+    assert.equal(calls.ai.length, 0, 'onLoad 与两次守门提问均不发模型请求');
   } finally {
     restore();
   }
@@ -364,19 +371,19 @@ test('页面：澄清选项把问题变成答案后，也会走模型解释', as
   try {
     page.onLoad();
     // 澄清点在类别上（两类考试都可能被问成「报名时间」）：缺年份/地区已不再反问，
-    // 所以这里用「类别真歧义」这一路来验证「选定后从澄清变答案 → 才发第二次请求」。
+    // 所以这里用「类别真歧义」这一路来验证「选定后从澄清变答案 → 才发模型请求」。
     page.ask('报名时间是什么时候？');
     assert.equal(page.data.result.behavior, 'clarify');
     assert.deepEqual(Array.from(page.data.result.choices), ['普通专升本', '三二分段专升本转段', '实习 / 就业']);
-    assert.equal(calls.ai.length, 1);
+    assert.equal(calls.ai.length, 0);
     page.onChoice({ currentTarget: { dataset: { value: '普通专升本' } } });
     assert.equal(page.data.result.behavior, 'answer');
     assert.equal(page.data.result.assumedYear, true, '类别定下来后年份仍是默认值');
     assert.equal(page.data.result.assumedRegion, true);
     assert.equal(page.data.asked, '报名时间是什么时候？', '保留原问题');
     assert.equal(page.data.modelPhase, 'loading');
-    assert.equal(calls.ai.length, 2);
-    pending[1].resolve(callResult());
+    assert.equal(calls.ai.length, 1);
+    pending[0].resolve(callResult());
     await flush();
     assert.equal(page.data.modelPhase, 'ready');
   } finally {

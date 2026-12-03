@@ -1,5 +1,6 @@
 import { buildDepartmentList, findDepartmentById } from '../../services/departments';
 import { callAi, failureRetryable, failureText, transportMessage } from '../../services/ai';
+import { departmentsListShare } from '../../services/share';
 import {
   ChatTurn,
   QA_OFFLINE_NOTE,
@@ -197,5 +198,8 @@ Page({
   goHome() {
     if (getCurrentPages().length > 1) wx.navigateBack();
     else wx.reLaunch({ url: '/pages/home/index' });
+  },
+  onShareAppMessage() {
+    return departmentsListShare();
   },
 });

@@ -32,6 +32,29 @@ interface Db {
   collection(name: string): any;
 }
 
+const DB_PAGE_SIZE = 100;
+const DB_MAX_BATCHES = 20;
+
+/**
+ * 分批读取符合条件的集合文档，绕开云数据库单次 get() 默认 100 条的静默截断；
+ * 测试用最小内存桩不含 skip/limit 时自动退回单次 get()。
+ */
+export async function fetchAllWhere<T>(db: Db, collectionName: string, condition: Record<string, unknown>): Promise<T[]> {
+  const baseQuery = db.collection(collectionName).where(condition);
+  if (typeof baseQuery.skip !== 'function' || typeof baseQuery.limit !== 'function') {
+    const result = await baseQuery.get();
+    return Array.isArray(result.data) ? (result.data as T[]) : [];
+  }
+  const rows: T[] = [];
+  for (let batch = 0; batch < DB_MAX_BATCHES; batch += 1) {
+    const result = await db.collection(collectionName).where(condition).skip(batch * DB_PAGE_SIZE).limit(DB_PAGE_SIZE).get();
+    const chunk = Array.isArray(result.data) ? (result.data as T[]) : [];
+    rows.push(...chunk);
+    if (chunk.length < DB_PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 export function ok(data: Record<string, unknown> = {}): LostFoundResponse {
   return { ok: true, failureClass: '', message: '', data };
 }
@@ -119,9 +142,9 @@ const DAILY_POST_LIMIT = 10;
 
 /** 同一天内本人已创建(含草稿)的帖子数——原型阶段的轻量限流(框架 T6)。 */
 async function postsCreatedToday(db: Db, openid: string, now: number): Promise<number> {
-  const result = await db.collection(POSTS).where({ ownerOpenId: openid }).get();
+  const rows = await fetchAllWhere<PostRecord>(db, POSTS, { ownerOpenId: openid });
   const dayStart = new Date(now).setHours(0, 0, 0, 0);
-  return (result.data as PostRecord[]).filter((post) => post.createdAt >= dayStart && !post.deleted).length;
+  return rows.filter((post) => post.createdAt >= dayStart && !post.deleted).length;
 }
 
 function hashOf(text: string): string {
@@ -511,8 +534,8 @@ async function withSettlementView(db: Db, post: PostRecord & { _id: string }): P
 }
 
 export async function getMyPosts(db: Db, openid: string): Promise<LostFoundResponse> {
-  const result = await db.collection(POSTS).where({ ownerOpenId: openid }).get();
-  const rows = (result.data as (PostRecord & { _id: string })[]).filter((post) => !post.deleted);
+  const all = await fetchAllWhere<PostRecord & { _id: string }>(db, POSTS, { ownerOpenId: openid });
+  const rows = all.filter((post) => !post.deleted);
   rows.sort((a, b) => b.createdAt - a.createdAt);
   return ok({ posts: rows.map(publicView) });
 }
@@ -575,8 +598,8 @@ export async function listPosts(db: Db, input: ListInput): Promise<LostFoundResp
   const today = dayString(0, now);
   const weekAgo = dayString(-6, now);
 
-  const result = await db.collection(POSTS).where({ deleted: false }).get();
-  let rows = (result.data as (PostRecord & { _id: string })[]).filter((post) => isPostActive(post.status));
+  const all = await fetchAllWhere<PostRecord & { _id: string }>(db, POSTS, { deleted: false });
+  let rows = all.filter((post) => isPostActive(post.status));
   if (type !== undefined) rows = rows.filter((post) => post.type === type);
   if (category !== undefined) rows = rows.filter((post) => post.category === category);
   if (locationArea !== undefined) rows = rows.filter((post) => post.locationArea === locationArea);
