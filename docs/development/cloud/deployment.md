@@ -4,9 +4,9 @@
 
 [当前状态](../../status.md) · [云开发总览](README.md)
 
-## 2026-12-03 本地新增待部署项：`lost-found` 审核配额映射与可选第三方审核通道
+## 2026-12-03 `lost-found` 审核配额映射与可选第三方审核通道（已部署并回读一致）
 
-- **变更范围**：仅涉及 `cloudfunctions/lost-found/`（`moderation.ts`、`types.ts`、`index.ts`），**尚未部署至生产云环境**。
+- **变更范围**：仅涉及 `cloudfunctions/lost-found/`（`moderation.ts`、`types.ts`、`index.ts`），**已于 2026-12-03 部署至 `cloudbase-d2gjtbbwu3575cd7b` 并回读验证通过**（旧版留档 `artifacts/rollback-2026-12-03-polish/lost-found`，Active / 20s / Nodejs16.13 / 5781 文件 / 6.8 MB；回读 `artifacts/verify/deploy-readback-lost-found-20261203-polish` 16/16 根文件 SHA256 一致、104/104 锁定依赖版本匹配、0 漏洞、0 原生二进制）。
 - **行为加固**：
   1. 微信 `security.msgSecCheck` 返回 `errCode: 45009`（日配额 100 次耗尽）时，单独映射为 `failureClass: 'quota_exhausted'` 并提示稍后或次日再试，不再与内部错误混淆；保持 Fail-Closed，未通过安全检测绝不写入数据库。
   2. 新增可选第三方 OpenAI 兼容文本审核通道，通过 `lost-found` 云函数环境变量启用（默认仍为 `wechat` 官方接口）：

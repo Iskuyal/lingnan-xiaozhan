@@ -1,19 +1,20 @@
 # 待办总表
 
-## 2026年12月3日 国赛体验与边界全面收口及筹备模板就绪（本地完成，待审核推送、部署 `lost-found` 与人工真机收尾）
+## 2026年12月3日 国赛体验与边界全面收口及 `lost-found` 部署回读完成，仅剩人工真机与 RC1 打包收尾
 
-**本轮本地已完成（0 新增付费 AI 调用，未自动推送或部署）**：
+**本轮已完成（0 新增付费 AI 调用，已部署回读 `lost-found` 并推送 `origin/main`）**：
 
-- **设计图与全页收口实现（[national-polish-2026-12](../design/national-polish-2026-12/README.md)）**：`lost-found` 审核 `45009` 配额分类 + 可选第三方审核适配器（Fail-Closed）；安全区与 `cursor-spacing` 补全；首页「问岭南」扩至 12 意图并替换受控门禁芯片；剩余 5 个核心页补齐原生分享；本机默认关闭的一键演示课表（0 云写入、真实课表自动清除）；课表页快捷入口 + 导入页 12 门课边界提示；海报切周与周末课提示；工具箱周末课提示 + 一键带共同空档直达专注；专注计时按真实分钟入账防注水；资讯纯本机关键词与栏目筛选；校历已公布考期结束后手动目标日兜底。
+- **设计图与全页收口实现（`main@23fe3d4`，[national-polish-2026-12](../design/national-polish-2026-12/README.md)）**：`lost-found` 审核 `45009` 配额分类 + 可选第三方审核适配器（Fail-Closed）；安全区与 `cursor-spacing` 补全；首页「问岭南」扩至 12 意图并替换受控门禁芯片；剩余 5 个核心页补齐原生分享；本机默认关闭的一键演示课表（0 云写入、真实课表自动清除）；课表页快捷入口 + 导入页 12 门课边界提示；海报切周与周末课提示；工具箱周末课提示 + 一键带共同空档直达专注；专注计时按真实分钟入账防注水；资讯纯本机关键词与栏目筛选；校历已公布考期结束后手动目标日兜底。
+- **`lost-found` 云函数部署与逐字节回读（`cloudbase-d2gjtbbwu3575cd7b`）**：旧版已备份至 `artifacts/rollback-2026-12-03-polish/lost-found`，Active / 20s / Nodejs16.13 / 5781 文件 / 6.8 MB，0 漏洞、0 原生二进制；回读 `artifacts/verify/deploy-readback-lost-found-20261203-polish` **16/16 根文件 SHA256 一致、104/104 依赖版本匹配**。
 - **国赛筹备工作台（不覆盖 11-17 归档包）**：新增 [国赛筹备与收口指南](../competition/national-2026-12-prep/README.md)、[学生体验版试用空白模板](../competition/national-2026-12-prep/student-pilot-template.md) 与 [3 分 30 秒真机演示分镜脚本](../competition/national-2026-12-prep/demo-video-storyboard.md)。
-- **本地验证全绿**：`npm run typecheck`、`npm test`（1739/1739、0 失败 0 跳过）、`verify:lost-found-phase2`（37/37）、`eval:lost-found recall`（3/3）、`verify:lost-found-phase3`（离线 23/23）、`check:national:static`、`check:defense-g0`（0 错误）、`docs:check`（0 错误）全部通过。
+- **全量验证全绿**：`npm run typecheck`、`npm test`（1739/1739、0 失败 0 跳过）、`verify:lost-found-phase2`（37/37）、`eval:lost-found recall`（3/3）、`verify:lost-found-phase3`（离线 23/23）、`check:national:static`、`check:defense-g0`（0 错误）、`docs:check`（0 错误）全部通过。
 
-**待负责人确认与真机人工收尾（12-17 团队硬截止前）**：
+**剩余人工与真机收尾（12-17 团队硬截止前）**：
 
-1. **审阅本地改动、提交推送并部署 `lost-found` 云函数**：新版 `lost-found` 45009 配额映射与可选第三方审核适配器仅在本地完成，部署前按 `build -> npm ci --omit=dev --ignore-scripts -> 备份旧包 -> deploy（不加 --remote-npm-install）-> download 回读` 执行。
-2. **部门 14 题人工签字确认**：复核 [阶段 3 回归报告](../evidence/national-2026-12/stage3-regression-20261202.md) 第 5 节初核表（重点 f07 / f12 口径）并落盘签字。
-3. **微信体验版上传、新版真机视频与 3–5 名本校学生实测**：按 [演示分镜脚本](../competition/national-2026-12-prep/demo-video-storyboard.md) 录制真机视频，并按 [学生试用空白模板](../competition/national-2026-12-prep/student-pilot-template.md) 留存脱敏实测反馈（绝不编造数据）。
-4. **RC1 冻结与国赛交付包重编演练（12-10 至 12-14）**：锁定唯一 RC1 提交，重编 01–08 八项交付件并在干净目录完成解压、安装、类型检查与构建演练。
+1. **部门 14 题人工签字确认**：复核 [阶段 3 回归报告](../evidence/national-2026-12/stage3-regression-20261202.md) 第 5 节初核表（重点 f07 / f12 口径）并落盘签字。
+2. **微信体验版上传、新版真机视频与 3–5 名本校学生实测**：用微信开发者工具导入 `dist/` 上传体验版，按 [演示分镜脚本](../competition/national-2026-12-prep/demo-video-storyboard.md) 录制真机视频，并按 [学生试用空白模板](../competition/national-2026-12-prep/student-pilot-template.md) 留存脱敏实测反馈（绝不编造数据）。
+3. **RC1 冻结与国赛交付包重编演练（12-10 至 12-14）**：锁定唯一 RC1 提交，重编 01–08 八项交付件并在干净目录完成解压、安装、类型检查与构建演练。
+4. **可选控制台调优**：如担心演示当天微信 `msgSecCheck` 100 次/天上限，可在云开发控制台为 `lost-found` 配置 `LOST_FOUND_SAFETY_PROVIDER=openai` 及对应第三方审核参数（见 [部署关卡说明](../development/cloud/deployment.md)）。
 
 ## 2026年12月3日 国赛收口修复、云函数部署回读及失物 AI 双链路真云冒烟完成
 

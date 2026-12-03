@@ -18,7 +18,7 @@
 
 | 评分维度 | 权重 | 已落实成果与可核验依据 | 诚实边界与仍待人工项 |
 | --- | --- | --- | --- |
-| 技术实现 | 25% | 原生微信小程序 + TypeScript（28 页路由）+ 4 个独立云函数（`ai` / `timetable` / `lost-found` / `newsSync`）；`lost_found_*` 8 个集合真实云端客户端直读/直写 8/8 返回 `-502003` 拒访；12 个核心页与 4 个 AI 屏在 320px / 390px 渲染树 0 横向溢出；全量自动化单测与双工程类型检查全绿（见 [status.md](../../status.md)）。 | 12-03 新增的 `lost-found` 45009 配额映射与可选第三方审核适配器已在本地单测通过，尚未部署云端；真机软键盘与多微信号并发交接为受限未验。 |
+| 技术实现 | 25% | 原生微信小程序 + TypeScript（28 页路由）+ 4 个独立云函数（`ai` / `timetable` / `lost-found` / `newsSync`）；`lost_found_*` 8 个集合真实云端客户端直读/直写 8/8 返回 `-502003` 拒访；12 个核心页与 4 个 AI 屏在 320px / 390px 渲染树 0 横向溢出；12-03 新版 `lost-found`（45009 配额映射 + 可选第三方审核 Fail-Closed）已部署回读 16/16 根文件与 104/104 锁定依赖逐字节一致；全量自动化单测与双工程类型检查全绿（见 [status.md](../../status.md)）。 | 真机软键盘与多微信号并发交接仍为受限未验。 |
 | AI 能力融合 | 20% | 8 项校园 AI 能力统一接入 `ai` 云函数（课表截图识别、课表助手调课、部门动态问答、升学政策问答、备考约束解析、答辩三轮陪练、失物拍照脱敏起草、失物跨帖可解释匹配），坚持「LLM 负责语义理解 + 规则引擎负责确定性计算/排程/校验 + Fail-Closed 内容安全」。真云实测：课表原图 12 门课字段准确率 100.00%（252/252）、低清降采样 80.36%（0 编造）；部门 14 题上屏未支持事实 0/14；升学 10 事实题 9/10 准确（守门题 4/4 本地零云拦截）；课表助手 12/12 机判通过且真云限定周次变更+10 秒撤销无损；失物 AI 拍照脱敏（19.9s、`deleted=1` 无残留）与可解释匹配（14.0s、0 私密特征泄露）双通。 | 部门 14 题初核表（重点 f07 / f12）待负责人签字；Fail-Closed 双向审核端到端耗时约 10–28s，需在答辩与文档中如实说明「本地原文先行 + 可取消 + 降级」的体验权衡。 |
 | 创新设计 | 20% | ① 限定周次非破坏性调课 + 10 秒整项撤销；② AI 约束解析 + 纯规则零冲突排程 + 真实分钟专注计时防注水；③ 30 位不含课名与教室的隐私安全共同空档位掩码口令；④ 失物招领公开/私密双集合隔离 + 本机课表轨迹回溯 + AI 仅排序不裁定归属；⑤ 校园 AI 可信证据条与真实只读成本看板。 | 均已本地实现并单测覆盖；需在新版演示视频中用真机完整走通。 |
 | 场景落地与商业闭环 | 15% | 面向广东岭南职业技术学院在校生高频痛点（课表、部门、升学、备考、失物、体测）；2026-12 真实云端月累计 172 次账面调用仅花 **0.043649 元**（上限 50 元，占比 0.087%），配合个人分钟/日限额、月度记账闸门与 0 云调用本机工具（分诊、专注、海报、空档口令、绩点试算、资讯本机筛选），具备低成本可持续运营基础。 | 需通过 3–5 名本校学生体验版试用收集脱敏反馈（见 [student-pilot-template.md](student-pilot-template.md)），不编造用户数据。 |
@@ -43,20 +43,18 @@
 
 ## 3. 12-03 至 12-17 收口执行清单
 
-### 3.1 本地已就绪、待负责人拍板部署的云函数变更（`lost-found`）
+### 3.1 `lost-found` 云函数部署与可选第三方审核配置（2026-12-03 已部署回读通过）
 
-2026-12-03 本轮已在本地为 `cloudfunctions/lost-found/` 补齐微信 `45009` 日配额单独分类（`quota_exhausted`）与可选第三方 OpenAI 兼容审核通道（`LOST_FOUND_SAFETY_PROVIDER=openai`，保持 Fail-Closed），避免现场演示或评审期间撞到微信 `msgSecCheck` 100 次/天上限。**本轮未自动部署，也未自动推送 Git。**
-
-负责人确认后，按 [云开发部署关卡](../../development/cloud/deployment.md) 顺序执行（先备份旧包、安装生产依赖后不再 `build`、不加 `--remote-npm-install`）：
+2026-12-03 已完成 `cloudfunctions/lost-found/` 部署并逐字节回读一致（Active / 20s / Nodejs16.13 / 16/16 根文件 SHA256 一致 / 104/104 锁定依赖匹配，旧版备份在 `artifacts/rollback-2026-12-03-polish/lost-found`）。如后续需复跑部署或回退，按以下标准命令执行：
 
 ```powershell
-# 1. 构建并安装 lost-found 生产依赖（装完后切勿再执行 npm run build）
+# 1. 先备份线上旧包到独立目录（不要覆盖 dist）
+$env:WECHAT_DEVTOOLS_CLI_TOKEN = '<在微信开发者工具安全设置获取，勿入库>'
+& 'D:\微信web开发者工具\cli.bat' cloud functions download --env cloudbase-d2gjtbbwu3575cd7b --name lost-found --path F:\VibeCoding\wx-match\artifacts\rollback-manual\lost-found --project F:\VibeCoding\wx-match\dist
+
+# 2. 构建并安装 lost-found 生产依赖（装完后切勿再执行 npm run build）
 npm run build
 npm ci --omit=dev --ignore-scripts --prefix dist/cloudfunctions/lost-found
-
-# 2. 注入临时 CLI 令牌并备份线上旧包
-$env:WECHAT_DEVTOOLS_CLI_TOKEN = '<在微信开发者工具安全设置获取，勿入库>'
-& 'D:\微信web开发者工具\cli.bat' cloud functions download --env cloudbase-d2gjtbbwu3575cd7b --names lost-found --project F:\VibeCoding\wx-match\dist
 
 # 3. 部署 lost-found（不加 --remote-npm-install）
 & 'D:\微信web开发者工具\cli.bat' cloud functions deploy --env cloudbase-d2gjtbbwu3575cd7b --names lost-found --project F:\VibeCoding\wx-match\dist

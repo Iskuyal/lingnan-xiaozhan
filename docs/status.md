@@ -1,12 +1,13 @@
 # 项目当前状态
 
-## 2026年12月3日 国赛冲刺体验与边界全面收口（本地完成并验证，待部署 `lost-found` 与真机/人工收尾）
+## 2026年12月3日 国赛冲刺体验与边界全面收口及 `lost-found` 部署回读通过
 
-紧接当日较早一次收口，在 `main` 本地工作区完成剩余全部 Agent 可执行的代码加固、跨页体验闭环与国赛筹备模板（**未执行 `git push`、未重新部署云函数、未发起新的付费 AI 云调用**）：
+紧接当日较早一次收口，完成全部 Agent 可执行的代码加固、跨页体验闭环、国赛筹备模板及新版 `lost-found` 云函数部署回读（代码提交 `23fe3d4`，**未新增付费 AI 云调用**）：
 
 1. **设计先定稿后实现（[national-polish-2026-12](design/national-polish-2026-12/README.md)）**：产出 01–04 四屏 HTML 源图与 `390px @2x` PNG 评审件，320px 与 390px 渲染校验均为 **4/4 零横向溢出**。
-2. **安全、分诊、分享与键盘/安全区收口**：
-   - `cloudfunctions/lost-found`（`moderation.ts` / `types.ts` / `index.ts`）将微信 `45009` 日配额单独映射为 `quota_exhausted` 并提示稍后/次日重试；新增可选第三方 OpenAI 兼容文本审核适配器（`LOST_FOUND_SAFETY_PROVIDER=openai`，保持 Fail-Closed，未通过安全检测绝不写库），同步更新 [部署关卡说明](development/cloud/deployment.md)。**该云函数改动目前仅在本地通过单测，尚未部署至线上云环境。**
+2. **安全、分诊、分享与键盘/安全区收口（`lost-found` 已部署回读一致）**：
+   - `cloudfunctions/lost-found`（`moderation.ts` / `types.ts` / `index.ts`）将微信 `45009` 日配额单独映射为 `quota_exhausted` 并提示稍后/次日重试；新增可选第三方 OpenAI 兼容文本审核适配器（`LOST_FOUND_SAFETY_PROVIDER=openai`，保持 Fail-Closed，未通过安全检测绝不写库），同步更新 [部署关卡说明](development/cloud/deployment.md)。
+   - **云函数部署与逐字节回读（`cloudbase-d2gjtbbwu3575cd7b`）**：旧版已备份至 `artifacts/rollback-2026-12-03-polish/lost-found`；严格按 `build -> npm ci --omit=dev --ignore-scripts -> deploy`（不加 `--remote-npm-install`）上传，0 漏洞、0 原生二进制文件；`lost-found`（Active / 20s / Nodejs16.13 / 5781 文件 / 6.8 MB）回读至 `artifacts/verify/deploy-readback-lost-found-20261203-polish`，**16/16 根文件 SHA256 一致、104/104 锁文件依赖版本匹配**，已确认 `45009`、`quota_exhausted`、`createThirdPartyApi`、`LOST_FOUND_SAFETY_PROVIDER` 生效。
    - `miniprogram/services/triage.ts` 扩充至 12 类校园意图（补齐课表工具箱含 `?tab=gpa`、校历、体测、资讯，0 云调用），并将首页第 6 枚固定芯片由受控门禁失物招领换为全员可用的「约自习与绩点」（输入失物关键词仍可分诊至失物页）。
    - `miniprogram/services/share.ts` 补齐剩余 5 个核心页（课表、答辩、体测、目标日、AI 透明看板）的微信原生转发（公开页同步朋友圈分享），0 隐私泄露。
    - 修复 `pages/timetable/tools/index.wxss` 覆盖底部安全区缺陷，为首页、工具箱、答辩页、资讯页全部输入控件补齐 `cursor-spacing="24"`。
@@ -26,7 +27,6 @@
 
 **未完成与待负责人处理项**：
 
-- 审核本地改动并决定是否提交推送与部署新版 `lost-found` 云函数（命令见 [国赛筹备工作台](competition/national-2026-12-prep/README.md) 第 3.1 节）；
 - 负责人签字确认部门 14 题初核表（重点 f07 / f12）；
 - 上传微信体验版补真机实拍与新版 3 分 30 秒演示视频，并邀请 3–5 名本校同学实测填写脱敏反馈表；
 - 12-10 冻结 RC1、12-11 至 12-14 重编 01–08 八项国赛交付包并演练干净目录解压构建。
