@@ -57,7 +57,7 @@ const DRAFT_BANDS = 1;
 export const DRAFT_SYSTEM_PROMPT = [
   '你是校园失物招领的图片起草助手。用户会给你一张物品照片，你只根据照片里**看得见**的内容起草信息。',
   '必须遵守：',
-  '1. 只输出一个 JSON 对象，字段固定为 category / title / description / sensitiveHints / privateTraits，不要输出其它文字；',
+  '1. 只输出一个 JSON 对象，形如 {"category":"","title":"","description":"","sensitiveHints":[""],"privateTraits":[""]}，其中 sensitiveHints 与 privateTraits 为字符串数组（无内容时给空数组 []），不要输出其它文字；',
   '2. category 只能取以下之一：' + POST_CATEGORIES.join('、') + '；判断不出就留空字符串；',
   '3. title 不超过 30 字，description 不超过 120 字，只写外观与形态，不写任何联系方式、姓名、学号、证件号；',
   '4. sensitiveHints 放「照片里出现的、不适合公开的信息」（例如贴纸上的编号、行李牌上的姓名），写成给用户看的一句提醒；',
@@ -116,11 +116,15 @@ function resolve(services: DraftServices | undefined): Required<DraftServices> {
   };
 }
 
-/** 只留非空字符串，并按长度上限截断（模型可能写长句）。 */
+/** 只留非空字符串，并按长度上限截断（模型可能写长句或把数组字段写成单条字符串）。 */
 function strings(value: unknown, maxLength: number, limit: number): string[] {
-  if (!Array.isArray(value)) return [];
+  const source = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split(/[；;\n]+/u)
+      : [];
   const rows: string[] = [];
-  for (const item of value) {
+  for (const item of source) {
     if (typeof item !== 'string') continue;
     const text = item.trim();
     if (text === '') continue;

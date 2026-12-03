@@ -115,6 +115,27 @@ test('draftFromPhoto：解析出类别/标题/描述与脱敏提醒、私密特�
   assert.equal(outcome.checked, true, '图片真的过了内容安全时才允许画金色 tag');
 });
 
+test('draftFromPhoto：真实模型把 sensitiveHints/privateTraits 返回为字符串时也能按分号/换行收敛保留', async () => {
+  // 2026-12-03 真云冒烟实际返回的形态：模型内容准确但把两个数组字段写成了字符串。
+  const realCloudShape = JSON.stringify({
+    category: '其他',
+    title: '深蓝色保温杯，黑色杯盖',
+    description: '深蓝色不锈钢保温杯，黑色杯盖，杯身中部贴有一张白色长方形标签（内容已隐去）。',
+    sensitiveHints: '杯身白色标签上印有姓名和学号，公开发布前请打码或遮挡。',
+    privateTraits: '杯身下部黄色圆形五角星贴纸的位置与大小；白色标签贴在杯身上的高度和倾斜角度。',
+  });
+  const stub = stubModules(okCall(realCloudShape));
+  const outcome = await draft.draftFromPhoto(FILE_ID, { type: 'found', services: stub.services });
+  assert.equal(outcome.kind, 'draft');
+  assert.deepEqual(outcome.suggestion.sensitiveHints, ['杯身白色标签上印有姓名和学号，公开发布前请打码或遮挡。']);
+  assert.deepEqual(outcome.suggestion.privateTraits, [
+    '杯身下部黄色圆形五角星贴纸的位置与大小',
+    '白色标签贴在杯身上的高度和倾斜角度。',
+  ]);
+  assert.match(draft.DRAFT_SYSTEM_PROMPT, /"sensitiveHints":\s*\[/, '提示词应明示 sensitiveHints 为数组');
+  assert.match(draft.DRAFT_SYSTEM_PROMPT, /"privateTraits":\s*\[/, '提示词应明示 privateTraits 为数组');
+});
+
 test('draftFromPhoto：类别不在白名单时清空，不把任意串塞进表单', async () => {
   const stub = stubModules(okCall(modelJson({ category: '保温杯（不在白名单）' })));
   const outcome = await draft.draftFromPhoto(FILE_ID, { type: 'lost', services: stub.services });

@@ -1,31 +1,35 @@
 # 项目当前状态
 
-## 2026年12月3日 国赛收口修复、微信分享补齐与云函数加固（已提交推送 main，云函数待部署）
+## 2026年12月3日 国赛收口修复、云函数部署回读及失物 AI 双链路真云冒烟通过
 
-在 `main@46d1778` 基础上完成 6 项代码修复、1 项待评审设计图提案和 1 项门禁脚本跨月修复并推送主干；**`ai` 与 `lost-found` 云函数尚未重新部署上云**，线上云函数行为仍以 `2026-12-02` 部署版本为准。
+在 `main@46d1778` 基础上完成 6 项代码修复、1 项待评审设计图提案和 1 项门禁脚本跨月修复（`main@0ac915b`），随后完成 **`ai` 与 `lost-found` 云函数部署回读及真实云端只读/冒烟验证**，并修复了冒烟当场暴露的客户端拍照草稿解析兼容缺陷。
 
-1. **微信原生分享补齐与部门详情可信条修补**：新增 `miniprogram/services/share.ts` 并在 11 个主要页面接入 `onShareAppMessage`（公开内容页同步接入 `onShareTimeline`）；失物详情分享仅含公开标题与区域、不暴露私密核验特征，受控未开放时回退校园入口。同步补全 `miniprogram/pages/departments/detail/index.ts` 遗漏的 `withTrust` / `toggleTrust` 绑定。
-2. **失物招领真机缺陷修复与 100 条分批读取**：
-   - `miniprogram/services/lost-found/trace.ts` 补入从真实课表夹具提取的岭南楼宇（`博雅楼`、`崇礼楼`、`体育馆`、`足球篮球场`、`运动场`、`创新应用中心`、`创新实验室`），保持房号脱敏与长名不误拆。
-   - `miniprogram/pages/lost-found/publish/index.ts` 与 `index.wxml`：修复 `?type=lost` 深链进入时未自动加载昨天课表轨迹的缺陷；起草拍照启用 `sizeType: ['compressed']` 并复用 `planCompression` 在上传前将大于 1MB 照片压至 1MB 以内；更正底部与上方拍照能力冲突的旧文字说明。
-   - `cloudfunctions/lost-found/posts.ts` 与 `matches.ts`：新增 `fetchAllWhere` 分批读取绕开云数据库单次 `get()` 默认 100 条截断；召回与存活过滤直接附带公开字段 `candidateBrief` 并在详情页渲染，不暴露私密核验特征。
-3. **升学问答进页 0 次云调用**：`miniprogram/pages/advancement/index.ts` 将 `onLoad` 改为本地展示官方原文示例（0 次 AI 云调用），用户点击按钮或主动提问后才触发云端解释，避免单纯浏览消耗用户日限额和月度预算。
-4. **AI 云函数并发与审核配置加固**：
-   - `cloudfunctions/ai/usage.ts`、`config.ts`、`index.ts`：记账闸门区分在途（`inflight`）与失败态，在途短等 `AI_GATE_WAIT_MS`（默认 8000ms）后返回可重试的 `model_unavailable`，记账落库失败或陈旧遗留闸门仍立即 Fail-Closed。
-   - 新增可选环境变量 `AI_SAFETY_EXTRA_BODY_JSON`，允许通过环境变量控制第三方审核模型附加参数（例如关闭思维链提速）；同步更新[AI 云函数说明](development/cloud/ai.md)。
-5. **AI 可信看板对齐与学习计划打卡设计图（待评审）**：`miniprogram/pages/campus/ai-trust/index.ts` 将功能边界清单由 5 项补齐至全部 8 项实际 AI 能力；另在[学习计划本机打卡设计图](design/study-plan-checkin-2026-12/README.md)产出 320px/390px 零溢出评审稿（状态为**待评审**，遵守 [ADR-0005](adr/0005-ai-study-constraints.md) 暂未改动业务代码）。
-6. **门禁脚本与本地分支跟踪修复**：修复 `scripts/verify-lost-found-phase3.cjs` 固定 `2026-11-24..25` 导致跨月后 `G6-1` 落出「近 7 天」窗口的脚本时效缺陷；本地 `main` 上游跟踪分支已更正为 `origin/main`。
+1. **云函数部署与逐字节回读（`cloudbase-d2gjtbbwu3575cd7b`）**：
+   - 部署前已将旧版下载备份至 `artifacts/rollback-2026-12-03/`；严格按 `build -> npm ci --omit=dev --ignore-scripts -> deploy`（不加 `--remote-npm-install`）上传，0 漏洞、0 原生二进制文件。
+   - `ai`（Active / 60s / Nodejs16.13 / 5883 文件 / 7.0 MB）：回读 `artifacts/verify/deploy-readback-ai-20261203` **22/22 根文件 SHA256 一致、106/106 锁文件依赖版本匹配**，已确认 `AI_GATE_WAIT_MS`、`AI_SAFETY_EXTRA_BODY_JSON`、`markAccountingGateFailed` 生效。
+   - `lost-found`（Active / 20s / Nodejs16.13 / 5781 文件 / 6.8 MB）：回读 `artifacts/verify/deploy-readback-lost-found-20261203` **16/16 根文件 SHA256 一致、104/104 锁文件依赖版本匹配**，已确认 `fetchAllWhere`、`candidateBrief` 生效。
+2. **真云只读检查与失物 AI 双链路冒烟（共 2 次付费调用，0 业务表写入，0 临时云图残留）**：
+   - **只读与零云调用验证（0 费用）**：`ai.transparency` 通过（143ms、`safetyProvider=openai`、`safetyFailMode=closed`）；`lost-found.listPosts` 通过（3,533ms，实测新 `fetchAllWhere` 正常）；原生模拟器打开 `pages/advancement/index` 的 `onLoad` 实测 **0 次 AI 云调用**（`modelPhase=fallback`、`modelRetryLabel=用 AI 依据原文解释`）。
+   - **失物 AI 匹配真云冒烟（`lost-found-match`，1 次调用）**：服务端 14,020ms / 端到端 16,116ms，`ok=true`、`safety.checked=true`、`parsedKind=rerank`，正例判定 `high`（3 条相符 + 1 条需人工核验，0 归属裁定）、干扰例判定 `low`（3 条冲突），模型费 `0.000265` 元。
+   - **失物拍照脱敏起草真云冒烟（`lost-found-draft`，1 次调用）**：走通 `prepareDraftPhoto -> uploadFile -> ai.vision -> discardDraftPhoto` 完整链路（`deleted=1` 无残留），服务端 19,903ms / 端到端 21,691ms，`ok=true`、`safety.checked=true`，成功在公开描述中隐去姓名学号并给出脱敏提醒与私密特征建议，模型费 `0.000277` 元（原始证据落盘 `artifacts/verify/live-cloud-draft-smoke-20261203.json`）。
+   - **冒烟暴露并即时修复的客户端缺陷**：真实视觉模型将 `sensitiveHints` 与 `privateTraits` 返回为分号分隔字符串而非数组，原 `miniprogram/services/lost-found/ai.ts` 会将其静默清空；已在 `DRAFT_SYSTEM_PROMPT` 明示 JSON 字符串数组结构并为 `strings()` 补充字符串拆分兼容与回归单测（纯客户端改动，不影响已部署云函数）。
+   - **费用与配额结算（2026-12）**：月累计 **172** 次调用、**0.043649 元**（上限 50 元，占比 0.087%）；`2026-12-03` 个人日限额已用 **2/60**（余 58）。
+3. **本轮代码收口明细（`0ac915b` 及客户端补丁）**：
+   - **微信原生分享补齐与部门详情可信条修补**：新增 `miniprogram/services/share.ts` 并在 11 个主要页面接入 `onShareAppMessage`（公开内容页同步接入 `onShareTimeline`）；失物详情分享仅含公开标题与区域、不暴露私密核验特征，受控未开放时回退校园入口。同步补全 `miniprogram/pages/departments/detail/index.ts` 遗漏的 `withTrust` / `toggleTrust` 绑定。
+   - **失物招领真机缺陷修复与 100 条分批读取**：`miniprogram/services/lost-found/trace.ts` 补入真实课表岭南楼宇；`miniprogram/pages/lost-found/publish/index.ts` 修复 `?type=lost` 深链自动加载课表轨迹、大照片 1MB 预压缩并更正旧文案；`cloudfunctions/lost-found/posts.ts` 与 `matches.ts` 改用 `fetchAllWhere` 分批读取并附带公开摘要 `candidateBrief`。
+   - **升学问答进页 0 次云调用与 AI 云函数加固**：升学 `onLoad` 改为本地官方原文示例；`cloudfunctions/ai` 记账闸门支持在途短等 `AI_GATE_WAIT_MS`（默认 8000ms），新增 `AI_SAFETY_EXTRA_BODY_JSON` 并同步[AI 云函数说明](development/cloud/ai.md)。
+   - **AI 可信看板、待评审设计图与门禁脚本修复**：`miniprogram/pages/campus/ai-trust/index.ts` 补齐全部 8 项 AI 能力清单；[学习计划本机打卡设计图](design/study-plan-checkin-2026-12/README.md)（320px/390px 零溢出，**待评审**，遵守 [ADR-0005](adr/0005-ai-study-constraints.md) 暂未改业务代码）；修复 `scripts/verify-lost-found-phase3.cjs` 固定日期跨月失效问题。
 
-**本地离线验证结果（2026-12-03，全部退出码 0）**：
-- `npm run typecheck` 通过；`npm test` **1708 项全部通过、0 失败、0 跳过**（较 11-29 基线净增 105 项，含本轮新增 14 项单测）。
-- `npm run verify:lost-found-phase2` **37/37 项通过**；`npm run eval:lost-found -- recall` Recall@1/3/5 均为 3/3、负样本漏入 0/2。
-- `npm ci --ignore-scripts --prefix dist/cloudfunctions/lost-found`（0 漏洞）后 `npm run verify:lost-found-phase3` **离线 23/23 通过、0 失败**（真云/真机 10 项仍为 `BLOCKED`）。
+**验证结果（2026-12-03，全部退出码 0）**：
+- `npm run typecheck` 通过；`npm test` **1709 项全部通过、0 失败、0 跳过**（含本轮新增 15 项单测）。
+- `npm run verify:lost-found-phase2` **37/37 项通过**；`npm run eval:lost-found -- recall` Recall@1/3/5 均为 3/3、负样本漏入 0/2；`verify:lost-found-phase3` **离线 23/23 通过、0 失败**（真云/真机 10 项仍按口径标 `BLOCKED`）。
 - `npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 警告）与 `npm run docs:check` 均通过。
 
 **未完成与需负责人确认项**：
-- 按 `build -> npm ci --ignore-scripts -> deploy -> 下载回读` 顺序重新部署 `ai` 与 `lost-found` 云函数并做逐字节回读核验；
-- 线上部署后可选补跑 1–2 次 `lost-found-draft` 与 `lost-found-match` 真实云端冒烟；
-- 负责人签字确认部门 14 题初核表（重点 f07/f12）、拍板是否将学习计划本机打卡纳入 RC1、上传微信体验版补真机实拍与学生试用记录、并在 12-11 至 12-14 基于唯一 RC1 重编国赛八项交付包。
+- 负责人签字确认部门 14 题初核表（重点 f07/f12）；
+- 拍板是否将学习计划本机打卡纳入 12-10 RC1；
+- 上传微信体验版补真机实拍与新版演示视频，邀请 3–5 名本校同学实测留档；
+- 12-11 至 12-14 基于唯一 RC1 提交重编国赛八项交付包并演练干净解压构建。
 
 ## 2026年12月2日 主分支合并、审核防误拒修复部署回读及低清图/守门题补测完成
 
