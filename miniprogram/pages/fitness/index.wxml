@@ -78,21 +78,21 @@
       <view class="u2-h1">每一项，都看清楚。</view>
       <view class="u2-lead u2-sm">本页是估算，不是学校成绩；缺项不会被当成 0 分。</view>
 
-      <view wx:if="{{result.total !== null}}" class="u2-card fit-summary">
-        <view class="fit-summary-head">
-          <view class="u2-sm u2-muted">估算学年总分</view>
-          <view class="u2-tag u2-tag-red">{{result.grade}}</view>
+      <view wx:if="{{result.total !== null}}" class="fit-hero">
+        <view class="fit-hero-main">
+          <view class="fit-hero-kicker">估算学年总分</view>
+          <view class="st-score u2-num fit-hero-total">{{totalText}}</view>
+          <view class="fit-hero-sub">标准分 {{standardText}} · 附加分 {{bonusText}}<text wx:if="{{nextGradeHint !== ''}}"> · {{nextGradeHint}}</text></view>
         </view>
-        <view class="st-score u2-num fit-total">{{totalText}}</view>
-        <view class="u2-sm u2-muted">国家标准参考 · {{filledCount}} 项均有输入</view>
-        <view class="fit-divider"></view>
-        <view class="fit-summary-foot u2-sm">
-          <text>标准分 {{standardText}}</text>
-          <text>附加分 {{bonusText}}</text>
-        </view>
+        <view class="fit-hero-badge">{{result.grade}}</view>
       </view>
 
-      <view wx:else class="fit-partial">
+      <view wx:if="{{weakestItem !== null}}" id="fit-weakest-card" class="fit-weak-card">
+        <view class="fit-weak-title">最拖分短板：{{weakestItem.label}}（{{weakestItem.score}} 分，占权重 {{weakestItem.weight}}%）</view>
+        <view class="fit-weak-copy">{{weakestItem.summaryText}}</view>
+      </view>
+
+      <view wx:if="{{result.total === null}}" class="fit-partial">
         <view class="u2-notice u2-notice-info fit-warn">
           7 项没有全部计分，这里<text class="fit-strong">不给学年总分、也不给等级</text>；已填项目的加权分同样不冒充总分。
         </view>
@@ -121,6 +121,26 @@
             </view>
           </view>
           <button id="fit-recalc" class="u2-btn u2-btn-soft fit-recalc" hover-class="pressed" bindtap="onRecalculate">补填后重新估算</button>
+        </view>
+      </view>
+
+      <view class="u2-section">
+        <view class="u2-section-title">7 项得分可视化</view>
+        <view class="u2-section-note">竖线为 60 及格 / 80 良好</view>
+      </view>
+
+      <view class="u2-card fit-bars-card">
+        <view class="fit-bar-item" wx:for="{{visualBars}}" wx:key="key" wx:for-item="bar">
+          <view class="fit-bar-head">
+            <view class="fit-bar-name">{{bar.label}} · {{bar.valueText}}</view>
+            <view class="fit-bar-val {{bar.isWeakest ? 'fit-bar-val-warn' : ''}}">{{bar.isWeakest ? bar.score + ' 分（最弱 · ' + bar.weight + '%）' : bar.scoreText}}</view>
+          </view>
+          <view class="fit-bar-track">
+            <view class="fit-bar-fill fit-bar-fill-{{bar.tier}}" style="width:{{bar.barPercent}}%;"></view>
+            <view class="fit-bar-mark fit-bar-mark-60"></view>
+            <view class="fit-bar-mark fit-bar-mark-80"></view>
+          </view>
+          <view class="fit-bar-gap {{bar.isWeakest ? 'fit-bar-gap-warn' : ''}}">{{bar.nextGapText}}</view>
         </view>
       </view>
 
@@ -157,8 +177,11 @@
         <view class="u2-source-line">你的输入只在这台手机上参与计算，不上传、不保存。</view>
       </view>
 
+      <view class="u2-actions fit-sprint-wrap">
+        <button id="fit-sprint-goal" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="openSprintGoal">新建「体测冲刺」目标日（不保存成绩）</button>
+      </view>
       <view class="u2-actions st-actions-dual fit-actions">
-        <button id="fit-again" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="focusForm">返回修改成绩</button>
+        <button id="fit-again" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="focusForm">返回修改成绩</button>
         <button id="fit-study" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="goStudy">返回学习工具</button>
       </view>
     </view>

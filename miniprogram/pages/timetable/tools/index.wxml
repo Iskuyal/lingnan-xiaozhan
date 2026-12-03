@@ -1,0 +1,133 @@
+<view class="u2-page tt-page">
+  <view class="tt-seg">
+    <view id="tt-tab-slots" class="tt-seg-item {{activeTab === 'slots' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="slots" bindtap="onTabTap">共同空档约自习</view>
+    <view id="tt-tab-gpa" class="tt-seg-item {{activeTab === 'gpa' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="gpa" bindtap="onTabTap">学分与绩点试算</view>
+  </view>
+
+  <view wx:if="{{loadNote !== ''}}" class="u2-notice u2-notice-info tt-gap">{{loadNote}}</view>
+
+  <!-- 共同空档约自习 -->
+  <block wx:if="{{activeTab === 'slots'}}">
+    <view class="u2-card tt-card">
+      <view class="tt-row-between">
+        <view class="u2-card-title">我的第 {{week}} 周空档口令</view>
+        <view class="u2-tag tt-tag-ok">不含课名与教室</view>
+      </view>
+
+      <view class="tt-week-bar">
+        <view class="tt-week-btn {{week <= 1 ? 'tt-week-btn-off' : ''}}" hover-class="pressed" bindtap="onPrevWeek">上一周</view>
+        <view class="tt-week-label u2-num">第 {{week}} / {{totalWeeks}} 周</view>
+        <view class="tt-week-btn {{week >= totalWeeks ? 'tt-week-btn-off' : ''}}" hover-class="pressed" bindtap="onNextWeek">下一周</view>
+      </view>
+
+      <view id="tt-my-code" class="tt-code-box u2-num">{{myCode}}</view>
+      <view wx:if="{{!hasTimetable && !loading}}" class="tt-inline-tip">
+        <text class="u2-xs u2-muted">尚未导入课表，当前口令默认全空档。</text>
+        <text class="u2-text-link tt-inline-link" bindtap="openImport">去导入课表</text>
+      </view>
+      <button id="tt-copy-code" class="u2-btn u2-btn-primary tt-btn" hover-class="pressed" bindtap="onCopyMyCode">复制我的空档口令发给同学</button>
+    </view>
+
+    <view class="u2-card tt-card">
+      <view class="u2-card-title">粘贴队友口令，秒算共同空档</view>
+      <view class="tt-input-row">
+        <input
+          id="tt-peer-input"
+          class="tt-input"
+          value="{{peerInput}}"
+          placeholder="粘贴同学的 LN-W14-... 口令"
+          bindinput="onPeerInput"
+        />
+        <button id="tt-add-peer" class="tt-add-btn" hover-class="pressed" bindtap="onAddPeer">加入比对</button>
+      </view>
+      <view wx:if="{{peerError !== ''}}" class="tt-err">{{peerError}}</view>
+
+      <view class="tt-peers">
+        <view class="tt-peer-chip tt-peer-self">我自己（第{{week}}周）</view>
+        <view
+          wx:for="{{peers}}"
+          wx:key="id"
+          class="tt-peer-chip"
+          hover-class="pressed"
+          data-id="{{item.id}}"
+          bindtap="onRemovePeer"
+        >{{item.label}} ×</view>
+      </view>
+
+      <view class="tt-row-between tt-grid-head">
+        <view class="u2-card-title">{{participantCount}} 人共同空闲时段</view>
+        <view class="u2-tag tt-tag-ok">共 {{grid.freeCount}} 个空档</view>
+      </view>
+
+      <view class="tt-grid-header">
+        <view class="tt-grid-axis"></view>
+        <view class="tt-grid-day" wx:for="{{weekdays}}" wx:key="*this">{{item}}</view>
+      </view>
+
+      <view class="tt-grid-row" wx:for="{{grid.rows}}" wx:key="slot">
+        <view class="tt-grid-axis u2-num">{{item.label}}</view>
+        <view
+          wx:for="{{item.cells}}"
+          wx:for-item="cell"
+          wx:key="weekday"
+          class="tt-cell {{cell.free ? 'tt-cell-free' : 'tt-cell-busy'}}"
+        >{{cell.free ? '共闲' : '有课'}}</view>
+      </view>
+
+      <button id="tt-copy-invite" class="u2-btn u2-btn-secondary tt-btn" hover-class="pressed" bindtap="onCopyInvite">一键复制约自习时间建议</button>
+    </view>
+  </block>
+
+  <!-- 学分与绩点试算 -->
+  <block wx:else>
+    <view class="tt-gpa-hero">
+      <view>
+        <view class="tt-gpa-kicker">本机参考加权绩点（5.0 制）</view>
+        <view id="tt-gpa-value" class="tt-gpa-big u2-num">{{gpaSummary.weightedGpaText}}</view>
+        <view class="tt-gpa-sub">已填 {{gpaSummary.filledCount}} 门 · 计入 {{gpaSummary.countedCredits}} / {{gpaSummary.totalCredits}} 学分</view>
+      </view>
+      <view wx:if="{{gpaSummary.weightedAverageText !== ''}}" class="tt-gpa-pill">{{gpaSummary.weightedAverageText}}</view>
+    </view>
+
+    <view class="u2-card tt-card">
+      <view class="tt-row-between">
+        <view class="u2-card-title">已导入课程学分明细</view>
+        <view wx:if="{{gpaSummary.filledCount > 0}}" class="u2-text-link tt-clear" bindtap="onClearScores">清空成绩</view>
+        <view wx:else class="u2-xs u2-muted">填预期或实得成绩</view>
+      </view>
+
+      <view wx:if="{{gpaSummary.rows.length === 0}}" class="tt-empty">
+        <view class="u2-sm u2-muted">当前课表里暂无带学分字段的课程。你可以先导入教务课表，或在下方临时添加试算课程。</view>
+        <view class="u2-text-link tt-inline-link" bindtap="openImport">去导入课表</view>
+      </view>
+
+      <view wx:for="{{gpaSummary.rows}}" wx:key="id" class="tt-gpa-row">
+        <view class="tt-gpa-main">
+          <view class="tt-gpa-name">{{item.name}}</view>
+          <view class="tt-gpa-meta {{item.invalid ? 'tt-gpa-invalid' : ''}}">{{item.credits}} 学分 · {{item.gpaText}}</view>
+        </view>
+        <input
+          class="tt-score-input u2-num {{item.invalid ? 'tt-score-input-err' : ''}}"
+          type="digit"
+          maxlength="5"
+          value="{{item.scoreText}}"
+          placeholder="0-100"
+          data-id="{{item.id}}"
+          bindinput="onScoreInput"
+        />
+      </view>
+    </view>
+
+    <view class="u2-card tt-card">
+      <view class="u2-card-title">临时添加一门试算课程</view>
+      <view class="tt-custom-row">
+        <input class="tt-input tt-custom-name" value="{{customName}}" maxlength="24" placeholder="课程名" bindinput="onCustomNameInput" />
+        <input class="tt-input tt-custom-credit" type="digit" maxlength="4" value="{{customCredits}}" placeholder="学分" bindinput="onCustomCreditsInput" />
+        <button class="tt-add-btn" hover-class="pressed" bindtap="onAddCustomCourse">添加</button>
+      </view>
+      <view wx:if="{{customError !== ''}}" class="tt-err">{{customError}}</view>
+    </view>
+
+    <view class="u2-sm u2-muted tt-foot">按常见分段参考口径本机试算，不代表学校教务正式绩点口径；成绩仅保留在本页内存，不上传云端。</view>
+  </block>
+</view>

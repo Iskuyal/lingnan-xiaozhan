@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>课表共同空档约自习与学分试算 · 待评审设计图</title>
+  <link rel="stylesheet" href="_tokens.css">
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">待评审设计图 · 02 课表共同空档约自习与学分试算 · 尚未改代码</div>
+
+  <div class="state-sep">
+    <span>状态 A · 共同空档约自习（口令不含课名与教室）</span>
+    <small>pages/timetable/tools/index</small>
+  </div>
+
+  <div class="app">
+    <header class="nav">
+      <div class="nav-back">‹</div>
+      <div class="nav-title">课表工具箱</div>
+      <div class="capsule"><span>···</span><span class="capsule-sep"></span><span>◎</span></div>
+    </header>
+
+    <main class="content">
+      <div class="seg">
+        <div class="seg-item on">共同空档约自习</div>
+        <div class="seg-item">学分与绩点试算</div>
+      </div>
+
+      <section class="card" style="margin-top:12px;">
+        <div class="row-between">
+          <span class="sec-title">我的第 14 周空档口令</span>
+          <span class="tag tag-ok">不含课名与教室</span>
+        </div>
+        <div class="code-box">LN-W14-0B4E2180</div>
+        <div class="btn-primary">复制我的空档口令发给同学</div>
+      </section>
+
+      <section class="card">
+        <div class="sec-title">粘贴队友口令，秒算共同空档</div>
+        <div class="input-row">
+          <div class="fake-input">粘贴同学的 LN-W14-... 口令</div>
+          <div class="btn-sm">加入比对</div>
+        </div>
+        <div class="peer-chips">
+          <span class="peer-chip">我自己（第14周）</span>
+          <span class="peer-chip">队友 1 ×</span>
+          <span class="peer-chip">队友 2 ×</span>
+        </div>
+
+        <div class="sec" style="margin-top:14px;">
+          <span class="sec-title">3 人共同空闲时段</span>
+          <span class="tag tag-ok">共 7 个空档</span>
+        </div>
+
+        <div class="free-grid">
+          <div></div>
+          <div class="fg-head">周一</div>
+          <div class="fg-head">周二</div>
+          <div class="fg-head">周三</div>
+          <div class="fg-head">周四</div>
+          <div class="fg-head">周五</div>
+
+          <div class="fg-side">1–2</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-free">共闲</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-free">共闲</div>
+          <div class="fg-cell fg-busy">有课</div>
+
+          <div class="fg-side">3–4</div>
+          <div class="fg-cell fg-free">共闲</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-free">共闲</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-busy">有课</div>
+
+          <div class="fg-side">5–6</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-free">共闲</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-free">共闲</div>
+
+          <div class="fg-side">7–8</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-free">共闲</div>
+          <div class="fg-cell fg-busy">有课</div>
+          <div class="fg-cell fg-busy">有课</div>
+        </div>
+
+        <div class="btn-secondary">一键复制约自习时间建议</div>
+      </section>
+    </main>
+  </div>
+
+  <div class="state-sep">
+    <span>状态 B · 读取已导入课表学分的绩点试算</span>
+    <small>pages/timetable/tools/index · gpa</small>
+  </div>
+
+  <div class="app">
+    <main class="content">
+      <div class="gpa-hero">
+        <div>
+          <div style="font-size:12px;opacity:.9;">本机参考加权绩点（5.0 制）</div>
+          <div class="gpa-big">3.86</div>
+          <div class="gpa-sub">已填 4 门 · 计入 14.5 / 18.5 学分</div>
+        </div>
+        <span class="tag" style="background:rgba(255,255,255,.2);color:#fff;">平均 88.6 分</span>
+      </div>
+
+      <section class="card" style="margin-top:12px;">
+        <div class="row-between" style="margin-bottom:8px;">
+          <span class="sec-title">已导入课程学分明细</span>
+          <span class="sec-note">填预期或实得成绩</span>
+        </div>
+        <div class="gpa-row">
+          <div>
+            <div class="gpa-name">移动应用开发实训</div>
+            <div class="gpa-credit">4.0 学分 · 绩点 4.2</div>
+          </div>
+          <div class="score-pill">92</div>
+        </div>
+        <div class="gpa-row">
+          <div>
+            <div class="gpa-name">数据库系统原理</div>
+            <div class="gpa-credit">3.5 学分 · 绩点 3.8</div>
+          </div>
+          <div class="score-pill">88</div>
+        </div>
+        <div class="gpa-row">
+          <div>
+            <div class="gpa-name">大学英语（三）</div>
+            <div class="gpa-credit">4.0 学分 · 绩点 3.5</div>
+          </div>
+          <div class="score-pill">85</div>
+        </div>
+      </section>
+
+      <p class="foot-note">按常见分段参考口径本机试算，不代表学校教务正式绩点口径；成绩仅保留在本页内存，不上传云端。</p>
+    </main>
+  </div>
+</body>
+</html>

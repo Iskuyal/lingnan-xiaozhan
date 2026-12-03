@@ -90,6 +90,7 @@ test('22 个旧路由一个不少，新增的只有定稿聚合入口与体验�
     'pages/poster/index',
     'pages/study/focus/index',
     'pages/study/index',
+    'pages/timetable/tools/index',
   ]);
 });
 

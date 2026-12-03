@@ -1,6 +1,6 @@
 <!-- 项目讲解与答辩练习：九段状态同页切换（设计 31–35、42、56–62、77/78）。
      材料查阅与练习记录都在本页内切换，返回时回到触发它的状态并保留草稿。 -->
-<view class="st-screen df-screen {{(phase === 'materials' && !materialOpen) || (recordOpen && !copiedOpen) ? 'df-screen-dock' : ''}}">
+<view class="st-screen df-screen {{(phase === 'materials' && activeTab === 'ai' && !materialOpen) || (recordOpen && !copiedOpen) ? 'df-screen-dock' : ''}}">
   <view class="st-screen-body">
 
     <!-- ═══ 78 练习记录已复制 ═══ -->
@@ -73,44 +73,151 @@
       <view class="u2-text-link df-gap" hover-class="pressed" bindtap="onCloseRecord" id="defense-record-back">返回练习，内容照旧</view>
     </block>
 
-    <!-- ═══ 31 选材 ═══ -->
+    <!-- ═══ 31 选材 + 自建提纲演练 + 本机复盘历史本 ═══ -->
     <block wx:elif="{{phase === 'materials'}}">
-      <view class="u2-kicker">项目讲解练习 · 先选材料</view>
-      <view class="u2-h1">这次，练哪一个？</view>
-      <view class="u2-lead">两份维护者编写的练习材料，选择一份开始。</view>
+      <view class="df-seg">
+        <view id="df-tab-ai" class="df-seg-item {{activeTab === 'ai' ? 'df-seg-on' : ''}}" hover-class="pressed" data-tab="ai" bindtap="onSwitchTab">AI 核对练习</view>
+        <view id="df-tab-custom" class="df-seg-item {{activeTab === 'custom' ? 'df-seg-on' : ''}}" hover-class="pressed" data-tab="custom" bindtap="onSwitchTab">自建提纲演练</view>
+        <view id="df-tab-history" class="df-seg-item {{activeTab === 'history' ? 'df-seg-on' : ''}}" hover-class="pressed" data-tab="history" bindtap="onSwitchTab">复盘历史 ({{historyList.length}})</view>
+      </view>
 
-      <view class="df-options">
-        <view
-          wx:for="{{materials}}"
-          wx:key="id"
-          class="u2-card u2-card-line material df-option {{item.id === selectedMaterialId ? 'df-option-on' : ''}}"
-          hover-class="pressed"
-          data-id="{{item.id}}"
-          bindtap="onSelectMaterial"
-        >
-          <view class="df-option-head">
-            <text class="df-option-pick">{{item.id === selectedMaterialId ? '●' : '○'}}</text>
-            <view class="df-option-main">
-              <text class="df-option-name">{{item.name}}</text>
-              <text class="u2-xs u2-muted df-option-kind">{{item.kindLabel}}</text>
+      <!-- Tab 1: 原有 G0 冻结素材 AI 核对练习 -->
+      <block wx:if="{{activeTab === 'ai'}}">
+        <view class="u2-kicker df-gap">项目讲解练习 · 先选材料</view>
+        <view class="u2-h1">这次，练哪一个？</view>
+        <view class="u2-lead">两份维护者编写的练习材料，选择一份开始。</view>
+
+        <view class="df-options">
+          <view
+            wx:for="{{materials}}"
+            wx:key="id"
+            class="u2-card u2-card-line material df-option {{item.id === selectedMaterialId ? 'df-option-on' : ''}}"
+            hover-class="pressed"
+            data-id="{{item.id}}"
+            bindtap="onSelectMaterial"
+          >
+            <view class="df-option-head">
+              <text class="df-option-pick">{{item.id === selectedMaterialId ? '●' : '○'}}</text>
+              <view class="df-option-main">
+                <text class="df-option-name">{{item.name}}</text>
+                <text class="u2-xs u2-muted df-option-kind">{{item.kindLabel}}</text>
+              </view>
+            </view>
+            <view wx:for="{{item.facts}}" wx:for-item="fact" wx:key="*this" class="df-option-fact">{{fact}}</view>
+            <view class="u2-xs u2-muted df-option-note">{{item.note}}</view>
+            <view class="u2-text-link df-option-link" data-id="{{item.id}}" catchtap="onOpenMaterial">查看完整材料</view>
+          </view>
+        </view>
+
+        <view class="df-bounds">
+          <view class="df-bounds-head" hover-class="pressed" bindtap="toggleBounds">
+            <text class="u2-card-title">练习方式与会话边界</text>
+            <text class="u2-chev">{{boundsOpen ? '▾' : '▸'}}</text>
+          </view>
+          <view class="df-bounds-body" wx:if="{{boundsOpen}}">
+            <view class="u2-sm u2-muted">三轮提问、一次复盘和一次重答。反馈只对照材料，<text class="df-em">不输出职业能力等级</text>或学校成绩；这些材料不代表真实学生项目。</view>
+            <view class="u2-sm u2-muted df-gap-sm">会话只留在本页内存里，退出即清空；想留存复盘可在完成后主动保存到本机复盘本。</view>
+          </view>
+        </view>
+      </block>
+
+      <!-- Tab 2: 纯本机自建项目提纲与三维度结构化演练 -->
+      <block wx:elif="{{activeTab === 'custom'}}">
+        <view class="u2-card u2-card-line df-gap">
+          <view class="df-row-between">
+            <text class="u2-card-title">录入我的项目提纲</text>
+            <text class="u2-tag df-tag-ok">纯本机 · 0 额度</text>
+          </view>
+          <view class="u2-sm u2-muted df-gap-xs">填写项目名称、核心功能、关键取舍与已知局限，本机自动生成三维度答辩追问卡。</view>
+
+          <view class="st-field df-gap">
+            <text class="st-label">项目名称</text>
+            <input id="df-custom-name" class="st-input" maxlength="40" value="{{customForm.projectName}}" data-field="projectName" bindinput="onCustomInput" placeholder="如：高职实训课表与备考工具" />
+          </view>
+          <view class="st-field">
+            <text class="st-label">核心功能与痛点</text>
+            <input id="df-custom-feature" class="st-input" maxlength="80" value="{{customForm.coreFeature}}" data-field="coreFeature" bindinput="onCustomInput" placeholder="如：导入课表后按目标日生成复习计划" />
+          </view>
+          <view class="st-field">
+            <text class="st-label">一个关键方案取舍</text>
+            <input id="df-custom-tradeoff" class="st-input" maxlength="80" value="{{customForm.keyTradeoff}}" data-field="keyTradeoff" bindinput="onCustomInput" placeholder="如：采用规则排程替代模型直接排日历" />
+          </view>
+          <view class="st-field">
+            <text class="st-label">一处已知局限或边界</text>
+            <input id="df-custom-limit" class="st-input" maxlength="80" value="{{customForm.knownLimit}}" data-field="knownLimit" bindinput="onCustomInput" placeholder="如：单图视觉识别受 60 秒上限固定 12 门课" />
+          </view>
+
+          <view class="u2-notice u2-notice-error df-gap-sm" wx:if="{{customError !== ''}}">{{customError}}</view>
+          <view class="u2-actions df-gap">
+            <button id="df-custom-gen" class="u2-btn u2-btn-primary primary" hover-class="pressed" bindtap="onGenerateCustomDrill">生成三轮结构化追问</button>
+          </view>
+
+          <block wx:if="{{customCards.length > 0}}">
+            <view class="u2-section df-gap"><text class="u2-section-title">自动生成的三轮结构化追问</text></view>
+            <view wx:for="{{customCards}}" wx:key="round" class="df-drill-block">
+              <view class="df-drill-q">第 {{item.round}} 轮 · {{item.dimension}}：{{item.question}}</view>
+              <view class="u2-xs u2-muted df-gap-xs">{{item.hint}}</view>
+              <textarea
+                class="st-input df-drill-note"
+                maxlength="300"
+                value="{{customNotes[index]}}"
+                data-index="{{index}}"
+                bindinput="onCustomNoteInput"
+                placeholder="写下你的口述要点或讲稿草稿（选填）"
+              />
+            </view>
+
+            <view class="u2-actions df-gap">
+              <button id="df-custom-save" class="u2-btn u2-btn-primary primary" hover-class="pressed" bindtap="onSaveCustomHistory">保存本次提纲与答稿到复盘本</button>
+              <button id="df-custom-copy" class="u2-btn u2-btn-secondary secondary" hover-class="pressed" bindtap="onCopyCustomScript">一键复制三轮讲稿</button>
+            </view>
+          </block>
+        </view>
+
+        <view class="u2-sm u2-muted df-gap">说明：云端 AI 核对练习严格锁定 G0 冻结素材 FC-1/FC-2；自建项目提纲与复盘历史本完全在本机运行，不改云函数也不消耗 AI 额度。</view>
+      </block>
+
+      <!-- Tab 3: 已保存的本机复盘历史本 -->
+      <block wx:else>
+        <block wx:if="{{historyOpenItem !== null}}">
+          <view class="u2-card u2-card-line df-gap">
+            <view class="df-row-between">
+              <text class="u2-card-title">{{historyOpenItem.title}}</text>
+              <text class="u2-tag {{historyOpenItem.kind === 'ai' ? 'df-tag-ai' : 'df-tag-ok'}}">{{historyOpenItem.kind === 'ai' ? 'AI 核对' : '本机提纲'}}</text>
+            </view>
+            <view class="u2-xs u2-muted df-gap-xs">保存于 {{historyOpenItem.createdAtText}}</view>
+            <view class="df-record-text df-gap">{{historyOpenItem.contentText}}</view>
+            <view class="u2-actions df-gap">
+              <button class="u2-btn u2-btn-primary primary" hover-class="pressed" data-id="{{historyOpenItem.id}}" bindtap="onCopyHistoryItem">复制全部文本</button>
+              <button class="u2-btn u2-btn-secondary secondary" hover-class="pressed" bindtap="onCloseHistoryItem">返回复盘历史列表</button>
             </view>
           </view>
-          <view wx:for="{{item.facts}}" wx:for-item="fact" wx:key="*this" class="df-option-fact">{{fact}}</view>
-          <view class="u2-xs u2-muted df-option-note">{{item.note}}</view>
-          <view class="u2-text-link df-option-link" data-id="{{item.id}}" catchtap="onOpenMaterial">查看完整材料</view>
-        </view>
-      </view>
+        </block>
+        <block wx:else>
+          <view class="u2-section df-gap">
+            <text class="u2-section-title">已保存的本机复盘本</text>
+            <text class="u2-section-note">主动保存才落盘</text>
+          </view>
 
-      <view class="df-bounds">
-        <view class="df-bounds-head" hover-class="pressed" bindtap="toggleBounds">
-          <text class="u2-card-title">练习方式与会话边界</text>
-          <text class="u2-chev">{{boundsOpen ? '▾' : '▸'}}</text>
-        </view>
-        <view class="df-bounds-body" wx:if="{{boundsOpen}}">
-          <view class="u2-sm u2-muted">三轮提问、一次复盘和一次重答。反馈只对照材料，<text class="df-em">不输出职业能力等级</text>或学校成绩；这些材料不代表真实学生项目。</view>
-          <view class="u2-sm u2-muted df-gap-sm">会话只留在本页内存里，退出即清空；提交失败会保留你已写的内容。</view>
-        </view>
-      </view>
+          <view wx:if="{{historyList.length === 0}}" class="u2-card u2-card-line">
+            <view class="u2-card-title">还没有保存过复盘记录</view>
+            <view class="u2-card-copy">完成 AI 核对练习或自建提纲演练后，点击「保存到本机复盘本」才会留在这里，方便赛前随时回看。</view>
+          </view>
+
+          <view wx:for="{{historyList}}" wx:key="id" class="u2-card u2-card-line df-hist-card">
+            <view class="df-row-between">
+              <text class="u2-card-title">{{item.title}}</text>
+              <text class="u2-tag {{item.kind === 'ai' ? 'df-tag-ai' : 'df-tag-ok'}}">{{item.kind === 'ai' ? 'AI 核对' : '本机提纲'}}</text>
+            </view>
+            <view class="u2-xs u2-muted df-gap-xs">{{item.createdAtText}} · {{item.summary}}</view>
+            <view class="df-hist-actions">
+              <view class="u2-text-link" data-id="{{item.id}}" bindtap="onOpenHistoryItem">查看全文</view>
+              <view class="u2-text-link" data-id="{{item.id}}" bindtap="onCopyHistoryItem">复制全文</view>
+              <view class="u2-text-link df-hist-del" data-id="{{item.id}}" bindtap="onDeleteHistoryItem">删除记录</view>
+            </view>
+          </view>
+        </block>
+      </block>
     </block>
 
     <!-- ═══ 32 / 56 / 58 作答（第 1–3 轮） ═══ -->
@@ -231,6 +338,7 @@
       <view class="u2-notice u2-notice-info">可再回答一次第 3 轮的问题，当前会话只提供一次重答。</view>
       <view class="u2-actions">
         <button class="u2-btn u2-btn-primary primary" hover-class="pressed" bindtap="onStartReanswer">重新回答第 3 轮问题</button>
+        <button id="defense-save-history-review" class="u2-btn u2-btn-secondary secondary" hover-class="pressed" bindtap="onSaveHistory">保存到本机复盘本</button>
         <button class="u2-btn u2-btn-secondary secondary" hover-class="pressed" bindtap="onOpenRecord">查看并复制练习记录</button>
         <view class="u2-text-link" hover-class="pressed" bindtap="onExit">结束练习</view>
       </view>
@@ -284,7 +392,8 @@
         <view class="u2-source">这份反馈围绕材料和当前表述，不代表专业能力等级或独立项目验收。</view>
       </view>
       <view class="u2-actions">
-        <button class="u2-btn u2-btn-primary primary" hover-class="pressed" bindtap="onOpenRecord">查看并复制练习记录</button>
+        <button id="defense-save-history-done" class="u2-btn u2-btn-primary primary" hover-class="pressed" bindtap="onSaveHistory">保存到本机复盘本</button>
+        <button class="u2-btn u2-btn-secondary secondary" hover-class="pressed" bindtap="onOpenRecord">查看并复制练习记录</button>
         <button class="u2-btn u2-btn-secondary secondary" hover-class="pressed" bindtap="onExit">结束练习</button>
       </view>
     </block>
@@ -311,9 +420,9 @@
   </view>
 
   <!-- ═══ 31 底部固定区 ═══ -->
-  <view class="st-dock" wx:if="{{phase === 'materials' && !materialOpen && !recordOpen && !copiedOpen}}">
+  <view class="st-dock" wx:if="{{phase === 'materials' && activeTab === 'ai' && !materialOpen && !recordOpen && !copiedOpen}}">
     <button id="defense-begin" class="u2-btn u2-btn-primary primary" hover-class="pressed" bindtap="onBegin">用已选材料开始练习</button>
-    <view class="st-dock-note">3 轮练习 · 可复制记录 · 退出不保存</view>
+    <view class="st-dock-note">3 轮练习 · 可复制或主动存复盘本 · 退出清空会话</view>
   </view>
 
   <!-- ═══ 77 底部固定区 ═══ -->

@@ -9,6 +9,8 @@
 .campus-tools { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .campus-tile { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-height:132px; padding:18px; }
 .campus-tile .u2-icon { width:36px; height:36px; margin-bottom:8px; border-radius:10px; }
+.campus-tile-accent { border:1px solid var(--ai-line, #e7d3a0); background:#fffdf8; }
+.campus-icon-accent { background:var(--ai-soft, #fbf4e2); }
 .campus-news-row { min-height:70px; }
 .campus-notice-copy { margin-top:6px; }
 .campus-notice-button { margin-top:12px; }

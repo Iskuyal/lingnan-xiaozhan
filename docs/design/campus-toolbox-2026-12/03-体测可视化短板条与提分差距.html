@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>体测可视化短板条与提分差距 · 待评审设计图</title>
+  <link rel="stylesheet" href="_tokens.css">
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">待评审设计图 · 03 体测可视化短板条与提分差距 · 尚未改代码</div>
+
+  <div class="state-sep">
+    <span>体测估算结果区可视化升级（严格不保存个人成绩）</span>
+    <small>pages/fitness/index</small>
+  </div>
+
+  <div class="app">
+    <header class="nav">
+      <div class="nav-back">‹</div>
+      <div class="nav-title">体测估算</div>
+      <div class="capsule"><span>···</span><span class="capsule-sep"></span><span>◎</span></div>
+    </header>
+
+    <main class="content">
+      <div class="kicker">体测估算 · 大一 / 大二 · 男</div>
+      <h1 class="h1">短板一目了然。</h1>
+      <p class="lead">按国家标准 2014 修订版查表；数据仅在内存计算，不保存、不上传。</p>
+
+      <div class="gpa-hero">
+        <div>
+          <div style="font-size:12px;opacity:.9;">估算学年总分</div>
+          <div class="gpa-big">78.4</div>
+          <div class="gpa-sub">标准分 78.4 · 附加分 0 · 距良好差 1.6 分</div>
+        </div>
+        <span class="tag" style="background:rgba(255,255,255,.22);color:#fff;">及格</span>
+      </div>
+
+      <div class="fit-weak-card">
+        <div class="fit-weak-title">最拖分短板：1000 米跑（62 分，占权重 20%）</div>
+        <div class="fit-weak-copy">当前 4′28″；再快 16 秒到达 4′12″ 即可升至 70 分，总分提升 1.6 分进入良好档。</div>
+      </div>
+
+      <div class="sec">
+        <span class="sec-title">7 项得分可视化</span>
+        <span class="sec-note">竖线为 60 及格 / 80 良好</span>
+      </div>
+
+      <section class="card">
+        <div class="bar-item">
+          <div class="bar-head">
+            <span class="bar-name">BMI · 20.6</span>
+            <span class="bar-val">100 分（权重 15%）</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:100%;"></div>
+            <div class="bar-mark" style="left:60%;"></div>
+            <div class="bar-mark" style="left:80%;"></div>
+          </div>
+          <div class="bar-gap">已达正常满分档</div>
+        </div>
+
+        <div class="bar-item">
+          <div class="bar-head">
+            <span class="bar-name">肺活量 · 4300 毫升</span>
+            <span class="bar-val">80 分（权重 15%）</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:80%;"></div>
+            <div class="bar-mark" style="left:60%;"></div>
+            <div class="bar-mark" style="left:80%;"></div>
+          </div>
+          <div class="bar-gap">距 85 分档还差 250 毫升</div>
+        </div>
+
+        <div class="bar-item">
+          <div class="bar-head">
+            <span class="bar-name">引体向上 · 10 次</span>
+            <span class="bar-val">60 分（权重 10%）</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill bar-fill-mid" style="width:60%;"></div>
+            <div class="bar-mark" style="left:60%;"></div>
+            <div class="bar-mark" style="left:80%;"></div>
+          </div>
+          <div class="bar-gap">距 66 分档还差 1 次</div>
+        </div>
+
+        <div class="bar-item">
+          <div class="bar-head">
+            <span class="bar-name">1000 米跑 · 4′28″</span>
+            <span class="bar-val" style="color:var(--brand);font-weight:700;">62 分（最弱 · 20%）</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill bar-fill-low" style="width:62%;"></div>
+            <div class="bar-mark" style="left:60%;"></div>
+            <div class="bar-mark" style="left:80%;"></div>
+          </div>
+          <div class="bar-gap bar-gap-warn">距 70 分档还差 16 秒（提分性价比最高）</div>
+        </div>
+      </section>
+
+      <div class="btn-primary">新建「体测冲刺」目标日（不保存成绩）</div>
+      <div class="btn-secondary">返回修改成绩</div>
+      <p class="foot-note">缺项时仍不显示总分与等级，仅展示已填项得分条与提分差距。</p>
+    </main>
+  </div>
+</body>
+</html>

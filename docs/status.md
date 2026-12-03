@@ -18,10 +18,10 @@
    - **微信原生分享补齐与部门详情可信条修补**：新增 `miniprogram/services/share.ts` 并在 11 个主要页面接入 `onShareAppMessage`（公开内容页同步接入 `onShareTimeline`）；失物详情分享仅含公开标题与区域、不暴露私密核验特征，受控未开放时回退校园入口。同步补全 `miniprogram/pages/departments/detail/index.ts` 遗漏的 `withTrust` / `toggleTrust` 绑定。
    - **失物招领真机缺陷修复与 100 条分批读取**：`miniprogram/services/lost-found/trace.ts` 补入真实课表岭南楼宇；`miniprogram/pages/lost-found/publish/index.ts` 修复 `?type=lost` 深链自动加载课表轨迹、大照片 1MB 预压缩并更正旧文案；`cloudfunctions/lost-found/posts.ts` 与 `matches.ts` 改用 `fetchAllWhere` 分批读取并附带公开摘要 `candidateBrief`。
    - **升学问答进页 0 次云调用与 AI 云函数加固**：升学 `onLoad` 改为本地官方原文示例；`cloudfunctions/ai` 记账闸门支持在途短等 `AI_GATE_WAIT_MS`（默认 8000ms），新增 `AI_SAFETY_EXTRA_BODY_JSON` 并同步[AI 云函数说明](development/cloud/ai.md)。
-   - **AI 可信看板、学习计划本机打卡、三屏体验升级与门禁脚本修复**：`miniprogram/pages/campus/ai-trust/index.ts` 补齐全部 8 项 AI 能力清单；已定稿并落地[学习计划本机打卡](design/study-plan-checkin-2026-12/README.md)（同步[ADR-0005](adr/0005-ai-study-constraints.md) 2026-12-03 增补）；经负责人定稿[三屏体验升级设计图](design/experience-upgrade-2026-12/README.md)，新增本机「问岭南」AI 场景分诊器（`miniprogram/services/triage.ts`，0 云调用）、沉浸式学习专注计时页（`pages/study/focus/index`，绑定学习计划一键打卡）及原生 Canvas 2D 课表壁纸与备考成就海报页（`pages/poster/index`，3 套品牌配色与相册保存），同步升级首页与学习聚合页打卡/专注联动（纯客户端改动，无需重部署云函数）；修复 `scripts/verify-lost-found-phase3.cjs` 固定日期跨月失效问题。
+   - **AI 可信看板、学习计划本机打卡、两批体验升级与门禁脚本修复**：`miniprogram/pages/campus/ai-trust/index.ts` 补齐全部 8 项 AI 能力清单；已定稿并落地[学习计划本机打卡](design/study-plan-checkin-2026-12/README.md)（同步[ADR-0005](adr/0005-ai-study-constraints.md) 2026-12-03 增补）；经负责人定稿[三屏体验升级设计图](design/experience-upgrade-2026-12/README.md)，新增本机「问岭南」AI 场景分诊器（`miniprogram/services/triage.ts`，0 云调用）、沉浸式学习专注计时页（`pages/study/focus/index`，绑定学习计划一键打卡）及原生 Canvas 2D 课表壁纸与备考成就海报页（`pages/poster/index`，3 套品牌配色与相册保存），同步升级首页与学习聚合页打卡/专注联动；经负责人定稿[第二批校园工具箱设计图](design/campus-toolbox-2026-12/README.md)，补齐校园页 2×2 四格入口、校历已公布未过期事项一键设为本机目标日、课表工具箱子页（`pages/timetable/tools/index`，30 位不含课名教室的共同空档位掩码口令与纯本机 5.0 制学分绩点试算）、体测 7 项可视化短板条与精确下一档差距（严格不保存成绩，支持仅传名称新建「体测冲刺」目标日）及答辩页本机复盘历史本与纯本机三维度自建提纲演练（纯客户端改动，不触碰 G0 冻结素材白名单，无需重部署云函数）；修复 `scripts/verify-lost-found-phase3.cjs` 固定日期跨月失效问题。
 
 **验证结果（2026-12-03，全部退出码 0）**：
-- `npm run typecheck` 通过；`npm test` **1719 项全部通过、0 失败、0 跳过**（含本轮新增 25 项单测）。
+- `npm run typecheck` 通过；`npm test` **1727 项全部通过、0 失败、0 跳过**（含本轮新增 33 项单测）。
 - `npm run verify:lost-found-phase2` **37/37 项通过**；`npm run eval:lost-found -- recall` Recall@1/3/5 均为 3/3、负样本漏入 0/2；`verify:lost-found-phase3` **离线 23/23 通过、0 失败**（真云/真机 10 项仍按口径标 `BLOCKED`）。
 - `npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 警告）与 `npm run docs:check` 均通过。
 

@@ -15,6 +15,65 @@
 
 .df-em { color: var(--text, #2b2422); font-weight: 650; }
 
+/* Batch 2: top segment switch, local history book, custom outline drill */
+.df-seg {
+  display: flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--canvas-2, #eceef1);
+}
+.df-seg-item {
+  flex: 1;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2, #6b5d57);
+}
+.df-seg-on {
+  background: var(--surface, #ffffff);
+  color: var(--text, #2b2422);
+  box-shadow: 0 2px 6px rgba(43, 36, 34, 0.08);
+}
+.df-tag-ok {
+  background: var(--success-soft, #e8f3f0);
+  color: var(--success, #147a70);
+  font-weight: 650;
+}
+.df-tag-ai {
+  background: var(--ai-soft, #fbf4e2);
+  color: var(--ai, #a67f1c);
+  font-weight: 650;
+}
+.df-hist-card { margin-top: 12px; }
+.df-hist-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft, #ececef);
+}
+.df-hist-del { color: var(--brand, #c41c23); }
+.df-drill-block { margin-top: 12px; }
+.df-drill-q {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--paper, #fdf7f5);
+  border-left: 3px solid var(--brand, #c41c23);
+  color: var(--text, #2b2422);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.df-drill-note {
+  margin-top: 8px;
+  min-height: 68px;
+}
+
 /* 78 copied state */
 .df-result-mark {
   display: flex;

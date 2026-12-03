@@ -32,6 +32,19 @@ import {
   submitAnswer,
 } from '../../services/defense/index';
 import { materialForReading, MaterialEntry } from '../../services/defense/reader';
+import {
+  CustomDrillCard,
+  CustomOutlineInput,
+  DefenseHistoryItem,
+  buildCustomDrill,
+  formatCustomScript,
+  loadDefenseHistory,
+  removeDefenseHistoryItem,
+  saveDefenseHistoryItem,
+  validateCustomOutline,
+} from '../../services/defense/history';
+
+type DefenseTopTab = 'ai' | 'custom' | 'history';
 
 interface SectionView {
   title: string;
@@ -266,6 +279,14 @@ Page({
     recordView: EMPTY_RECORD_VIEW,
     copiedOpen: false,
     copyHint: '',
+    /** 第二批升级：选材页三段切签 + 本机复盘本 + 纯本机自建提纲演练（0 云调用）。 */
+    activeTab: 'ai' as DefenseTopTab,
+    historyList: [] as DefenseHistoryItem[],
+    historyOpenItem: null as DefenseHistoryItem | null,
+    customForm: { projectName: '', coreFeature: '', keyTradeoff: '', knownLimit: '' } as CustomOutlineInput,
+    customCards: [] as CustomDrillCard[],
+    customNotes: ['', '', ''] as string[],
+    customError: '',
   },
   session: resetSession() as DefenseSession,
   requestToken: 0,
@@ -273,6 +294,150 @@ Page({
 
   onLoad() {
     this.session = resetSession();
+    this.refreshHistory();
+  },
+
+  onShow() {
+    this.refreshHistory();
+  },
+
+  refreshHistory() {
+    this.setData({ historyList: loadDefenseHistory() });
+  },
+
+  onSwitchTab(event: { currentTarget: { dataset: { tab?: string } } }) {
+    const tab = event.currentTarget.dataset.tab;
+    if (tab !== 'ai' && tab !== 'custom' && tab !== 'history') return;
+    this.setData({ activeTab: tab, historyOpenItem: null });
+    if (tab === 'history') this.refreshHistory();
+  },
+
+  onCustomInput(event: { currentTarget: { dataset: { field?: string } }; detail: { value: string } }) {
+    const field = event.currentTarget.dataset.field;
+    if (field !== 'projectName' && field !== 'coreFeature' && field !== 'keyTradeoff' && field !== 'knownLimit') return;
+    this.setData({ [`customForm.${field}`]: event.detail.value, customError: '' });
+  },
+
+  onGenerateCustomDrill() {
+    const problem = validateCustomOutline(this.data.customForm);
+    if (problem !== '') {
+      this.setData({ customError: problem });
+      return;
+    }
+    const cards = buildCustomDrill(this.data.customForm);
+    this.setData({ customCards: cards, customError: '' });
+  },
+
+  onCustomNoteInput(event: { currentTarget: { dataset: { index?: string | number } }; detail: { value: string } }) {
+    const index = Number(event.currentTarget.dataset.index);
+    if (!Number.isInteger(index) || index < 0 || index > 2) return;
+    const next = [...this.data.customNotes];
+    next[index] = event.detail.value;
+    this.setData({ customNotes: next });
+  },
+
+  onCopyCustomScript() {
+    const problem = validateCustomOutline(this.data.customForm);
+    if (problem !== '') {
+      this.setData({ customError: problem });
+      return;
+    }
+    const cards = this.data.customCards.length === 3 ? this.data.customCards : buildCustomDrill(this.data.customForm);
+    const text = formatCustomScript(this.data.customForm, cards, this.data.customNotes);
+    wx.setClipboardData({
+      data: text,
+      success: () => wx.showToast({ title: '三轮讲稿已复制', icon: 'none' }),
+      fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }),
+    });
+  },
+
+  onSaveCustomHistory() {
+    const problem = validateCustomOutline(this.data.customForm);
+    if (problem !== '') {
+      this.setData({ customError: problem });
+      return;
+    }
+    const cards = this.data.customCards.length === 3 ? this.data.customCards : buildCustomDrill(this.data.customForm);
+    const text = formatCustomScript(this.data.customForm, cards, this.data.customNotes);
+    const filledNotes = this.data.customNotes.filter((line) => line.trim() !== '').length;
+    try {
+      saveDefenseHistoryItem({
+        kind: 'custom',
+        title: this.data.customForm.projectName.trim(),
+        summary: `自建 3 维自测演练 · 已写 ${filledNotes}/3 轮讲稿草稿`,
+        contentText: text,
+      });
+      this.refreshHistory();
+      wx.showToast({ title: '已保存到本机复盘本', icon: 'success' });
+    } catch (error) {
+      wx.showToast({ title: error instanceof Error ? error.message : '保存失败', icon: 'none' });
+    }
+  },
+
+  /** 用户主动保存当前 AI 核对会话到本机复盘本（复制记录本身仍不自动落盘）。 */
+  onSaveHistory() {
+    const view = this.buildRecord();
+    const text = practiceRecordText(view);
+    if (text === '') {
+      wx.showToast({ title: '还没有可保存的内容', icon: 'none' });
+      return;
+    }
+    const title = view.materialName !== '' ? `${view.materialName} · 练习复盘` : '项目讲解 · 练习复盘';
+    const reanswerTag = view.reanswer !== null ? ' + 1 次重答' : '';
+    const summary = `已完成 ${view.rounds.length} 轮${reanswerTag} · 含出处核对与追问`;
+    try {
+      saveDefenseHistoryItem({ kind: 'ai', title, summary, contentText: text });
+      this.refreshHistory();
+      wx.showToast({ title: '已保存到本机复盘本', icon: 'success' });
+    } catch (error) {
+      wx.showToast({ title: error instanceof Error ? error.message : '保存失败', icon: 'none' });
+    }
+  },
+
+  onOpenHistoryItem(event: { currentTarget: { dataset: { id?: string } } }) {
+    const id = String(event.currentTarget.dataset.id ?? '');
+    const found = this.data.historyList.find((item) => item.id === id) ?? null;
+    this.setData({ historyOpenItem: found });
+  },
+
+  onCloseHistoryItem() {
+    this.setData({ historyOpenItem: null });
+  },
+
+  onCopyHistoryItem(event: { currentTarget: { dataset: { id?: string } } }) {
+    const id = String(event.currentTarget.dataset.id ?? '');
+    const found = (id === '' ? this.data.historyOpenItem : this.data.historyList.find((item) => item.id === id)) ?? null;
+    if (found === null) return;
+    wx.setClipboardData({
+      data: found.contentText,
+      success: () => wx.showToast({ title: '复盘全文已复制', icon: 'none' }),
+      fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }),
+    });
+  },
+
+  onDeleteHistoryItem(event: { currentTarget: { dataset: { id?: string } } }) {
+    const id = String(event.currentTarget.dataset.id ?? '');
+    const found = this.data.historyList.find((item) => item.id === id);
+    if (found === undefined) return;
+    wx.showModal({
+      title: '删除这条复盘记录？',
+      content: `删除后无法恢复：${found.title}`,
+      confirmText: '删除',
+      cancelText: '取消',
+      success: (res: { confirm: boolean }) => {
+        if (!res.confirm) return;
+        try {
+          const next = removeDefenseHistoryItem(id);
+          this.setData({
+            historyList: next,
+            historyOpenItem: this.data.historyOpenItem?.id === id ? null : this.data.historyOpenItem,
+          });
+          wx.showToast({ title: '已删除', icon: 'none' });
+        } catch (error) {
+          wx.showToast({ title: error instanceof Error ? error.message : '删除失败', icon: 'none' });
+        }
+      },
+    });
   },
 
   onUnload() {

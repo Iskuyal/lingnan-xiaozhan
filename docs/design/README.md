@@ -61,6 +61,8 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
+- [第二批校园工具箱与体验升级（校历联动、空档约自习与学分试算、体测短板条、答辩复盘本，01–04 屏已于 2026-12-03 定稿并实现）](campus-toolbox-2026-12/README.md)
+
 - [体验丰满化升级（首页 AI 分诊、专注计时器与 Canvas 海报，01–03 屏已于 2026-12-03 定稿并实现）](experience-upgrade-2026-12/README.md)
 
 - [学习计划本机打卡（ADR-0005 增补，01 屏已于 2026-12-03 定稿并实现）](study-plan-checkin-2026-12/README.md)

@@ -17,7 +17,7 @@
     <view class="u2-card cal-card" wx:for="{{group.rows}}" wx:key="id" wx:for-item="card">
       <view class="cal-top">
         <view class="u2-card-title cal-title">{{card.title}}</view>
-        <view class="u2-tag cal-tag-{{card.tone}}">{{card.stateLabel}}</view>
+        <view class="u2-tag {{card.inGoals ? 'cal-tag-ok' : 'cal-tag-' + card.tone}}">{{card.inGoals ? '已入目标日' : card.stateLabel}}</view>
       </view>
 
       <view wx:if="{{card.dateHint !== ''}}" class="cal-date cal-date-{{card.tone}}">{{card.dateHint}}</view>
@@ -43,7 +43,17 @@
         <view wx:else class="u2-source-line">最后核查 {{card.verifiedAt}}</view>
       </view>
 
-      <view id="copy-source-{{card.id}}" class="u2-text-link cal-copy" hover-class="pressed" data-url="{{card.sourceUrl}}" bindtap="onCopySource">复制官方原文链接</view>
+      <view class="cal-actions">
+        <view id="copy-source-{{card.id}}" class="u2-text-link cal-copy" hover-class="pressed" data-url="{{card.sourceUrl}}" bindtap="onCopySource">复制官方原文链接</view>
+        <view
+          wx:if="{{card.canAddGoal}}"
+          id="cal-add-goal-{{card.id}}"
+          class="cal-goal-btn {{card.inGoals ? 'cal-goal-btn-ok' : ''}}"
+          hover-class="pressed"
+          data-id="{{card.id}}"
+          bindtap="onAddGoal"
+        >{{card.inGoals ? '✓ 已在目标日 · 去排计划' : '+ 设为目标日'}}</view>
+      </view>
     </view>
   </view>
 

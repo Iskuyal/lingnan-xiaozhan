@@ -26,6 +26,7 @@ interface InputEvent {
 interface Query {
   id?: string;
   today?: string;
+  name?: string;
 }
 
 interface ModalResult {
@@ -84,10 +85,18 @@ Page({
     const now = this.now();
     const id = query !== null && typeof query.id === 'string' ? query.id : '';
     if (id === '') {
+      let presetName = '';
+      if (query !== null && query !== undefined && typeof query.name === 'string') {
+        try {
+          presetName = decodeURIComponent(query.name).trim().slice(0, MAX_NAME_LENGTH);
+        } catch {
+          presetName = query.name.trim().slice(0, MAX_NAME_LENGTH);
+        }
+      }
       this.setData({
         mode: 'create',
         title: '新建目标日',
-        form: { name: '', date: shanghaiToday(now), countToday: false },
+        form: { name: presetName, date: shanghaiToday(now), countToday: false },
         todayText: shanghaiToday(now),
       });
       this.setNavigationTitle('新建目标日');

@@ -44,6 +44,12 @@
   background: var(--chip, #f0f1f4);
   color: var(--text-2, #6b5d57);
 }
+.cal-tag-ok {
+  flex: none;
+  background: var(--success-soft, #e8f3f0);
+  color: var(--success, #147a70);
+  font-weight: 650;
+}
 /* 没有官方日期时的大字：说清是「待公布」还是「以本校为准」，不是含糊的日期位。 */
 .cal-date {
   margin: 20px 0 6px;
@@ -76,9 +82,36 @@
   font-size: 12px;
   line-height: 1.8;
 }
+.cal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft, #ececef);
+}
 .cal-copy {
-  margin-top: 8px;
+  margin-top: 0;
   color: var(--brand, #c41c23);
+}
+.cal-goal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--brand, #c41c23);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 650;
+}
+.cal-goal-btn-ok {
+  background: var(--success-soft, #e8f3f0);
+  color: var(--success, #147a70);
+  border: 1px solid #b6dcd5;
 }
 .cal-foot {
   margin-top: 26px;

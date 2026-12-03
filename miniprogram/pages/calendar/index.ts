@@ -24,6 +24,7 @@ import {
   CALENDAR_EVENTS,
 } from '../../services/calendar/index';
 import { noonOf } from '../../services/dates/index';
+import { GoalDay, MAX_NAME_LENGTH, addGoal, loadGoals } from '../../services/goals/index';
 import { openUiTab } from '../../ui/navigation';
 import { calendarShare } from '../../services/share';
 
@@ -44,13 +45,19 @@ interface Summary {
 /** 状态色调：只是在文案之外再给一层视觉提示，文字本身已经说清楚。 */
 export type ToolsCalendarTone = 'live' | 'warn' | 'plain';
 
-/** 页面渲染用的行：服务层字段 + 三处只影响展示的派生文案。 */
+/** 页面渲染用的行：服务层字段 + 展示派生文案与本机目标日联动状态。 */
 export interface ToolsCalendarRow extends CalendarRow {
   /** 没有官方日期时的大字提示；有确定日期时为空字符串。 */
   dateHint: string;
   /** 为什么没有日期 / 这个状态怎么读；有确定日期且未结束时为空字符串。 */
   guard: string;
   tone: ToolsCalendarTone;
+  /** 仅已公布且未过期的官方考试日期允许一键加入本机目标日。 */
+  canAddGoal: boolean;
+  /** 本机目标日里是否已存在同日同名条目。 */
+  inGoals: boolean;
+  /** 已存在时对应的本机目标日 id，用于直达 AI 排计划。 */
+  goalId: string;
 }
 
 export interface ToolsCalendarGroup {
@@ -85,16 +92,30 @@ const GUARD: Record<CalendarEventStatus, string> = {
   'link-only': '这里只给官方入口，没有可核对的日期。',
 };
 
-function decorate(groups: CalendarGroup[]): ToolsCalendarGroup[] {
+function calendarGoalName(title: string): string {
+  return title.trim().slice(0, MAX_NAME_LENGTH);
+}
+
+function decorate(groups: CalendarGroup[], goals: GoalDay[]): ToolsCalendarGroup[] {
   return groups.map((group) => ({
     category: group.category,
     label: group.label,
-    rows: group.rows.map((row) => ({
-      ...row,
-      dateHint: DATE_HINT[row.status],
-      guard: GUARD[row.status],
-      tone: TONE[row.status],
-    })),
+    rows: group.rows.map((row) => {
+      const canAddGoal = row.status === 'published' && row.days !== null && row.days >= 0;
+      const targetName = calendarGoalName(row.title);
+      const existing = canAddGoal
+        ? goals.find((goal) => goal.date === row.date && goal.name === targetName)
+        : undefined;
+      return {
+        ...row,
+        dateHint: DATE_HINT[row.status],
+        guard: GUARD[row.status],
+        tone: TONE[row.status],
+        canAddGoal,
+        inGoals: existing !== undefined,
+        goalId: existing === undefined ? '' : existing.id,
+      };
+    }),
   }));
 }
 
@@ -113,17 +134,51 @@ Page({
     if (noon !== null) this.fixedNow = noon;
     this.reload();
   },
+  onShow() {
+    this.reload();
+  },
   now(): number {
     return this.fixedNow === null ? Date.now() : this.fixedNow;
   },
   reload() {
     const problems = validateEvents(CALENDAR_EVENTS);
+    const goals = loadGoals();
     this.setData({
-      groups: decorate(groupEvents(CALENDAR_EVENTS, this.now())),
+      groups: decorate(groupEvents(CALENDAR_EVENTS, this.now()), goals),
       summary: dataSummary(CALENDAR_EVENTS),
       problems,
       hasProblems: problems.length > 0,
     });
+  },
+  /** 一键设为本机目标日：仅对已公布且未过期的官方日期开放；已存在则直达排计划。 */
+  onAddGoal(event: TapEvent) {
+    const id = event.currentTarget.dataset.id;
+    if (id === undefined || id === '') return;
+    let found: ToolsCalendarRow | null = null;
+    for (const group of this.data.groups) {
+      const match = group.rows.find((row) => row.id === id);
+      if (match !== undefined) {
+        found = match;
+        break;
+      }
+    }
+    if (found === null || !found.canAddGoal) return;
+    if (found.inGoals && found.goalId !== '') {
+      wx.navigateTo({ url: `/pages/goals/plan/index?id=${encodeURIComponent(found.goalId)}` });
+      return;
+    }
+    try {
+      addGoal({ name: calendarGoalName(found.title), date: found.date, countToday: false }, this.now());
+      this.reload();
+      wx.showToast({ title: '已设为目标日', icon: 'success' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (typeof wx.showModal === 'function') {
+        wx.showModal({ title: '未能加入目标日', content: message, showCancel: false });
+      } else {
+        wx.showToast({ title: message, icon: 'none' });
+      }
+    }
   },
   /** 复制官方原文链接：与首页「复制官网链接」同一套反馈文案。 */
   onCopySource(event: TapEvent) {

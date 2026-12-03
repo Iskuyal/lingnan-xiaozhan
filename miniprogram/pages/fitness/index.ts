@@ -18,6 +18,11 @@ import {
   GradeBand,
   estimate,
 } from '../../services/fitness/index';
+import {
+  FitnessVisualBar,
+  FitnessWeakestItem,
+  analyzeFitnessVisual,
+} from '../../services/fitness/visual';
 import { openUiTab } from '../../ui/navigation';
 
 interface InputEvent {
@@ -135,6 +140,10 @@ Page({
     bonusText: '',
     /** 长跑输入换算结果，显示在输入框下方，避免学生以为自己填错了。 */
     runHint: '',
+    /** 可视化短板条、最拖分短板与距下一等级分差（纯内存派生，不改 result，不落盘）。 */
+    visualBars: [] as FitnessVisualBar[],
+    weakestItem: null as FitnessWeakestItem | null,
+    nextGradeHint: '',
   },
   onLoad() {
     this.refreshLabels();
@@ -210,6 +219,7 @@ Page({
       distanceRunSeconds: parseRunInput(form.distanceRun),
     };
     const result = estimate(input);
+    const visual = analyzeFitnessVisual(input, result);
     this.setData({
       result,
       hasResult: true,
@@ -219,7 +229,14 @@ Page({
       totalText: fixed1(result.total),
       standardText: fixed1(result.standardScore),
       bonusText: fixed1(result.bonus),
+      visualBars: visual.bars,
+      weakestItem: visual.weakestItem,
+      nextGradeHint: visual.nextGradeHint,
     });
+  },
+  /** 新建「体测冲刺」目标日：只传固定名称，绝不携带或保存任何体测成绩。 */
+  openSprintGoal() {
+    wx.navigateTo({ url: `/pages/goals/edit/index?name=${encodeURIComponent('体测冲刺')}` });
   },
   /** 缺项就地补填后重新估算：不清空别的输入，也不假装已经算完。 */
   onRecalculate() {

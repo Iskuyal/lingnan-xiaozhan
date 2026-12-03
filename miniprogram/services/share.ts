@@ -162,3 +162,18 @@ export function posterShare(): ShareAppPayload {
     path: '/pages/poster/index',
   };
 }
+
+/** 课表工具箱分享：只带不含课名与教室的 30 位位掩码短口令。 */
+export function timetableToolsShare(code?: string, week?: number): ShareAppPayload {
+  const safeCode = typeof code === 'string' && /^LN-W\d{1,2}-[0-9A-F]{8}$/i.test(code.trim()) ? code.trim().toUpperCase() : '';
+  if (safeCode !== '' && typeof week === 'number' && Number.isInteger(week) && week >= 1) {
+    return {
+      title: `快来比对第 ${week} 周共同空档约自习`,
+      path: `/pages/timetable/tools/index?code=${encodeURIComponent(safeCode)}`,
+    };
+  }
+  return {
+    title: '岭南小栈 · 课表共同空档约自习与学分试算',
+    path: '/pages/timetable/tools/index',
+  };
+}

@@ -26,9 +26,9 @@
     <view id="calendar-entry" class="u2-card campus-tile" hover-class="pressed" data-route="/pages/calendar/index" bindtap="openRoute" aria-label="校历与考试">
       <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-calendar.svg" /></view>
       <view class="u2-row-title">校历与考试</view>
-      <view class="u2-row-sub">日期、适用范围与出处</view>
+      <view class="u2-row-sub">日期出处与一键设目标</view>
     </view>
-    <!-- 受控第三卡片:未获授权时不渲染、不留占位,两格仍在同一 2 列 grid(设计 13 屏状态 2) -->
+    <!-- 受控第三卡片:未获授权时不渲染、不留占位 -->
     <view
       wx:if="{{lostFoundVisible}}"
       id="lost-found-entry"
@@ -40,7 +40,12 @@
     >
       <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-lf-box.svg" /></view>
       <view class="u2-row-title">失物招领</view>
-      <view class="u2-row-sub">发布拾获或丢失信息</view>
+      <view class="u2-row-sub">拍照脱敏起草与信息匹配</view>
+    </view>
+    <view id="timetable-tools-entry" class="u2-card campus-tile campus-tile-accent" hover-class="pressed" data-route="/pages/timetable/tools/index" bindtap="openRoute" aria-label="课表工具箱">
+      <view class="u2-icon campus-icon-accent"><image class="u2-icon-img" src="/assets/ui-v2/v2-book.svg" /></view>
+      <view class="u2-row-title">课表工具箱</view>
+      <view class="u2-row-sub">共同空档约自习 · 学分试算</view>
     </view>
   </view>
 
