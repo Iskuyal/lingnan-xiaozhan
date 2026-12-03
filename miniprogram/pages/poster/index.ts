@@ -1,7 +1,9 @@
 import { shanghaiToday } from '../../services/dates/index';
 import { listCourses } from '../../services/timetable/index';
+import { buildDemoTimetable, isDemoTimetableActive } from '../../services/timetable/demo';
 import { Course } from '../../services/timetable/types';
 import { TimetableSettings, emptySettings, loadSettings } from '../../services/timetable/settings';
+import { weekIndexOf, weekSpanWithSemester } from '../../services/timetable/semester';
 import { loadPlan } from '../../services/goals/plan';
 import { focusStatsOf, loadFocusHistory } from '../../services/goals/focus';
 import {
@@ -41,6 +43,9 @@ Page({
     loading: true,
     saving: false,
     loadError: '',
+    demoMode: false,
+    week: 1,
+    totalWeeks: 20,
     timetableData: buildTimetablePosterData({
       courses: [], settings: emptySettings(), plan: null, today: '2026-12-03',
     }) as TimetablePosterData,
@@ -77,6 +82,7 @@ Page({
       settings: this.settings,
       plan,
       today,
+      week: this.data.week,
     });
     const achievementData = buildAchievementPosterData({
       plan,
@@ -92,14 +98,49 @@ Page({
     return loadSettings()
       .then((settings) => listCourses().then((feed) => ({ settings, courses: feed.courses })))
       .then(({ settings, courses }) => {
+        const realCourses = Array.isArray(courses) ? courses : [];
+        if (realCourses.length === 0 && isDemoTimetableActive()) {
+          const demo = buildDemoTimetable();
+          this.settings = demo.settings;
+          this.courses = demo.courses;
+          const totalWeeks = weekSpanWithSemester(this.courses, this.settings);
+          const detected = weekIndexOf(this.settings, this.todayText()) ?? 1;
+          this.setData({ loading: false, loadError: '', demoMode: true, totalWeeks, week: detected });
+          this.rebuildModels();
+          return;
+        }
         this.settings = settings;
-        this.courses = Array.isArray(courses) ? courses : [];
+        this.courses = realCourses;
+        const totalWeeks = weekSpanWithSemester(this.courses, this.settings);
+        const detected = weekIndexOf(this.settings, this.todayText()) ?? 1;
+        this.setData({ loading: false, loadError: '', demoMode: false, totalWeeks, week: detected });
         this.rebuildModels();
-        this.setData({ loading: false, loadError: '' });
       })
       .catch(() => {
-        this.setData({ loading: false, loadError: '课表暂未读到，当前仅显示本机计划与专注数据。' });
+        if (isDemoTimetableActive()) {
+          const demo = buildDemoTimetable();
+          this.settings = demo.settings;
+          this.courses = demo.courses;
+          const totalWeeks = weekSpanWithSemester(this.courses, this.settings);
+          const detected = weekIndexOf(this.settings, this.todayText()) ?? 1;
+          this.setData({ loading: false, loadError: '', demoMode: true, totalWeeks, week: detected });
+          this.rebuildModels();
+          return;
+        }
+        this.setData({ loading: false, demoMode: false, loadError: '课表暂未读到，当前仅显示本机计划与专注数据。' });
       });
+  },
+
+  onPrevWeek() {
+    if (this.data.week <= 1) return;
+    this.setData({ week: this.data.week - 1 });
+    this.rebuildModels();
+  },
+
+  onNextWeek() {
+    if (this.data.week >= this.data.totalWeeks) return;
+    this.setData({ week: this.data.week + 1 });
+    this.rebuildModels();
   },
 
   onSwitchMode(event: TapEvent) {

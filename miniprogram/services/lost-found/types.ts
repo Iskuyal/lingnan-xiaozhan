@@ -129,7 +129,16 @@ export interface MatchView {
 /** 云函数统一返回(与 lost-found/index.ts 的 LostFoundResponse 对齐)。 */
 export interface LostFoundResult {
   ok: boolean;
-  failureClass: 'invalid_request' | 'forbidden' | 'not_found' | 'conflict' | 'internal' | '';
+  failureClass:
+    | 'invalid_request'
+    | 'forbidden'
+    | 'not_found'
+    | 'conflict'
+    | 'content_rejected'
+    | 'model_unavailable'
+    | 'quota_exhausted'
+    | 'internal'
+    | '';
   message: string;
   data: Record<string, unknown>;
 }

@@ -4,6 +4,7 @@
     <view id="tt-tab-gpa" class="tt-seg-item {{activeTab === 'gpa' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="gpa" bindtap="onTabTap">学分与绩点试算</view>
   </view>
 
+  <view wx:if="{{demoMode}}" class="tt-warn-note tt-gap">当前使用本机示例课表进行试算，不写入云端；导入真实课表后自动切换。</view>
   <view wx:if="{{loadNote !== ''}}" class="u2-notice u2-notice-info tt-gap">{{loadNote}}</view>
 
   <!-- 共同空档约自习 -->
@@ -35,6 +36,7 @@
           id="tt-peer-input"
           class="tt-input"
           value="{{peerInput}}"
+          cursor-spacing="24"
           placeholder="粘贴同学的 LN-W14-... 口令"
           bindinput="onPeerInput"
         />
@@ -74,6 +76,9 @@
         >{{cell.free ? '共闲' : '有课'}}</view>
       </view>
 
+      <view wx:if="{{weekendNote !== ''}}" class="tt-warn-note tt-gap">{{weekendNote}}</view>
+
+      <button id="tt-open-focus" class="tt-focus-btn tt-btn" hover-class="pressed" bindtap="openFocusWithSlot">带首个共同空档去专注计时</button>
       <button id="tt-copy-invite" class="u2-btn u2-btn-secondary tt-btn" hover-class="pressed" bindtap="onCopyInvite">一键复制约自习时间建议</button>
     </view>
   </block>
@@ -110,6 +115,7 @@
           class="tt-score-input u2-num {{item.invalid ? 'tt-score-input-err' : ''}}"
           type="digit"
           maxlength="5"
+          cursor-spacing="24"
           value="{{item.scoreText}}"
           placeholder="0-100"
           data-id="{{item.id}}"
@@ -121,8 +127,8 @@
     <view class="u2-card tt-card">
       <view class="u2-card-title">临时添加一门试算课程</view>
       <view class="tt-custom-row">
-        <input class="tt-input tt-custom-name" value="{{customName}}" maxlength="24" placeholder="课程名" bindinput="onCustomNameInput" />
-        <input class="tt-input tt-custom-credit" type="digit" maxlength="4" value="{{customCredits}}" placeholder="学分" bindinput="onCustomCreditsInput" />
+        <input class="tt-input tt-custom-name" value="{{customName}}" maxlength="24" cursor-spacing="24" placeholder="课程名" bindinput="onCustomNameInput" />
+        <input class="tt-input tt-custom-credit" type="digit" maxlength="4" cursor-spacing="24" value="{{customCredits}}" placeholder="学分" bindinput="onCustomCreditsInput" />
         <button class="tt-add-btn" hover-class="pressed" bindtap="onAddCustomCourse">添加</button>
       </view>
       <view wx:if="{{customError !== ''}}" class="tt-err">{{customError}}</view>

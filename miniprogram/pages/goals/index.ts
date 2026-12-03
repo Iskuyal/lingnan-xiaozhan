@@ -18,6 +18,7 @@
 import { GoalDay, GoalGroups, GoalRow, groupGoals, loadGoals, parseDate, removeGoal, shanghaiToday } from '../../services/goals/index';
 import { loadPlan } from '../../services/goals/plan';
 import { openUiTab } from '../../ui/navigation';
+import { goalsShare } from '../../services/share';
 
 interface TapEvent {
   currentTarget: { dataset: { id?: string } };
@@ -222,5 +223,8 @@ Page({
     openUiTab('today').catch(() => {
       wx.showToast({ title: '暂时无法回到今天', icon: 'none' });
     });
+  },
+  onShareAppMessage() {
+    return goalsShare();
   },
 });

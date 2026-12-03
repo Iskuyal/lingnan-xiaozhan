@@ -24,6 +24,7 @@ import {
   analyzeFitnessVisual,
 } from '../../services/fitness/visual';
 import { openUiTab } from '../../ui/navigation';
+import { fitnessShare } from '../../services/share';
 
 interface InputEvent {
   currentTarget: { dataset: { value?: string } };
@@ -264,5 +265,11 @@ Page({
     openUiTab('study').catch(() => {
       wx.reLaunch({ url: '/pages/study/index' });
     });
+  },
+  onShareAppMessage() {
+    return fitnessShare();
+  },
+  onShareTimeline() {
+    return { title: fitnessShare().title, query: '' };
   },
 });

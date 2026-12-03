@@ -67,6 +67,13 @@ import {
 import { loadPlan } from '../../services/goals/plan';
 import { SavedPlanView, savedPlanView } from '../../services/goals/saved';
 import { TimetableIntent, consumeTimetableIntent, openUiTab } from '../../ui/navigation';
+import { timetableShare } from '../../services/share';
+import {
+  buildDemoTimetable,
+  clearDemoTimetable,
+  enableDemoTimetable,
+  isDemoTimetableActive,
+} from '../../services/timetable/demo';
 import {
   DayChip,
   DayView,
@@ -398,6 +405,7 @@ Page({
   data: {
     savedPlanPanel: savedPlanView(null, [], emptySettings(), '', false) as SavedPlanView,
     status: 'loading' as Status,
+    demoMode: false,
     errorMessage: '',
     courses: [] as Course[],
     count: 0,
@@ -520,8 +528,24 @@ Page({
     if (this.data.count === 0) this.setData({ status: 'loading', errorMessage: '' });
     return Promise.all([listCourses(), loadSettings().catch(() => emptySettings() as LoadedSettings)])
       .then(([feed, loaded]) => {
-        const courses = feed.courses;
-        const settings: TimetableSettings = loaded;
+        let courses = feed.courses;
+        let settings: TimetableSettings = loaded;
+        let semester = feed.semester;
+        let count = feed.count;
+        let updatedAt = feed.updatedAt;
+        let demoMode = false;
+        if (courses.length > 0) {
+          // 云端已有真实课表：自动清除残留的本机演示标记，绝不混淆两套数据。
+          if (isDemoTimetableActive()) clearDemoTimetable();
+        } else if (isDemoTimetableActive()) {
+          const demo = buildDemoTimetable();
+          courses = demo.courses;
+          settings = demo.settings;
+          semester = demo.semester;
+          count = demo.courses.length;
+          updatedAt = '';
+          demoMode = true;
+        }
         const options = Array.from({ length: weekSpanWithSemester(courses, settings) }, (_, index) => index + 1);
         const todayWeek = weekIndexOf({ startDate: settings.startDate, totalWeeks: settings.totalWeeks }, this.today);
         let week = this.data.week;
@@ -597,15 +621,16 @@ Page({
         });
         this.setData({
           courses,
-          count: feed.count,
-          semester: feed.semester,
-          semesterText: semesterLabel(feed.semester),
-          updatedAtText: formatUpdatedAt(feed.updatedAt),
+          count,
+          semester,
+          semesterText: semesterLabel(semester),
+          updatedAtText: formatUpdatedAt(updatedAt),
+          demoMode,
           weekOptions: options,
           weekIndex: week - 1,
           settings,
-          settingsError: loaded.loadError ?? '',
-          setupHint: setupHintFor(settings, hasSectionTimes(settings), loaded.loadError ?? ''),
+          settingsError: demoMode ? '' : (loaded.loadError ?? ''),
+          setupHint: demoMode ? '' : setupHintFor(settings, hasSectionTimes(settings), loaded.loadError ?? ''),
           ...patch,
           status: courses.length === 0 ? 'empty' : 'ready',
           errorMessage: '',
@@ -623,6 +648,71 @@ Page({
   },
   retry() {
     return this.load();
+  },
+  /** 用户主动开启本机演示课表（零云写入、随时可清除）。 */
+  enableDemoMode() {
+    enableDemoTimetable();
+    const demo = buildDemoTimetable();
+    const today = this.today || this.fixedToday || localToday();
+    const clock = this.clockMinutes || this.fixedClockMinutes || localMinutes();
+    const options = Array.from({ length: weekSpanWithSemester(demo.courses, demo.settings) }, (_, index) => index + 1);
+    const todayWeek = weekIndexOf({ startDate: demo.settings.startDate, totalWeeks: demo.settings.totalWeeks }, today);
+    const week = Math.min(Math.max(todayWeek ?? 1, 1), options.length);
+    const todayWeekday = todayWeek !== null && todayWeek === week ? (weekdayOf(today) ?? 0) : 0;
+    const patch = this.weekPatch(demo.courses, week, { settings: demo.settings, today, clockMinutes: clock }, {
+      todayWeekday,
+      gridExpanded: this.data.gridExpanded,
+      selectedWeekday: todayWeekday >= 1 ? todayWeekday : 1,
+      highlightIds: [],
+    });
+    this.setData({
+      courses: demo.courses,
+      count: demo.courses.length,
+      semester: demo.semester,
+      semesterText: semesterLabel(demo.semester),
+      updatedAtText: '',
+      demoMode: true,
+      weekOptions: options,
+      weekIndex: week - 1,
+      settings: demo.settings,
+      settingsError: '',
+      setupHint: '',
+      ...patch,
+      status: 'ready',
+      errorMessage: '',
+      intentNotice: '',
+      savedPlanPanel: savedPlanView(loadPlan(), demo.courses, demo.settings, today, true, week),
+    });
+    wx.showToast({ title: '已载入本机演示课表', icon: 'none' });
+  },
+  /** 一键退出并清除本机演示课表，回到诚实空态。 */
+  exitDemoMode() {
+    clearDemoTimetable();
+    const empty = emptySettings();
+    this.setData({
+      courses: [],
+      count: 0,
+      semester: '',
+      semesterText: '',
+      updatedAtText: '',
+      demoMode: false,
+      settings: empty,
+      setupHint: '',
+      todayBar: null,
+      status: 'empty',
+      errorMessage: '',
+      grid: buildGrid([], 1),
+      gridUi: presentWeekGrid(buildGrid([], 1)),
+      view: { week: 1, weekLabel: '第 1 周', rows: [], days: [], total: 0 },
+      savedPlanPanel: savedPlanView(loadPlan(), [], empty, this.today || localToday(), false, 1),
+    });
+    wx.showToast({ title: '已清除演示课表', icon: 'none' });
+  },
+  openTools() {
+    wx.navigateTo({ url: '/pages/timetable/tools/index' });
+  },
+  openPoster() {
+    wx.navigateTo({ url: '/pages/poster/index?mode=timetable' });
   },
   /** 同一份课程，换的只是「看哪一周」；网格、日视图、日期区间与速查条一起重算。 */
   weekPatch(courses: Course[], week: number, inputs: WeekInputs, options: {
@@ -1434,5 +1524,8 @@ Page({
       return;
     }
     wx.reLaunch({ url: '/pages/home/index' });
+  },
+  onShareAppMessage() {
+    return timetableShare();
   },
 });

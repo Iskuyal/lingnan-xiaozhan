@@ -18,6 +18,7 @@ import { focusShare } from '../../../services/share';
 
 interface Query {
   blockId?: string;
+  topic?: string;
   today?: string;
 }
 
@@ -44,13 +45,24 @@ Page({
     planProgressText: '未排计划',
   },
   fixedToday: '',
+  customTopic: '',
   timerId: 0 as ReturnType<typeof setInterval> | 0,
   endAtMs: 0,
 
   onLoad(query: Query = {}) {
     this.fixedToday = typeof query.today === 'string' ? query.today : '';
     const wantedId = typeof query.blockId === 'string' ? query.blockId.trim() : '';
-    this.bindPlanBlock(wantedId);
+    const rawTopic = typeof query.topic === 'string' ? query.topic.trim() : '';
+    let customTopic = '';
+    if (rawTopic !== '') {
+      try {
+        customTopic = decodeURIComponent(rawTopic).trim().slice(0, 40);
+      } catch {
+        customTopic = rawTopic.slice(0, 40);
+      }
+    }
+    this.customTopic = customTopic;
+    this.bindPlanBlock(wantedId, customTopic);
     this.refreshStats();
   },
 
@@ -69,7 +81,16 @@ Page({
     return this.fixedToday !== '' ? this.fixedToday : shanghaiToday();
   },
 
-  bindPlanBlock(wantedId: string) {
+  bindPlanBlock(wantedId: string, customTopic = '') {
+    if (wantedId === '' && customTopic !== '') {
+      this.applyDuration(45);
+      this.setData({
+        boundBlockId: '',
+        boundLabel: `带入主题：${customTopic}`,
+        boundAlreadyChecked: false,
+      });
+      return;
+    }
     const plan = loadPlan();
     if (plan === null || plan.blocks.length === 0) {
       this.applyDuration(45);
@@ -185,12 +206,12 @@ Page({
     this.applyDuration(this.data.durationMinutes);
   },
 
-  /** 完成本次专注：写入本机专注记录，若绑定了未打卡计划段则一并勾选本机打卡。 */
+  /** 完成本次专注：按实际经过分钟写入本机记录（不足 1 分钟按 1 分钟计，绝不虚记全额），若绑定计划则同步打卡。 */
   onCompleteAndCheckIn() {
     const elapsedSeconds = Math.max(0, this.data.totalSeconds - this.data.remainingSeconds);
     const minutes = elapsedSeconds >= 60
       ? Math.min(180, Math.round(elapsedSeconds / 60))
-      : Math.max(1, this.data.durationMinutes);
+      : 1;
     this.stopTimer();
 
     const nowMs = Date.now();
@@ -232,7 +253,7 @@ Page({
     });
     this.refreshStats();
     wx.showToast({
-      title: checkedPlanNow ? '已记录专注并完成打卡' : '已记录本次专注',
+      title: checkedPlanNow ? `已记 ${minutes} 分钟并打卡` : `已记录 ${minutes} 分钟专注`,
       icon: 'success',
     });
   },

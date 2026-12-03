@@ -1,5 +1,36 @@
 # 项目当前状态
 
+## 2026年12月3日 国赛冲刺体验与边界全面收口（本地完成并验证，待部署 `lost-found` 与真机/人工收尾）
+
+紧接当日较早一次收口，在 `main` 本地工作区完成剩余全部 Agent 可执行的代码加固、跨页体验闭环与国赛筹备模板（**未执行 `git push`、未重新部署云函数、未发起新的付费 AI 云调用**）：
+
+1. **设计先定稿后实现（[national-polish-2026-12](design/national-polish-2026-12/README.md)）**：产出 01–04 四屏 HTML 源图与 `390px @2x` PNG 评审件，320px 与 390px 渲染校验均为 **4/4 零横向溢出**。
+2. **安全、分诊、分享与键盘/安全区收口**：
+   - `cloudfunctions/lost-found`（`moderation.ts` / `types.ts` / `index.ts`）将微信 `45009` 日配额单独映射为 `quota_exhausted` 并提示稍后/次日重试；新增可选第三方 OpenAI 兼容文本审核适配器（`LOST_FOUND_SAFETY_PROVIDER=openai`，保持 Fail-Closed，未通过安全检测绝不写库），同步更新 [部署关卡说明](development/cloud/deployment.md)。**该云函数改动目前仅在本地通过单测，尚未部署至线上云环境。**
+   - `miniprogram/services/triage.ts` 扩充至 12 类校园意图（补齐课表工具箱含 `?tab=gpa`、校历、体测、资讯，0 云调用），并将首页第 6 枚固定芯片由受控门禁失物招领换为全员可用的「约自习与绩点」（输入失物关键词仍可分诊至失物页）。
+   - `miniprogram/services/share.ts` 补齐剩余 5 个核心页（课表、答辩、体测、目标日、AI 透明看板）的微信原生转发（公开页同步朋友圈分享），0 隐私泄露。
+   - 修复 `pages/timetable/tools/index.wxss` 覆盖底部安全区缺陷，为首页、工具箱、答辩页、资讯页全部输入控件补齐 `cursor-spacing="24"`。
+3. **本机演示课表与跨页细节升级**：
+   - 新增 `miniprogram/services/timetable/demo.ts`（9 门示范课含周六选修课与学分），默认关闭绝不静默塞假课表；用户在课表空态主动点击「先用示例课表体验」后跨课表、首页、海报与工具箱联动，零云写入、可一键清除，检测到云端真实课表时自动退出清理。
+   - 课表页补齐直达「约自习 / 绩点」与「课表壁纸」快捷入口；导入页明示「12 门课清晰截图识别边界，整学期建议 Excel」。
+   - 海报页支持上一周/下一周切换，海报页与课表工具箱同步诚实提示当周周末课数；课表工具箱新增「带首个共同空档去专注计时」直达闭环。
+   - 专注计时页承接 `topic` 参数并修复提前完成注水问题：按实际经过分钟入账（不足 1 分钟按 1 分钟计，跑满才记全额，0 秒不再虚记 45 分钟）。
+   - 资讯列表页新增纯本机关键词搜索与「全部 / 校园动态 / 团委通知」栏目筛选（0 新增云请求）；校历页核实 2027 考期尚无官方公告、不编造日期，当已公布考试日期全部结束后显示「手动新建本机目标日」兜底卡。
+4. **国赛筹备模板与指南（不覆盖 11-17 归档包）**：新增 [国赛 2026-12 筹备工作台](competition/national-2026-12-prep/README.md)、[本校学生体验版试用空白模板](competition/national-2026-12-prep/student-pilot-template.md) 与 [3 分 30 秒真机演示视频分镜脚本](competition/national-2026-12-prep/demo-video-storyboard.md)。
+
+**本地验证结果（2026-12-03，全部退出码 0）**：
+
+- `npm run typecheck` 通过；`npm test` **1739 项全部通过、0 失败、0 跳过**（新增 `tests/national-polish.test.cjs` 12 项覆盖全部收口项）。
+- `npm run verify:lost-found-phase2` **37/37 项通过**；`npm run eval:lost-found -- recall` Recall@1/3/5 均为 3/3、负样本漏入 0/2；`npm ci --omit=dev --ignore-scripts --prefix dist/cloudfunctions/lost-found` 后 `verify:lost-found-phase3` **离线 23/23 通过、0 失败**（真云/真机 10 项仍按口径标 `BLOCKED`）。
+- `npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 警告）、`npm run docs:check`（0 错误）与 `git diff --check` 全部通过。
+
+**未完成与待负责人处理项**：
+
+- 审核本地改动并决定是否提交推送与部署新版 `lost-found` 云函数（命令见 [国赛筹备工作台](competition/national-2026-12-prep/README.md) 第 3.1 节）；
+- 负责人签字确认部门 14 题初核表（重点 f07 / f12）；
+- 上传微信体验版补真机实拍与新版 3 分 30 秒演示视频，并邀请 3–5 名本校同学实测填写脱敏反馈表；
+- 12-10 冻结 RC1、12-11 至 12-14 重编 01–08 八项国赛交付包并演练干净目录解压构建。
+
 ## 2026年12月3日 国赛收口修复、云函数部署回读及失物 AI 双链路真云冒烟通过
 
 在 `main@46d1778` 基础上完成 6 项代码修复、1 项待评审设计图提案和 1 项门禁脚本跨月修复（`main@0ac915b`），随后完成 **`ai` 与 `lost-found` 云函数部署回读及真实云端只读/冒烟验证**，并修复了冒烟当场暴露的客户端拍照草稿解析兼容缺陷。

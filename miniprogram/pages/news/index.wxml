@@ -27,6 +27,31 @@
   </view>
 
   <view wx:else class="news-list">
+    <view class="news-filter-bar">
+      <view class="news-search-row">
+        <input
+          id="news-search"
+          class="news-search-input"
+          value="{{searchText}}"
+          cursor-spacing="24"
+          placeholder="按标题筛选已加载资讯（纯本机 · 0 云请求）"
+          bindinput="onSearchInput"
+        />
+        <view wx:if="{{searchText !== ''}}" id="news-search-clear" class="news-search-clear" hover-class="pressed" bindtap="onClearSearch">清空</view>
+      </view>
+      <view class="news-chips">
+        <view class="news-chip {{activeColumn === 'all' ? 'news-chip-on' : ''}}" hover-class="pressed" data-column="all" bindtap="onPickColumn">全部 ({{columnCounts.all}})</view>
+        <view class="news-chip {{activeColumn === 'campus' ? 'news-chip-on' : ''}}" hover-class="pressed" data-column="campus" bindtap="onPickColumn">校园动态 ({{columnCounts.campus}})</view>
+        <view class="news-chip {{activeColumn === 'tw' ? 'news-chip-on' : ''}}" hover-class="pressed" data-column="tw" bindtap="onPickColumn">团委通知 ({{columnCounts.tw}})</view>
+      </view>
+    </view>
+
+    <view wx:if="{{filteredEmpty}}" id="news-filter-empty" class="u2-card u2-card-line news-state">
+      <view class="u2-card-title">已加载资讯中暂无匹配条目</view>
+      <view class="u2-card-copy">可清空关键词或切换栏目，也可以点下方加载更早的资讯后再筛选。</view>
+      <button id="news-reset-filters" class="u2-btn u2-btn-secondary news-state-button" hover-class="pressed" bindtap="onResetFilters">恢复全部资讯</button>
+    </view>
+
     <view
       wx:for="{{rows}}"
       wx:key="id"
@@ -41,7 +66,7 @@
       </view>
       <view class="news-row-main">
         <view class="news-row-title">{{item.title}}</view>
-        <view class="news-row-meta">{{item.date === '' ? '日期待核实' : item.date}} · 来自学校官网</view>
+        <view class="news-row-meta">{{item.date === '' ? '日期待核实' : item.date}} · {{item.columnLabel}} · 来自学校官网</view>
       </view>
     </view>
 

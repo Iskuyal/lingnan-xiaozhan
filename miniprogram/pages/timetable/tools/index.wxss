@@ -1,5 +1,5 @@
 /* Timetable toolbox page styles: common free-slot code + local GPA estimator. */
-.tt-page { padding-bottom: 32px; }
+.tt-page { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
 .tt-gap { margin-top: 12px; }
 
 .tt-seg {
@@ -90,6 +90,28 @@
   color: var(--brand, #c41c23);
 }
 .tt-btn { margin-top: 12px; }
+.tt-warn-note {
+  padding: 10px 12px;
+  border-radius: var(--r-control, 20rpx);
+  background: var(--warn-soft, rgba(255,244,228,0.86));
+  border: 1px solid var(--warn-line, rgba(214,160,90,0.55));
+  color: var(--warn, #9a5b1e);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.tt-focus-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: var(--r-control, 20rpx);
+  background: var(--success-soft, #e8f3f0);
+  border: 1px solid #b6dcd5;
+  color: var(--success, #147a70);
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
 .tt-input-row {
   display: flex;

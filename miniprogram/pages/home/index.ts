@@ -9,6 +9,7 @@ import { WEEKDAY_SHORT } from '../../services/timetable/view';
 import { openTimetable, openUiTab } from '../../ui/navigation';
 import { homeShare } from '../../services/share';
 import { TRIAGE_SCENARIOS, TriageTarget, classifyTriage, triageRouteUrl } from '../../services/triage';
+import { buildDemoTimetable, clearDemoTimetable, isDemoTimetableActive } from '../../services/timetable/demo';
 
 /** 只声明页面用到的事件字段，避免依赖 typings 内部结构。 */
 interface TapEvent {
@@ -164,6 +165,7 @@ Page({
   data: {
     brief: emptyBrief(emptySettings(), '2026-01-01', 0),
     state: 'loading' as LoadState,
+    demoMode: false,
     hero: buildHero({ state: 'loading', brief: emptyBrief(emptySettings(), '2026-01-01', 0), courses: [], settings: emptySettings(), hasTimes: false }),
     dateTile: { month: 'JAN', day: '1' },
     greetLine: '把今天安排好。',
@@ -221,11 +223,23 @@ Page({
     return loadSettings()
       .then((settings) => listCourses().then((feed) => ({ settings, courses: feed.courses })))
       .then(({ settings, courses }) => {
-        const brief = buildTodayBrief({ courses, settings, today, clockMinutes: clock, goals: loadGoals() });
+        let effectiveSettings = settings;
+        let effectiveCourses = courses;
+        let demoMode = false;
+        if (courses.length > 0) {
+          if (isDemoTimetableActive()) clearDemoTimetable();
+        } else if (isDemoTimetableActive()) {
+          const demo = buildDemoTimetable();
+          effectiveSettings = demo.settings;
+          effectiveCourses = demo.courses;
+          demoMode = true;
+        }
+        const brief = buildTodayBrief({ courses: effectiveCourses, settings: effectiveSettings, today, clockMinutes: clock, goals: loadGoals() });
         this.setData({
           brief,
           state: 'ready',
-          hero: buildHero({ state: 'ready', brief, courses, settings, hasTimes: brief.hasTimes }),
+          demoMode,
+          hero: buildHero({ state: 'ready', brief, courses: effectiveCourses, settings: effectiveSettings, hasTimes: brief.hasTimes }),
           greetLine: brief.hasCourses && brief.hasTimes ? '把今天安排好。' : brief.hasCourses ? '先按节次看。' : '从自己的课表开始。',
         });
       })
@@ -240,6 +254,7 @@ Page({
             emptyMessage: '请检查网络，或进入我的课表重新读取。',
           },
           state: 'error',
+          demoMode: false,
           hero: buildHero({ state: 'error', brief, courses: [], settings, hasTimes: false }),
           greetLine: '稍后再看今天的安排。',
         });

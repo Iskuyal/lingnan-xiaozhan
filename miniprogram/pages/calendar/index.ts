@@ -125,6 +125,8 @@ Page({
     summary: { published: 0, total: 0, verifiedAt: VERIFIED_AT } as Summary,
     problems: [] as DataProblem[],
     hasProblems: false,
+    upcomingPublishedCount: 0,
+    allPublishedEnded: false,
   },
   /** 测试注入的「现在」；null 表示用真实时间。 */
   fixedNow: null as number | null,
@@ -143,12 +145,27 @@ Page({
   reload() {
     const problems = validateEvents(CALENDAR_EVENTS);
     const goals = loadGoals();
+    const groups = decorate(groupEvents(CALENDAR_EVENTS, this.now()), goals);
+    const summary = dataSummary(CALENDAR_EVENTS);
+    let upcomingPublishedCount = 0;
+    for (const group of groups) {
+      for (const row of group.rows) {
+        if (row.canAddGoal) upcomingPublishedCount += 1;
+      }
+    }
+    const allPublishedEnded = summary.published > 0 && upcomingPublishedCount === 0;
     this.setData({
-      groups: decorate(groupEvents(CALENDAR_EVENTS, this.now()), goals),
-      summary: dataSummary(CALENDAR_EVENTS),
+      groups,
+      summary,
       problems,
       hasProblems: problems.length > 0,
+      upcomingPublishedCount,
+      allPublishedEnded,
     });
+  },
+  /** 当已公布的官方日期全部结束时，允许学生直接新建一个本机目标日，不猜测 2027 年官方日期。 */
+  openCustomGoal() {
+    wx.navigateTo({ url: '/pages/goals/edit/index' });
   },
   /** 一键设为本机目标日：仅对已公布且未过期的官方日期开放；已存在则直达排计划。 */
   onAddGoal(event: TapEvent) {

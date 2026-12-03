@@ -32,6 +32,7 @@ import {
   submitAnswer,
 } from '../../services/defense/index';
 import { materialForReading, MaterialEntry } from '../../services/defense/reader';
+import { defenseShare } from '../../services/share';
 import {
   CustomDrillCard,
   CustomOutlineInput,
@@ -722,5 +723,11 @@ Page({
       nextQuestion: '',
       nextDimension: '',
     });
+  },
+  onShareAppMessage() {
+    return defenseShare();
+  },
+  onShareTimeline() {
+    return { title: defenseShare().title, query: '' };
   },
 });

@@ -26,6 +26,9 @@ const FAILURE_FALLBACK: Record<string, string> = {
   forbidden: '没有权限执行这个操作',
   not_found: '内容不存在或已被删除',
   conflict: '状态已变化，请刷新后重试',
+  content_rejected: '这段内容没有通过内容安全检测，请修改后再发布',
+  model_unavailable: '内容安全检测超时，请稍后重试；已填写的内容不会丢失',
+  quota_exhausted: '内容安全检测今日配额已用尽，请次日再试或联系维护者切换审核通道',
   internal: '服务开小差了，请稍后重试',
 };
 

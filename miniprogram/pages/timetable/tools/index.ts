@@ -4,6 +4,7 @@
  * 2. 学分与绩点试算：读取已导入课表的学分在本机内存中做参考 5.0 制试算，不落盘不上传。
  */
 import { listCourses } from '../../../services/timetable/index';
+import { buildDemoTimetable, isDemoTimetableActive } from '../../../services/timetable/demo';
 import { loadSettings } from '../../../services/timetable/settings';
 import { weekIndexOf, weekSpanWithSemester } from '../../../services/timetable/semester';
 import { Course } from '../../../services/timetable/types';
@@ -17,10 +18,12 @@ import {
   buildStudyInviteText,
   calculateGpaSummary,
   computeCommonFreeGrid,
+  countWeekendCourses,
   decodeSlotCode,
   dedupeCoursesForGpa,
   encodeBusyMask,
   encodeSlotCode,
+  firstFreeSlotTopic,
 } from '../../../services/timetable/tools';
 import { timetableToolsShare } from '../../../services/share';
 
@@ -46,6 +49,8 @@ Page({
     activeTab: 'slots' as ToolTab,
     loading: true,
     loadNote: '',
+    demoMode: false,
+    weekendNote: '',
     hasTimetable: false,
     week: 1,
     totalWeeks: 20,
@@ -79,12 +84,16 @@ Page({
         listCourses().catch(() => ({ courses: [] as Course[], semester: '', updatedAt: '', count: 0 })),
         loadSettings(),
       ]);
-      this.courses = courseRes.courses;
-      const totalWeeks = weekSpanWithSemester(this.courses, settings);
-      const currentWeek = weekIndexOf(settings, shanghaiToday()) ?? 1;
+      const useDemo = courseRes.courses.length === 0 && isDemoTimetableActive();
+      const demo = useDemo ? buildDemoTimetable() : null;
+      const activeSettings = demo !== null ? demo.settings : settings;
+      this.courses = demo !== null ? demo.courses : courseRes.courses;
+      const totalWeeks = weekSpanWithSemester(this.courses, activeSettings);
+      const currentWeek = weekIndexOf(activeSettings, shanghaiToday()) ?? 1;
       const gpaItems = dedupeCoursesForGpa(this.courses);
       this.setData({
         loading: false,
+        demoMode: useDemo,
         hasTimetable: this.courses.length > 0,
         totalWeeks,
         week: currentWeek,
@@ -96,6 +105,7 @@ Page({
     } catch {
       this.setData({
         loading: false,
+        demoMode: false,
         loadNote: '当前未读到云端课表，仍可直接粘贴队友口令或手动添加试算课程。',
       });
       this.refreshSlotState(this.data.week);
@@ -106,10 +116,15 @@ Page({
     const myMask = encodeBusyMask(this.courses, week);
     const myCode = encodeSlotCode(this.courses, week);
     const masks = [myMask, ...this.data.peers.map((peer) => peer.mask)];
+    const weekendCount = countWeekendCourses(this.courses, week);
+    const weekendNote = weekendCount > 0
+      ? `口令编码周一至周五 30 格；你第 ${week} 周另有 ${weekendCount} 门周末课未计入此口令。`
+      : '';
     this.setData({
       week,
       myMask,
       myCode,
+      weekendNote,
       participantCount: masks.length,
       grid: computeCommonFreeGrid(masks),
     });
@@ -200,6 +215,11 @@ Page({
       success: () => wx.showToast({ title: '约自习建议已复制', icon: 'none' }),
       fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }),
     });
+  },
+
+  openFocusWithSlot() {
+    const topic = firstFreeSlotTopic(this.data.grid, this.data.participantCount);
+    wx.navigateTo({ url: `/pages/study/focus/index?topic=${encodeURIComponent(topic)}` });
   },
 
   onScoreInput(event: { currentTarget: { dataset: { id?: string } }; detail: { value: string } }) {

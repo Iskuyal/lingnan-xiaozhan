@@ -23,7 +23,7 @@
       <view class="imp2-choice-icon">◎</view>
       <view class="tt2-grow">
         <view class="imp2-choice-title">拍照或选择截图</view>
-        <view class="imp2-choice-sub">AI 识别，逐项核对课程</view>
+        <view class="imp2-choice-sub">AI 识别逐项核对 · 适合单周或约 12 门以内清晰截图，整学期多课表建议用 Excel</view>
       </view>
       <text class="tt2-chev">›</text>
     </view>

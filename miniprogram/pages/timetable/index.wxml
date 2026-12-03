@@ -27,6 +27,11 @@
     </view>
   </view>
 
+  <view wx:if="{{demoMode}}" id="timetable-demo-banner" class="tt2-demo-banner">
+    <text class="tt2-grow">当前为本机演示课表（未写入云端），导入真实课表后自动替换。</text>
+    <view id="exit-demo-mode" class="tt2-demo-exit" hover-class="pressed" bindtap="exitDemoMode">退出清除</view>
+  </view>
+
   <view wx:if="{{intentNotice !== ''}}" class="tt2-notice info">{{intentNotice}}</view>
 
   <!-- 今日速查：只在填了作息且看的正是本周时出现；不把它当成新的课程数据。 -->
@@ -77,6 +82,7 @@
     <view class="tt2-actions">
       <button id="import-entry" class="tt2-btn tt2-btn-primary" hover-class="pressed" bindtap="openImport">导入课表文件</button>
       <button id="manual-add" class="tt2-btn tt2-btn-secondary" hover-class="pressed" bindtap="openCreate">手工新增课程</button>
+      <button id="enable-demo-mode" class="tt2-btn tt2-btn-demo" hover-class="pressed" bindtap="enableDemoMode">先用本机演示课表体验（不上传云端）</button>
     </view>
   </view>
 
@@ -212,6 +218,16 @@
     <view id="notice-entry" class="tt2-notice-entry" hover-class="pressed" bindtap="openNoticeEntry">
       <text class="tt2-grow">贴班群通知，识别课表变更</text>
       <text class="tt2-chev">›</text>
+    </view>
+    <view class="tt2-shortcut-row">
+      <view id="timetable-tools-shortcut" class="tt2-shortcut-pill" hover-class="pressed" bindtap="openTools">
+        <view class="tt2-shortcut-title">共同空档与绩点 ›</view>
+        <view class="tt2-shortcut-sub">30 位空档口令 · 5.0 制试算</view>
+      </view>
+      <view id="timetable-poster-shortcut" class="tt2-shortcut-pill" hover-class="pressed" bindtap="openPoster">
+        <view class="tt2-shortcut-title">本周课表壁纸 ›</view>
+        <view class="tt2-shortcut-sub">Canvas 2D 生成高清长图</view>
+      </view>
     </view>
   </block>
 

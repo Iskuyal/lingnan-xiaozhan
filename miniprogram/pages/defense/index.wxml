@@ -132,19 +132,19 @@
 
           <view class="st-field df-gap">
             <text class="st-label">项目名称</text>
-            <input id="df-custom-name" class="st-input" maxlength="40" value="{{customForm.projectName}}" data-field="projectName" bindinput="onCustomInput" placeholder="如：高职实训课表与备考工具" />
+            <input id="df-custom-name" class="st-input" maxlength="40" cursor-spacing="24" value="{{customForm.projectName}}" data-field="projectName" bindinput="onCustomInput" placeholder="如：高职实训课表与备考工具" />
           </view>
           <view class="st-field">
             <text class="st-label">核心功能与痛点</text>
-            <input id="df-custom-feature" class="st-input" maxlength="80" value="{{customForm.coreFeature}}" data-field="coreFeature" bindinput="onCustomInput" placeholder="如：导入课表后按目标日生成复习计划" />
+            <input id="df-custom-feature" class="st-input" maxlength="80" cursor-spacing="24" value="{{customForm.coreFeature}}" data-field="coreFeature" bindinput="onCustomInput" placeholder="如：导入课表后按目标日生成复习计划" />
           </view>
           <view class="st-field">
             <text class="st-label">一个关键方案取舍</text>
-            <input id="df-custom-tradeoff" class="st-input" maxlength="80" value="{{customForm.keyTradeoff}}" data-field="keyTradeoff" bindinput="onCustomInput" placeholder="如：采用规则排程替代模型直接排日历" />
+            <input id="df-custom-tradeoff" class="st-input" maxlength="80" cursor-spacing="24" value="{{customForm.keyTradeoff}}" data-field="keyTradeoff" bindinput="onCustomInput" placeholder="如：采用规则排程替代模型直接排日历" />
           </view>
           <view class="st-field">
             <text class="st-label">一处已知局限或边界</text>
-            <input id="df-custom-limit" class="st-input" maxlength="80" value="{{customForm.knownLimit}}" data-field="knownLimit" bindinput="onCustomInput" placeholder="如：单图视觉识别受 60 秒上限固定 12 门课" />
+            <input id="df-custom-limit" class="st-input" maxlength="80" cursor-spacing="24" value="{{customForm.knownLimit}}" data-field="knownLimit" bindinput="onCustomInput" placeholder="如：单图视觉识别受 60 秒上限固定 12 门课" />
           </view>
 
           <view class="u2-notice u2-notice-error df-gap-sm" wx:if="{{customError !== ''}}">{{customError}}</view>
@@ -160,6 +160,7 @@
               <textarea
                 class="st-input df-drill-note"
                 maxlength="300"
+                cursor-spacing="24"
                 value="{{customNotes[index]}}"
                 data-index="{{index}}"
                 bindinput="onCustomNoteInput"
@@ -243,6 +244,7 @@
           class="st-input st-textarea"
           value="{{answer}}"
           maxlength="{{maxChars}}"
+          cursor-spacing="24"
           placeholder="按材料里的条目说，不确定的就写「还没验证」"
           placeholder-class="st-input-placeholder"
           bindinput="onAnswerInput"
@@ -359,6 +361,7 @@
           class="st-input st-textarea"
           value="{{answer}}"
           maxlength="{{maxChars}}"
+          cursor-spacing="24"
           placeholder="补上能回核的条目编号，把句子写长不算改善"
           placeholder-class="st-input-placeholder"
           bindinput="onAnswerInput"

@@ -177,3 +177,38 @@ export function timetableToolsShare(code?: string, week?: number): ShareAppPaylo
     path: '/pages/timetable/tools/index',
   };
 }
+
+export function timetableShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 个人课表导入与 AI 调课助手',
+    path: '/pages/timetable/index',
+  };
+}
+
+export function defenseShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 项目讲解与答辩三轮练习',
+    path: '/pages/defense/index',
+  };
+}
+
+export function fitnessShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 大学生体测国标估算与短板分析',
+    path: '/pages/fitness/index',
+  };
+}
+
+export function goalsShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 考试目标日与备考倒排计划',
+    path: '/pages/goals/index',
+  };
+}
+
+export function aiTrustShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · AI 服务透明度与月度成本看板',
+    path: '/pages/campus/ai-trust/index',
+  };
+}

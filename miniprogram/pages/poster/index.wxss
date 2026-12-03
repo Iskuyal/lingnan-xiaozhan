@@ -11,6 +11,13 @@
 .poster-theme-on { border-color: var(--brand, #c41c23); background: var(--brand-soft, #fff0ef); color: var(--brand, #c41c23); }
 .poster-swatch { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 
+.poster-week-bar { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: var(--r-card, 24rpx); background: var(--surface, #ffffff); border: 1px solid var(--line, #ded4cf); }
+.poster-week-btn { min-height: 36px; padding: 0 12px; border-radius: var(--r-control, 20rpx); background: var(--chip, #f0f1f4); color: var(--text, #2b2422); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.poster-week-btn-off { opacity: 0.45; }
+.poster-week-label { font-size: 13px; font-weight: 700; color: var(--text, #2b2422); }
+.poster-demo-note { margin-top: 10px; padding: 10px 12px; border-radius: var(--r-control, 20rpx); background: var(--warn-soft, rgba(255,244,228,0.86)); border: 1px solid var(--warn-line, rgba(214,160,90,0.55)); color: var(--warn, #9a5b1e); font-size: 12px; line-height: 1.6; }
+.poster-weekend-note { margin-top: 10px; padding: 9px 11px; border-radius: var(--r-control, 20rpx); background: var(--warn-soft, rgba(255,244,228,0.86)); border: 1px solid var(--warn-line, rgba(214,160,90,0.55)); color: var(--warn, #9a5b1e); font-size: 11px; line-height: 1.55; }
+
 .poster-frame { margin-top: 14px; border-radius: var(--r-hub, 36rpx); overflow: hidden; border: 1px solid var(--line, #ded4cf); background: var(--surface, #ffffff); box-shadow: 0 10px 26px rgba(43, 36, 34, 0.08); }
 .poster-head { padding: 16px; color: var(--surface, #ffffff); }
 .poster-brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; opacity: 0.9; }

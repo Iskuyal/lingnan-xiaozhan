@@ -6,6 +6,23 @@
 .cal-problems {
   margin-top: 18px;
 }
+.cal-fallback {
+  margin-top: 18px;
+}
+.cal-fallback-title {
+  margin-top: 4px;
+}
+.cal-fallback-copy {
+  margin-top: 6px;
+  line-height: 1.7;
+}
+.cal-fallback-btn {
+  margin-top: 14px;
+  width: 100%;
+}
+.cal-custom-btn {
+  margin-top: 16px;
+}
 .cal-problem {
   margin-top: 8px;
   font-size: 12px;

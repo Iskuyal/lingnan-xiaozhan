@@ -5,6 +5,13 @@
 .news-state-copy { margin-top:6px; }
 .news-state-button { margin-top:10px; }
 .news-list { margin-top:10px; }
+.news-filter-bar { margin-bottom:10px; }
+.news-search-row { display:flex; align-items:center; gap:8px; }
+.news-search-input { flex:1; min-width:0; height:40px; padding:0 12px; border:1px solid var(--line, #ded4cf); border-radius:var(--r-control, 20rpx); background:var(--surface, #ffffff); color:var(--text, #2b2422); font-size:13px; }
+.news-search-clear { flex:none; min-height:36px; padding:0 12px; border-radius:var(--r-control, 20rpx); background:var(--chip, #f0f1f4); color:var(--text-2, #6b5d57); font-size:12px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
+.news-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.news-chip { min-height:32px; padding:0 12px; border-radius:var(--r-pill, 999rpx); border:1px solid var(--line, #ded4cf); background:var(--surface, #ffffff); color:var(--text-2, #6b5d57); font-size:12px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
+.news-chip-on { border-color:var(--brand, #c41c23); background:var(--brand-soft, #fff0ef); color:var(--brand, #c41c23); }
 .news-row { display:flex; gap:14px; padding:18px 0; border-bottom:1px solid var(--line-soft, #ececef); }
 .news-date { flex:none; width:46px; color:var(--text-2, #6b5d57); font-size:10px; line-height:1.4; }
 .news-date-day { display:block; color:var(--brand, #c41c23); font-size:25px; font-weight:500; }

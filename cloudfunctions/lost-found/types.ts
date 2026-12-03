@@ -199,7 +199,16 @@ export type LostFoundAction =
 /** 统一返回值:不抛裸异常,失败带分类与文案(与 ai/timetable 云函数约定一致)。 */
 export interface LostFoundResponse {
   ok: boolean;
-  failureClass: 'invalid_request' | 'forbidden' | 'not_found' | 'conflict' | 'internal' | '';
+  failureClass:
+    | 'invalid_request'
+    | 'forbidden'
+    | 'not_found'
+    | 'conflict'
+    | 'content_rejected'
+    | 'model_unavailable'
+    | 'quota_exhausted'
+    | 'internal'
+    | '';
   message: string;
   data: Record<string, unknown>;
 }

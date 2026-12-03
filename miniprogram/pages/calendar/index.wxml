@@ -8,6 +8,13 @@
     <view class="cal-problem" wx:for="{{problems}}" wx:key="id">{{item.id}}：{{item.problem}}</view>
   </view>
 
+  <view wx:if="{{allPublishedEnded}}" id="cal-ended-fallback" class="u2-card cal-fallback">
+    <view class="u2-kicker">自定义备考目标</view>
+    <view class="u2-card-title cal-fallback-title">当前已公布的官方考试日期均已结束</view>
+    <view class="u2-sm u2-muted cal-fallback-copy">待 2027 年官方公告发布后同步更新，不沿用往年日期；你可以先手动新建一个本机目标日，继续使用 AI 学习计划与专注计时。</view>
+    <button id="cal-open-custom-goal" class="u2-btn u2-btn-primary cal-fallback-btn" hover-class="pressed" bindtap="openCustomGoal">+ 手动新建一个本机目标日</button>
+  </view>
+
   <view class="cal-group" wx:for="{{groups}}" wx:key="category" wx:for-item="group">
     <view class="u2-section">
       <view class="u2-section-title">{{group.label}}</view>
@@ -61,5 +68,6 @@
     共 {{summary.total}} 条，其中 {{summary.published}} 条有官方公布的考试日期；报名时间以本校通知为准，本页不给没有来源的截止日。
     学校校历与全国放假安排不是一回事，本页只做校历。
   </view>
+  <view wx:if="{{!allPublishedEnded}}" id="cal-open-custom-goal-sub" class="u2-btn u2-btn-secondary cal-custom-btn" hover-class="pressed" bindtap="openCustomGoal">+ 手动新建自定义目标日</view>
   <view id="back-from-calendar" class="u2-btn u2-btn-secondary cal-back" hover-class="pressed" bindtap="goHome">返回</view>
 </view>

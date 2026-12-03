@@ -11,6 +11,7 @@
  * - 演示数值与真实调用分开标注（设计稿 provenance 段的要求）。
  */
 import { callAi, transportMessage } from '../../../services/ai';
+import { aiTrustShare } from '../../../services/share';
 
 /** 与云函数 `TransparencySummary` 同形（跨包有意复制，小程序不引用云函数目录）。 */
 export interface TransparencyView {
@@ -149,5 +150,11 @@ Page({
     wx.navigateBack({
       fail: () => wx.switchTab({ url: '/pages/campus/index' }),
     });
+  },
+  onShareAppMessage() {
+    return aiTrustShare();
+  },
+  onShareTimeline() {
+    return { title: aiTrustShare().title, query: '' };
   },
 });

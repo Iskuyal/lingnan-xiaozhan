@@ -4,6 +4,18 @@
 
 [当前状态](../../status.md) · [云开发总览](README.md)
 
+## 2026-12-03 本地新增待部署项：`lost-found` 审核配额映射与可选第三方审核通道
+
+- **变更范围**：仅涉及 `cloudfunctions/lost-found/`（`moderation.ts`、`types.ts`、`index.ts`），**尚未部署至生产云环境**。
+- **行为加固**：
+  1. 微信 `security.msgSecCheck` 返回 `errCode: 45009`（日配额 100 次耗尽）时，单独映射为 `failureClass: 'quota_exhausted'` 并提示稍后或次日再试，不再与内部错误混淆；保持 Fail-Closed，未通过安全检测绝不写入数据库。
+  2. 新增可选第三方 OpenAI 兼容文本审核通道，通过 `lost-found` 云函数环境变量启用（默认仍为 `wechat` 官方接口）：
+     - `LOST_FOUND_SAFETY_PROVIDER`：`wechat`（默认）/ `openai`
+     - `LOST_FOUND_SAFETY_BASE_URL` / `LOST_FOUND_SAFETY_API_KEY` / `LOST_FOUND_SAFETY_MODEL`（启用 `openai` 时必填，任一缺失即 Fail-Closed 拒绝写入，严禁写入仓库）
+     - `LOST_FOUND_SAFETY_EXTRA_BODY_JSON`（可选 JSON，例如关闭审核模型思考模式）
+     - `LOST_FOUND_SAFETY_TIMEOUT_MS`（可选超时毫秒数，默认 8000）
+- **部署顺序**：按下方 2026-10-29 规范执行 `npm run build` → `npm ci --omit=dev --ignore-scripts --prefix dist/cloudfunctions/lost-found`（不再 `build`）→ 备份线上旧包 → 不加 `--remote-npm-install` 部署 `lost-found` → `download` 回读逐文件 SHA256。
+
 ## 2026-10-29：有overrides时随包上传已锁定依赖
 
 本轮在三条函数下载包中复现：`--remote-npm-install`部署后，业务文件与锁文件虽与本地一致，实际依赖仍命中axios、lodash.set、lodash.unset通告。不能只审锁文件或只比根文件就称运行依赖安全。以下流程优先于后文带日期的旧远端安装步骤。

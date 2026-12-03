@@ -1,1 +1,57 @@
 @import "../../ui/timetable/page.wxss";
+
+/* Demo timetable banner & quick links to toolbox / poster (national-polish-2026-12 / 01). */
+.tt2-demo-banner {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ai-soft, #fbf4e2);
+  border: 1px solid var(--ai-line, #e7d3a0);
+  color: var(--ai, #a67f1c);
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tt2-demo-exit {
+  flex: none;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--ai-line, #e7d3a0);
+  color: var(--brand-ink, #7a1a12);
+  font-size: 12px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+}
+.tt2-btn-demo {
+  border-color: var(--success, #147a70);
+  background: var(--success-soft, #e8f3f0);
+  color: var(--success, #147a70);
+}
+.tt2-shortcut-row {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tt2-shortcut-pill {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line-soft, #ececef);
+}
+.tt2-shortcut-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text, #2b2422);
+}
+.tt2-shortcut-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-2, #6b5d57);
+}

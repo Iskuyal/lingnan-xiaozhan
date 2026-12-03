@@ -180,6 +180,33 @@ export function buildStudyInviteText(week: number, participantCount: number, gri
   ].join('\n');
 }
 
+/** 统计某教学周周六/周日的去重课程数，在 30 位周一至周五口令之外诚实提示周末课。 */
+export function countWeekendCourses(courses: Course[], week: number): number {
+  const safeWeek = clampWeek(week);
+  const inWeek = coursesForWeek(courses, safeWeek);
+  const names = new Set<string>();
+  for (const course of inWeek) {
+    if (course.weekday === 6 || course.weekday === 7) {
+      names.add(course.name.trim() || course.id);
+    }
+  }
+  return names.size;
+}
+
+/** 提取首个共同空档文案，供一键跳转到专注计时页作为主题预填。 */
+export function firstFreeSlotTopic(grid: CommonFreeGrid, participantCount: number): string {
+  for (let weekday = 1; weekday <= 5; weekday += 1) {
+    for (const row of grid.rows) {
+      const cell = row.cells[weekday - 1];
+      if (cell !== undefined && cell.free) {
+        const prefix = participantCount > 1 ? `${participantCount}人` : '';
+        return `${TOOL_WEEKDAYS[weekday - 1]} ${row.label} 节${prefix}共同空档约自习`;
+      }
+    }
+  }
+  return '共同空档约自习';
+}
+
 /** 解析课表里的学分字符串（如 "4.0"、"3.5学分"），无效或 <= 0 返回 null。 */
 export function parseCredits(raw: string): number | null {
   if (typeof raw !== 'string') return null;

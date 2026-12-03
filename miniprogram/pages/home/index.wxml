@@ -11,6 +11,10 @@
     </view>
   </view>
 
+  <view wx:if="{{demoMode}}" id="home-demo-banner" class="home-demo-banner" hover-class="pressed" bindtap="openTimetable">
+    <text>当前展示本机演示课表（未写入云端）· 点此前往课表管理或退出</text>
+  </view>
+
   <view wx:if="{{hero.mode === 'class'}}" id="hero-card" class="u2-hero home-hero" hover-class="pressed" data-id="{{hero.key}}" bindtap="openCourse" aria-label="{{hero.label}}{{hero.title}}">
     <view class="u2-hero-top">
       <text class="u2-hero-label">{{hero.label}}</text>
@@ -87,10 +91,11 @@
         class="home-triage-input"
         value="{{triageText}}"
         maxlength="120"
+        cursor-spacing="24"
         confirm-type="search"
         bindinput="onTriageInput"
         bindconfirm="onTriageSubmit"
-        placeholder="明天调课 / 专升本报名 / 找失物…"
+        placeholder="明天调课 / 专升本报名 / 约自习与绩点…"
       />
       <button id="triage-go" class="home-triage-go" hover-class="pressed" bindtap="onTriageSubmit">直达</button>
     </view>

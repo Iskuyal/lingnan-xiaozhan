@@ -7,7 +7,7 @@
  */
 import { Course } from '../timetable/types';
 import { TimetableSettings } from '../timetable/settings';
-import { addDays, weekIndexOf, weekdayOf } from '../timetable/semester';
+import { addDays, weekDates, weekIndexOf, weekdayOf } from '../timetable/semester';
 import { WEEKDAY_SHORT, occursInWeek } from '../timetable/view';
 import { colorIndexFor } from '../timetable/palette';
 import { StudyPlan, formatCheckInTime, planCheckInSummary } from '../goals/plan';
@@ -76,6 +76,8 @@ export interface TimetablePosterData {
   dateRange: string;
   courseCount: number;
   planCount: number;
+  weekendCourseCount: number;
+  weekendNote: string;
   headline: string;
   subline: string;
   rows: PosterGridRow[];
@@ -165,8 +167,18 @@ export function buildTimetablePosterData(input: {
   const detectedWeek = weekIndexOf(input.settings, input.today);
   const week = typeof input.week === 'number' && input.week >= 1 ? input.week : (detectedWeek ?? 1);
   const weekKnown = typeof input.week === 'number' ? true : detectedWeek !== null;
+  const computedDates = weekKnown ? weekDates(input.settings, week) : null;
+  const rangeStart = computedDates !== null ? computedDates.start : monday;
+  const rangeEnd = computedDates !== null ? computedDates.end : sunday;
   const activeCourses = input.courses.filter((course) => (weekKnown ? occursInWeek(course, week) : true));
   const uniqueNames = new Set(activeCourses.map((course) => course.name));
+  const weekendNames = new Set(
+    activeCourses.filter((course) => course.weekday === 6 || course.weekday === 7).map((course) => course.name),
+  );
+  const weekendCourseCount = weekendNames.size;
+  const weekendNote = weekendCourseCount > 0
+    ? `壁纸网格展示周一至周五；本周另有 ${weekendCourseCount} 门周末课，可在课表页查看完整七天。`
+    : '';
   const planBlocks = input.plan !== null ? input.plan.blocks : [];
   const checkIns = input.plan?.checkIns ?? {};
 
@@ -207,9 +219,11 @@ export function buildTimetablePosterData(input: {
   const planCount = planBlocks.length;
   return {
     weekLabel,
-    dateRange: `${monday} — ${shortDate(sunday)}`,
+    dateRange: `${rangeStart} — ${shortDate(rangeEnd)}`,
     courseCount,
     planCount,
+    weekendCourseCount,
+    weekendNote,
     headline: courseCount === 0 ? '还没有导入本周课程' : `本周共 ${courseCount} 门课`,
     subline: planCount > 0
       ? `数据来自本机已导入课表 · 含 ${planCount} 段备考安排`

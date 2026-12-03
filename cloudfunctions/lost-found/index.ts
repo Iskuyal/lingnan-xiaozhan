@@ -11,7 +11,7 @@ import * as claims from './claims';
 import * as matches from './matches';
 import * as writes from './writes';
 import { AccessGate, createGate, guard } from './access';
-import { ModerationGate, WechatSecurityApi } from './moderation';
+import { ModerationGate, WechatSecurityApi, createThirdPartyApi } from './moderation';
 import { draftCloudPath, isOwnDraftFile } from './drafts';
 import { record } from './audit';
 
@@ -67,6 +67,18 @@ function currentGate(): AccessGate {
  * `msgSecCheck` 会返回 -501001，此处按 `internal` 拒绝——那是调用方式不对，不是内容干净。
  */
 function moderationGate(): ModerationGate {
+  const env = typeof process !== 'undefined' && process.env !== undefined ? process.env : {};
+  if (env.LOST_FOUND_SAFETY_PROVIDER === 'openai') {
+    const rawTimeout = Number(env.LOST_FOUND_SAFETY_TIMEOUT_MS);
+    const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout >= 1000 ? Math.min(rawTimeout, 15000) : 12000;
+    const api = createThirdPartyApi({
+      baseUrl: env.LOST_FOUND_SAFETY_BASE_URL ?? '',
+      apiKey: env.LOST_FOUND_SAFETY_API_KEY ?? '',
+      model: env.LOST_FOUND_SAFETY_MODEL ?? '',
+      timeoutMs,
+    });
+    return { api, timeoutMs };
+  }
   const openapi = (cloud as unknown as { openapi?: { security?: Partial<WechatSecurityApi> } }).openapi;
   const security = openapi === undefined ? undefined : openapi.security;
   if (security === undefined || typeof security.msgSecCheck !== 'function') return { api: undefined };

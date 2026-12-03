@@ -1,5 +1,6 @@
 /* 首页（设计图 01 / 53 / 36）：日期角标、下一节课卡片、四个快捷入口、今日时间线。 */
 .home-hero { margin-top:4px; text-align:left; }
+.home-demo-banner { margin: 6px 0 8px; padding: 8px 12px; border-radius: var(--r-control, 20rpx); background: var(--ai-soft, #fbf4e2); border: 1px solid var(--ai-line, #e7d3a0); color: var(--ai, #a67f1c); font-size: 11px; line-height: 1.5; }
 .home-notice { margin-top:14px; text-align:left; }
 .home-notice-copy { margin-top:6px; }
 .home-notice-button { margin-top:12px; }

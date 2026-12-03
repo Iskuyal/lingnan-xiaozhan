@@ -30,6 +30,13 @@
     </view>
   </view>
 
+  <view class="poster-week-bar" wx:if="{{mode === 'timetable'}}">
+    <view id="poster-prev-week" class="poster-week-btn {{week <= 1 ? 'poster-week-btn-off' : ''}}" hover-class="pressed" bindtap="onPrevWeek">上一周</view>
+    <view class="poster-week-label u2-num">第 {{week}} / {{totalWeeks}} 周课表</view>
+    <view id="poster-next-week" class="poster-week-btn {{week >= totalWeeks ? 'poster-week-btn-off' : ''}}" hover-class="pressed" bindtap="onNextWeek">下一周</view>
+  </view>
+
+  <view class="poster-demo-note" wx:if="{{demoMode && mode === 'timetable'}}">当前使用本机示例课表预览，不会写入云端；导入真实课表后自动替换。</view>
   <view class="u2-notice u2-notice-info poster-gap" wx:if="{{loadError !== ''}}">{{loadError}}</view>
 
   <!-- 实时视觉预览：与隐藏 Canvas 2D 绘制同源数据与配色 -->
@@ -66,6 +73,7 @@
             </view>
           </block>
         </view>
+        <view class="poster-weekend-note" wx:if="{{timetableData.weekendNote !== ''}}">{{timetableData.weekendNote}}</view>
       </view>
 
       <view class="poster-foot">
