@@ -61,6 +61,8 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
+- [体验丰满化升级（首页 AI 分诊、专注计时器与 Canvas 海报，01–03 屏已于 2026-12-03 定稿并实现）](experience-upgrade-2026-12/README.md)
+
 - [学习计划本机打卡（ADR-0005 增补，01 屏已于 2026-12-03 定稿并实现）](study-plan-checkin-2026-12/README.md)
 
 - [国赛 AI 升级提案（失物 AI 闭环与可信看板，01–04 屏已定稿 2026-11-28）](national-ai-upgrade-2026-11/README.md)

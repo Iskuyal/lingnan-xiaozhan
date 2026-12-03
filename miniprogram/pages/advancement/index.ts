@@ -246,10 +246,18 @@ Page({
    * 新问题、重新提问、取消都会让它加一，因此过期回答不会落到新问题下面。
    */
   requestToken: 0,
-  onLoad() {
-    // 进入页面先即时展示本地官方原文示例（0 次付费 AI 调用、0 额度消耗），
+  onLoad(query: { q?: string } = {}) {
+    let prefill = '';
+    if (query && typeof query.q === 'string' && query.q.trim() !== '') {
+      try {
+        prefill = decodeURIComponent(query.q).trim().slice(0, 120);
+      } catch {
+        prefill = query.q.trim().slice(0, 120);
+      }
+    }
+    // 进入页面先即时展示本地官方原文示例或预填问题（0 次付费 AI 调用、0 额度消耗），
     // 用户点击「用 AI 依据原文解释」、点示例胶囊或主动提问后才发起模型解释。
-    this.ask('2026年广东普通专升本什么时候网上预报名？', { autoModel: false });
+    this.ask(prefill !== '' ? prefill : '2026年广东普通专升本什么时候网上预报名？', { autoModel: false });
   },
   onInput(event: InputEvent) {
     this.setData({ question: event.detail.value });

@@ -70,10 +70,49 @@
       <view class="u2-quick-icon"><image class="u2-quick-img" src="/assets/ui-v2/v2-goal.svg" /></view>
       <text>目标日</text>
     </button>
-    <button id="news-entry" class="u2-quick-item" hover-class="pressed" bindtap="openNews" aria-label="校园资讯">
-      <view class="u2-quick-icon"><image class="u2-quick-img" src="/assets/ui-v2/v2-news.svg" /></view>
-      <text>校园资讯</text>
+    <button id="poster-entry" class="u2-quick-item" hover-class="pressed" bindtap="openPoster" aria-label="生成课表壁纸">
+      <view class="u2-quick-icon"><image class="u2-quick-img" src="/assets/ui-v2/v2-calendar.svg" /></view>
+      <text>课表壁纸</text>
     </button>
+  </view>
+
+  <view id="ai-triage-card" class="home-triage">
+    <view class="home-triage-head">
+      <text class="home-triage-title">问岭南 · AI 场景直达</text>
+      <text class="home-triage-badge">本机分诊 · 0 额度</text>
+    </view>
+    <view class="home-triage-row">
+      <input
+        id="triage-input"
+        class="home-triage-input"
+        value="{{triageText}}"
+        maxlength="120"
+        confirm-type="search"
+        bindinput="onTriageInput"
+        bindconfirm="onTriageSubmit"
+        placeholder="明天调课 / 专升本报名 / 找失物…"
+      />
+      <button id="triage-go" class="home-triage-go" hover-class="pressed" bindtap="onTriageSubmit">直达</button>
+    </view>
+    <view class="home-triage-chips">
+      <view
+        wx:for="{{triageScenarios}}"
+        wx:key="key"
+        class="home-triage-chip"
+        hover-class="pressed"
+        data-target="{{item.key}}"
+        bindtap="onTriageScenario"
+      >{{item.label}}</view>
+    </view>
+    <view class="home-triage-hint">仅在本机匹配校园模块并带入原话，进入后再决定是否调用 AI。</view>
+  </view>
+
+  <view wx:if="{{upcomingGoal.hasGoal}}" id="home-goal-alert" class="home-alert" hover-class="pressed" bindtap="openGoals">
+    <view class="home-alert-main">
+      <view class="home-alert-title">{{upcomingGoal.name}} · 目标日临近</view>
+      <view class="home-alert-sub">{{upcomingGoal.date}}{{upcomingGoal.linkedPlan ? ' · 已关联本周备考计划' : ' · 点击管理目标日'}}</view>
+    </view>
+    <view class="home-alert-days">{{upcomingGoal.badge}}</view>
   </view>
 
   <block wx:if="{{brief.rows.length > 0}}">
@@ -105,16 +144,25 @@
 
   <block wx:if="{{planStrip.hasPlan}}">
     <view class="u2-section">
-      <view class="u2-section-title">继续计划</view>
-      <view class="u2-section-note">本机保存</view>
+      <view class="u2-section-title">本周学习计划</view>
+      <view class="u2-text-link" bindtap="openPlan">全部 {{planStrip.totalCount}} 段 →</view>
     </view>
-    <view id="plan-entry" class="u2-strip" hover-class="pressed" bindtap="openPlan">
-      <view class="u2-strip-mark"></view>
-      <view class="u2-strip-main">
-        <view class="u2-row-title">{{planStrip.title}}</view>
-        <view class="u2-row-sub">{{planStrip.meta}}</view>
+    <view id="plan-entry" class="home-plan-card">
+      <view class="home-plan-meta" hover-class="pressed" bindtap="openPlan">
+        <text>{{planStrip.title}} · 本机打卡进度</text>
+        <text class="home-plan-strong">{{planStrip.meta}}</text>
       </view>
-      <view class="u2-text-link">查看</view>
+      <view class="home-plan-track">
+        <view class="home-plan-fill" style="width: {{planStrip.percent}}%;"></view>
+      </view>
+      <view class="home-plan-next">
+        <view class="home-plan-next-main" hover-class="pressed" bindtap="openPlan">
+          <view class="home-plan-next-title">{{planStrip.nextTitle}}</view>
+          <view class="home-plan-next-sub" wx:if="{{planStrip.nextSub !== ''}}">{{planStrip.nextSub}}</view>
+        </view>
+        <button wx:if="{{!planStrip.allDone}}" id="home-start-focus" class="home-plan-btn" hover-class="pressed" bindtap="openFocus">开始专注</button>
+        <button wx:else id="home-open-poster" class="home-plan-btn home-plan-btn-ok" hover-class="pressed" bindtap="openPoster">生成海报</button>
+      </view>
     </view>
   </block>
 

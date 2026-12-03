@@ -1,16 +1,22 @@
-import { loadGoals } from '../../services/goals/index';
-import { loadPlan } from '../../services/goals/plan';
+import { loadGoals, nearestGoal } from '../../services/goals/index';
+import { loadPlan, planCheckInSummary } from '../../services/goals/plan';
 import { shanghaiToday } from '../../services/dates/index';
 import { Course } from '../../services/timetable/types';
 import { TimetableSettings, emptySettings, loadSettings } from '../../services/timetable/settings';
 import { listCourses } from '../../services/timetable/index';
 import { TodayBrief, TimelineRow, buildTodayBrief } from '../../services/timetable/brief';
+import { WEEKDAY_SHORT } from '../../services/timetable/view';
 import { openTimetable, openUiTab } from '../../ui/navigation';
 import { homeShare } from '../../services/share';
+import { TRIAGE_SCENARIOS, TriageTarget, classifyTriage, triageRouteUrl } from '../../services/triage';
 
 /** 只声明页面用到的事件字段，避免依赖 typings 内部结构。 */
 interface TapEvent {
-  currentTarget: { dataset: { id?: string; route?: string } };
+  currentTarget: { dataset: { id?: string; route?: string; target?: string } };
+}
+
+interface InputEvent {
+  detail: { value: string };
 }
 
 type LoadState = 'loading' | 'ready' | 'error';
@@ -40,6 +46,21 @@ interface PlanStrip {
   hasPlan: boolean;
   title: string;
   meta: string;
+  doneCount: number;
+  totalCount: number;
+  percent: number;
+  allDone: boolean;
+  nextBlockId: string;
+  nextTitle: string;
+  nextSub: string;
+}
+
+interface UpcomingGoalStrip {
+  hasGoal: boolean;
+  name: string;
+  date: string;
+  badge: string;
+  linkedPlan: boolean;
 }
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -146,7 +167,21 @@ Page({
     hero: buildHero({ state: 'loading', brief: emptyBrief(emptySettings(), '2026-01-01', 0), courses: [], settings: emptySettings(), hasTimes: false }),
     dateTile: { month: 'JAN', day: '1' },
     greetLine: '把今天安排好。',
-    planStrip: { hasPlan: false, title: '', meta: '' } as PlanStrip,
+    triageText: '',
+    triageScenarios: TRIAGE_SCENARIOS,
+    upcomingGoal: { hasGoal: false, name: '', date: '', badge: '', linkedPlan: false } as UpcomingGoalStrip,
+    planStrip: {
+      hasPlan: false,
+      title: '',
+      meta: '',
+      doneCount: 0,
+      totalCount: 0,
+      percent: 0,
+      allDone: false,
+      nextBlockId: '',
+      nextTitle: '',
+      nextSub: '',
+    } as PlanStrip,
   },
   /** 测试可注入固定时刻，避免「今天」随真实时钟漂移。 */
   fixedToday: '',
@@ -156,6 +191,8 @@ Page({
     const clock = Number(query.clock);
     this.fixedClock = typeof query.clock === 'string' && Number.isFinite(clock) ? clock : -1;
     this.setData({ dateTile: dateTileOf(this.todayText()) });
+    this.loadPlanStrip();
+    this.loadUpcomingGoal();
     return this.loadToday();
   },
   /**
@@ -165,6 +202,7 @@ Page({
   onShow() {
     this.setData({ dateTile: dateTileOf(this.todayText()) });
     this.loadPlanStrip();
+    this.loadUpcomingGoal();
     return this.loadToday();
   },
   todayText(): string {
@@ -207,19 +245,96 @@ Page({
         });
       });
   },
+  loadUpcomingGoal() {
+    const today = this.todayText();
+    const parts = today.split('-').map(Number);
+    const nowMs = parts.length === 3 && parts.every(Number.isFinite)
+      ? Date.UTC(parts[0], parts[1] - 1, parts[2]) + 4 * 60 * 60 * 1000
+      : Date.now();
+    const row = nearestGoal(loadGoals(), nowMs);
+    if (row === null) {
+      this.setData({ upcomingGoal: { hasGoal: false, name: '', date: '', badge: '', linkedPlan: false } });
+      return;
+    }
+    const plan = loadPlan();
+    const linkedPlan = plan !== null && (plan.goalId === row.id || (plan.goalName === row.name && plan.goalDate === row.date));
+    this.setData({
+      upcomingGoal: {
+        hasGoal: true,
+        name: row.name,
+        date: row.date,
+        badge: row.kind === 'today' ? '就在今天' : `还剩 ${row.days} 天`,
+        linkedPlan,
+      },
+    });
+  },
   loadPlanStrip() {
     const plan = loadPlan();
     if (plan === null) {
-      this.setData({ planStrip: { hasPlan: false, title: '', meta: '' } });
+      this.setData({
+        planStrip: {
+          hasPlan: false, title: '', meta: '', doneCount: 0, totalCount: 0,
+          percent: 0, allDone: false, nextBlockId: '', nextTitle: '', nextSub: '',
+        },
+      });
       return;
     }
+    const summary = planCheckInSummary(plan);
+    const checkIns = plan.checkIns ?? {};
+    const pending = plan.blocks.find((block) => !(typeof checkIns[block.id] === 'number' && checkIns[block.id] > 0));
+    const nextBlock = pending ?? plan.blocks[0];
     this.setData({
       planStrip: {
         hasPlan: true,
         title: plan.goalName,
-        meta: `${plan.blocks.length} 段 · 共 ${plan.totalMinutes} 分钟 · 本机保存`,
+        meta: `${summary.doneCount} / ${summary.totalCount} 段 · ${summary.percent}%`,
+        doneCount: summary.doneCount,
+        totalCount: summary.totalCount,
+        percent: summary.percent,
+        allDone: summary.allDone,
+        nextBlockId: nextBlock ? nextBlock.id : '',
+        nextTitle: summary.allDone
+          ? '本周计划已全部打卡'
+          : (nextBlock ? `待完成：${nextBlock.topic}` : '继续本周备考计划'),
+        nextSub: summary.allDone
+          ? `共完成 ${summary.doneMinutes} 分钟 · 可生成成就海报`
+          : (nextBlock ? `周${WEEKDAY_SHORT[nextBlock.weekday - 1] ?? ''} 第 ${nextBlock.startSection}–${nextBlock.endSection} 节空档 · ${nextBlock.minutes} 分钟` : ''),
       },
     });
+  },
+  onTriageInput(event: InputEvent) {
+    this.setData({ triageText: event.detail.value.slice(0, 120) });
+  },
+  onTriageSubmit() {
+    const decision = classifyTriage(this.data.triageText);
+    this.setData({ triageText: '' });
+    if (decision.target === 'timetable') {
+      return openTimetable(decision.prefill === '' ? { kind: 'assistant' } : { kind: 'assistant', text: decision.prefill }).catch(() => {
+        wx.showToast({ title: '课表页暂时打不开，稍后再试', icon: 'none' });
+      });
+    }
+    wx.navigateTo({ url: triageRouteUrl(decision) });
+    return Promise.resolve();
+  },
+  onTriageScenario(event: TapEvent) {
+    const target = event.currentTarget.dataset.target as TriageTarget | undefined;
+    if (!target) return;
+    if (target === 'timetable') {
+      return this.askTimetable();
+    }
+    const found = TRIAGE_SCENARIOS.find((item) => item.key === target);
+    if (found) wx.navigateTo({ url: found.route });
+    return Promise.resolve();
+  },
+  openFocus() {
+    const blockId = this.data.planStrip.nextBlockId;
+    const url = blockId !== ''
+      ? `/pages/study/focus/index?blockId=${encodeURIComponent(blockId)}`
+      : '/pages/study/focus/index';
+    wx.navigateTo({ url });
+  },
+  openPoster() {
+    wx.navigateTo({ url: '/pages/poster/index?mode=timetable' });
   },
   retryToday() {
     return this.loadToday();

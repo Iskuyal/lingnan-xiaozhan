@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学习页升级与沉浸专注计时器 · 待评审设计图</title>
+  <link rel="stylesheet" href="_tokens.css">
+  <link rel="stylesheet" href="_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">待评审设计图 · 02 学习页升级与沉浸专注计时器 · 尚未改代码</div>
+
+  <div class="state-sep">
+    <span>状态 A · 学习聚合页活力升级</span>
+    <small>pages/study/index</small>
+  </div>
+
+  <div class="app">
+    <header class="nav">
+      <div class="nav-title">学习</div>
+      <div class="capsule"><span>···</span><span class="capsule-sep"></span><span>◎</span></div>
+    </header>
+
+    <main class="content">
+      <h1 class="greet">学习，也有好安排。</h1>
+      <p class="lead">目标、专注计时与每周打卡进度，一目了然。</p>
+
+      <section class="hero">
+        <div class="hero-top">
+          <span>英语四级 · 最近目标日</span>
+          <span class="hero-pill">12 月 13 日</span>
+        </div>
+        <div class="hero-time">10 天后</div>
+        <div class="hero-meta">本周已完成 2 / 3 段 · 本周累计专注 90 分钟</div>
+        <div class="hero-bar">
+          <div class="hero-bar-fill" style="width: 67%;"></div>
+        </div>
+        <div class="hero-foot">
+          <span>下一段：周五 · 整套模拟与错题</span>
+          <span>进入计划 →</span>
+        </div>
+      </section>
+
+      <div class="tile-grid">
+        <div class="tile tile-brand">
+          <div class="tile-icon">⏱</div>
+          <div class="tile-title">专注计时器</div>
+          <div class="tile-sub">绑定计划段计时，结束一键本机打卡</div>
+        </div>
+        <div class="tile tile-gold">
+          <div class="tile-icon">图</div>
+          <div class="tile-title">备考成就海报</div>
+          <div class="tile-sub">Canvas 2D 生成本周打卡与课表长图</div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <span class="sec-title">全部学习工具</span>
+      </div>
+
+      <div class="list-card">
+        <div class="list-row">
+          <div class="list-ic">目</div>
+          <div class="list-main">
+            <div class="list-title">目标日与学习计划</div>
+            <div class="list-sub">本周 3 段安排 · 已完成 2 段</div>
+          </div>
+          <span class="chev">›</span>
+        </div>
+        <div class="list-row">
+          <div class="list-ic">辩</div>
+          <div class="list-main">
+            <div class="list-title">项目讲解与答辩练习</div>
+            <div class="list-sub">三轮练习，一次复盘</div>
+          </div>
+          <span class="chev">›</span>
+        </div>
+        <div class="list-row">
+          <div class="list-ic">升</div>
+          <div class="list-main">
+            <div class="list-title">升学与实习问答</div>
+            <div class="list-sub">依据已收录的官方原文</div>
+          </div>
+          <span class="chev">›</span>
+        </div>
+        <div class="list-row">
+          <div class="list-ic">体</div>
+          <div class="list-main">
+            <div class="list-title">体测估算</div>
+            <div class="list-sub">国家标准参考 · 本机计算</div>
+          </div>
+          <span class="chev">›</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="state-sep">
+    <span>状态 B · 沉浸式学习专注计时器</span>
+    <small>pages/study/focus/index</small>
+  </div>
+
+  <div class="app">
+    <header class="nav">
+      <div class="nav-back">‹</div>
+      <div class="nav-title">学习专注计时</div>
+      <div class="capsule"><span>···</span><span class="capsule-sep"></span><span>◎</span></div>
+    </header>
+
+    <main class="content">
+      <div class="focus-wrap">
+        <div class="focus-bind">绑定计划：英语四级 · 整套模拟与错题 · 45 分钟</div>
+
+        <div class="ring-outer">
+          <div class="ring-inner">
+            <span class="ring-state">专注进行中</span>
+            <div class="ring-clock">31:30</div>
+            <span class="ring-sub">已专注 13 分钟 · 屏幕常亮</span>
+          </div>
+        </div>
+
+        <div class="preset-row">
+          <div class="preset-btn">25 分钟</div>
+          <div class="preset-btn on">45 分钟</div>
+          <div class="preset-btn">60 分钟</div>
+        </div>
+
+        <div class="btn-primary">暂停专注</div>
+        <div class="btn-ok">完成本次专注并打卡这段计划</div>
+        <div class="btn-secondary">重置计时</div>
+
+        <div class="stat-3">
+          <div class="stat-box">
+            <div class="stat-num">45</div>
+            <div class="stat-cap">今日专注分</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num ok">135</div>
+            <div class="stat-cap">本周累计分</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num">2/3</div>
+            <div class="stat-cap">计划已完成</div>
+          </div>
+        </div>
+      </div>
+
+      <p class="foot-note">专注时长与打卡记录全部保存在本机，不上传云端，不消耗 AI 额度。</p>
+    </main>
+  </div>
+</body>
+</html>

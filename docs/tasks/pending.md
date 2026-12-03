@@ -4,7 +4,7 @@
 
 **本轮已完成（已推送 `origin/main` 并部署回读云端）**：
 
-- **代码收口与加固（`main@0ac915b` 及本机打卡定稿实现）**：补全 11 页微信原生分享与部门详情可信条；补入失物招领岭南真实楼宇、深链轨迹自动加载、照片 1MB 预压缩、100 条分批读取及候选公开摘要；升学 `onLoad` 改为零云调用本地原文示例；AI 记账闸门支持在途短等与审核扩展参数；AI 可信看板补齐 8 项能力；[学习计划本机打卡](../design/study-plan-checkin-2026-12/README.md)已定稿并按 TDD 落地（同步 ADR-0005 增补，0 云端写入、0 AI 调用）；修复 `verify-lost-found-phase3.cjs` 跨月日期缺陷。
+- **代码收口与三屏体验升级（`main@0ac915b`、`9d56a80` 及本轮三屏实现）**：补全 11 页微信原生分享与部门详情可信条；补入失物招领岭南真实楼宇、深链轨迹自动加载、照片 1MB 预压缩、100 条分批读取及候选公开摘要；升学 `onLoad` 改为零云调用本地原文示例；AI 记账闸门支持在途短等与审核扩展参数；AI 可信看板补齐 8 项能力；[学习计划本机打卡](../design/study-plan-checkin-2026-12/README.md)与[三屏体验升级](../design/experience-upgrade-2026-12/README.md)（首页「问岭南」本机 AI 分诊 + 沉浸式专注计时器 + Canvas 2D 课表壁纸与备考成就海报）均已定稿并按 TDD 落地（0 新增云函数、0 付费 AI 消耗）；修复 `verify-lost-found-phase3.cjs` 跨月日期缺陷。
 - **云函数部署与回读（`cloudbase-d2gjtbbwu3575cd7b`）**：`ai`（22/22 根文件 SHA256 一致、106/106 依赖匹配）与 `lost-found`（16/16 根文件 SHA256 一致、104/104 依赖匹配）均 Active、0 漏洞、0 原生二进制文件，旧版已备份至 `artifacts/rollback-2026-12-03/`。
 - **真云只读核验与失物 AI 双链路冒烟**：`ai.transparency`、`lost-found.listPosts`、升学 `onLoad` 0 云调用均通过；`lost-found-match`（14.0s / `safety.checked=true` / `parsedKind=rerank`）与 `lost-found-draft`（19.9s / `safety.checked=true` / `discardDraftPhoto deleted=1`）真云双通，并当场修复真实视觉模型将 `sensitiveHints`/`privateTraits` 返回为字符串导致客户端静默丢失的解析缺陷。2026-12 累计 172 次 / 0.043649 元，12-03 日限额已用 2/60（余 58）。
 

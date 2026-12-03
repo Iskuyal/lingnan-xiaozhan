@@ -1,0 +1,33 @@
+/* 沉浸式学习专注计时页（设计稿 experience-upgrade-2026-12 / 02 屏，2026-12-03 定稿）。 */
+.focus-page { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+.focus-wrap { display: flex; flex-direction: column; align-items: center; padding-top: 8px; }
+.focus-bind { padding: 6px 14px; border-radius: var(--r-pill, 999rpx); background: var(--brand-soft, #fff0ef); border: 1px solid var(--brand-line, #e8a5a8); color: var(--brand-ink, #7a1a12); font-size: 12px; font-weight: 600; text-align: center; }
+.focus-bind-free { background: var(--ai-soft, #fbf4e2); border-color: var(--ai-line, #e7d3a0); color: var(--ai, #a67f1c); }
+
+.focus-ring-outer { margin-top: 22px; width: 214px; height: 214px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(196, 28, 35, 0.12); }
+.focus-ring-inner { width: 186px; height: 186px; border-radius: 50%; background: var(--surface, #ffffff); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.focus-ring-state { font-size: 12px; font-weight: 600; color: var(--brand, #c41c23); }
+.focus-ring-clock { margin-top: 4px; font-size: 42px; font-weight: 800; line-height: 1.1; color: var(--text, #2b2422); letter-spacing: 1px; }
+.focus-ring-sub { margin-top: 6px; font-size: 11px; color: var(--text-3, #746760); }
+
+.focus-presets { margin-top: 20px; width: 100%; display: flex; gap: 8px; }
+.focus-preset { flex: 1; min-height: 44px; border-radius: var(--r-control, 20rpx); border: 1px solid var(--line, #ded4cf); background: var(--surface, #ffffff); color: var(--text-2, #6b5d57); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.focus-preset-on { border-color: var(--brand, #c41c23); background: var(--brand-soft, #fff0ef); color: var(--brand, #c41c23); font-weight: 700; }
+
+.focus-cta { margin-top: 14px; width: 100%; }
+.focus-btn-ok { margin-top: 10px; width: 100%; min-height: 48px; border-radius: var(--r-card, 24rpx); border: 1px solid var(--success, #147a70); background: var(--success-soft, #e8f3f0); color: var(--success, #147a70); font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.focus-btn-sub { margin-top: 10px; width: 100%; }
+
+.focus-stats { margin-top: 16px; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.focus-stat-box { padding: 10px 6px; border-radius: var(--r-card, 24rpx); background: var(--surface, #ffffff); border: 1px solid var(--line-soft, #ececef); text-align: center; }
+.focus-stat-num { font-size: 18px; font-weight: 800; color: var(--text, #2b2422); }
+.focus-stat-ok { color: var(--success, #147a70); }
+.focus-stat-cap { margin-top: 2px; font-size: 11px; color: var(--text-2, #6b5d57); }
+
+.focus-links { margin-top: 10px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+@media (max-width: 350px) {
+  .focus-ring-outer { width: 184px; height: 184px; }
+  .focus-ring-inner { width: 158px; height: 158px; }
+  .focus-ring-clock { font-size: 36px; }
+}

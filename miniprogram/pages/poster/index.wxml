@@ -1,0 +1,123 @@
+<view class="u2-page poster-page">
+  <view class="poster-seg">
+    <view
+      id="poster-mode-timetable"
+      class="poster-seg-item {{mode === 'timetable' ? 'poster-seg-on' : ''}}"
+      hover-class="pressed"
+      data-mode="timetable"
+      bindtap="onSwitchMode"
+    >本周课表壁纸</view>
+    <view
+      id="poster-mode-achievement"
+      class="poster-seg-item {{mode === 'achievement' ? 'poster-seg-on' : ''}}"
+      hover-class="pressed"
+      data-mode="achievement"
+      bindtap="onSwitchMode"
+    >备考成就海报</view>
+  </view>
+
+  <view class="poster-themes">
+    <view
+      wx:for="{{themes}}"
+      wx:key="key"
+      class="poster-theme-pill {{themeKey === item.key ? 'poster-theme-on' : ''}}"
+      hover-class="pressed"
+      data-key="{{item.key}}"
+      bindtap="onPickTheme"
+    >
+      <view class="poster-swatch" style="background: {{item.swatch}};"></view>
+      <text>{{item.label}}</text>
+    </view>
+  </view>
+
+  <view class="u2-notice u2-notice-info poster-gap" wx:if="{{loadError !== ''}}">{{loadError}}</view>
+
+  <!-- 实时视觉预览：与隐藏 Canvas 2D 绘制同源数据与配色 -->
+  <view class="poster-frame poster-theme-{{themeKey}}">
+    <block wx:if="{{mode === 'timetable'}}">
+      <view class="poster-head" style="background: linear-gradient(135deg, {{theme.headStart}} 0%, {{theme.headEnd}} 100%);">
+        <view class="poster-brand">
+          <text>岭南小栈 · {{timetableData.weekLabel}}</text>
+          <text>{{timetableData.dateRange}}</text>
+        </view>
+        <view class="poster-title">{{timetableData.headline}}</view>
+        <view class="poster-sub">{{timetableData.subline}}</view>
+      </view>
+
+      <view class="poster-body" style="background: {{theme.bodyBg}};">
+        <view class="poster-grid">
+          <view></view>
+          <view class="poster-mg-head">周一</view>
+          <view class="poster-mg-head">周二</view>
+          <view class="poster-mg-head">周三</view>
+          <view class="poster-mg-head">周四</view>
+          <view class="poster-mg-head">周五</view>
+
+          <block wx:for="{{timetableData.rows}}" wx:key="label" wx:for-item="row">
+            <view class="poster-mg-side">{{row.label}}</view>
+            <view
+              wx:for="{{row.cells}}"
+              wx:key="index"
+              wx:for-item="cell"
+              class="poster-mg-cell poster-tone-{{cell.tone}}"
+            >
+              <view class="poster-cell-title" wx:if="{{cell.title !== ''}}">{{cell.title}}</view>
+              <view class="poster-cell-sub" wx:if="{{cell.sub !== ''}}">{{cell.sub}}</view>
+            </view>
+          </block>
+        </view>
+      </view>
+
+      <view class="poster-foot">
+        <text>本机 Canvas 2D 绘制 · 不上传个人课表</text>
+        <text class="poster-foot-tag">学生参赛作品</text>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="poster-head" style="background: linear-gradient(135deg, {{theme.headStart}} 0%, {{theme.headEnd}} 100%);">
+        <view class="poster-brand">
+          <text>岭南小栈 · 本周学习战报</text>
+          <text>{{achievementData.dateLabel}}</text>
+        </view>
+        <view class="poster-achieve-row">
+          <view class="poster-achieve-main">
+            <view class="poster-title">{{achievementData.headline}}</view>
+            <view class="poster-sub">{{achievementData.subline}}</view>
+          </view>
+          <view class="poster-achieve-pct u2-num">{{achievementData.percent}}%</view>
+        </view>
+      </view>
+
+      <view class="poster-body" style="background: {{theme.bodyBg}};">
+        <block wx:if="{{achievementData.rows.length > 0}}">
+          <view class="poster-ach-item" wx:for="{{achievementData.rows}}" wx:key="id">
+            <text class="poster-ach-label">{{item.label}}</text>
+            <text class="poster-ach-stamp {{item.checked ? 'poster-ach-ok' : ''}}">{{item.stamp}}</text>
+          </view>
+        </block>
+        <view class="poster-empty" wx:else>
+          <view class="poster-empty-copy">先在学习页保存本周计划并勾选完成，即可生成专属打卡战报。</view>
+          <view class="u2-text-link" hover-class="pressed" bindtap="openPlan">去排学习计划 →</view>
+        </view>
+      </view>
+
+      <view class="poster-foot">
+        <text>仅统计本机真实打卡与专注时长</text>
+        <text class="poster-foot-tag">学生参赛作品</text>
+      </view>
+    </block>
+  </view>
+
+  <button id="poster-save" class="u2-btn u2-btn-primary poster-btn" hover-class="pressed" disabled="{{saving}}" bindtap="onSavePoster">
+    {{saving ? '正在绘制并保存…' : (mode === 'timetable' ? '保存到手机相册' : '保存成就卡到相册')}}
+  </button>
+  <button id="poster-cycle" class="u2-btn u2-btn-secondary poster-btn-sub" hover-class="pressed" bindtap="onCycleTheme">换一种配色重新绘制</button>
+
+  <view class="u2-source">
+    <view class="u2-source-line">相册权限仅在点击保存时向微信申请，拒绝授权时引导在设置中开启，不阻断页面预览。</view>
+  </view>
+
+  <!-- 隐藏高清 Canvas 2D 画布（750×1120），仅在用户点击保存时绘制并导出 PNG -->
+  <canvas type="2d" id="poster-canvas" class="poster-hidden-canvas"></canvas>
+</view>

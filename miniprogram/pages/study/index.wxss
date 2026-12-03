@@ -1,7 +1,18 @@
-/* 学习聚合页（设计图 11）：红色目标卡片 + 四个工具条目。 */
+/* 学习聚合页（设计图 11 + experience-upgrade-2026-12 / 02 屏）：红色目标卡片 + 活力双瓷砖 + 四个工具条目。 */
 .study-title { font-size:26px; }
 .study-hero { position:relative; margin-top:20px; text-align:left; }
 .study-hero-count { margin:8px 0 2px; font-size:44px; line-height:1.15; font-weight:700; letter-spacing:-1px; }
 .study-hero-unit { margin-left:8px; font-size:14px; font-weight:400; letter-spacing:0; }
-.study-hero-side { position:absolute; right:22px; top:64px; font-size:12px; opacity:.92; }
+.study-hero-meta { margin-top:4px; font-size:12px; opacity:.92; }
+.study-hero-bar { margin-top:10px; height:6px; border-radius:var(--r-pill, 999rpx); background:rgba(255,255,255,0.24); overflow:hidden; }
+.study-hero-bar-fill { height:100%; border-radius:var(--r-pill, 999rpx); background:#f7d97e; }
 .study-hero-arrow { font-size:16px; }
+
+.study-tiles { margin-top:14px; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+.study-tile { padding:14px; border-radius:var(--r-tile, 32rpx); background:var(--surface, #ffffff); border:1px solid var(--line-soft, #ececef); }
+.study-tile-brand { border-color:var(--brand-line, #e8a5a8); background:var(--brand-soft, #fff0ef); }
+.study-tile-gold { border-color:var(--ai-line, #e7d3a0); background:var(--ai-soft, #fbf4e2); }
+.study-tile-ic { width:34px; height:34px; border-radius:var(--r-control, 20rpx); background:var(--surface, #ffffff); color:var(--brand, #c41c23); font-size:14px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+.study-tile-ic-gold { color:var(--ai, #a67f1c); }
+.study-tile-title { margin-top:10px; font-size:15px; font-weight:700; color:var(--text, #2b2422); }
+.study-tile-sub { margin-top:3px; font-size:12px; line-height:1.45; color:var(--text-2, #6b5d57); }

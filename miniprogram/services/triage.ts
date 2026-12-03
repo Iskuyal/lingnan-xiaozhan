@@ -1,0 +1,131 @@
+/**
+ * 问岭南 · 纯本机 AI 场景分诊器（设计稿 experience-upgrade-2026-12 / 01 屏）。
+ *
+ * 边界：
+ * 1. 只做本机关键词分诊与页面跳转，不调用云函数、不消耗 AI 额度；
+ * 2. 带过去的原话只做输入框预填，真正发起 AI 请求仍由用户在目标页主动点击确认；
+ * 3. 失物招领分诊仅跳转到既有入口页，受控门禁仍由服务端与页面守卫决定。
+ */
+export type TriageTarget =
+  | 'timetable'
+  | 'advancement'
+  | 'departments'
+  | 'plan'
+  | 'defense'
+  | 'lost-found'
+  | 'poster'
+  | 'focus';
+
+export interface TriageDecision {
+  target: TriageTarget;
+  route: string;
+  label: string;
+  prefill: string;
+  hint: string;
+}
+
+export interface TriageScenario {
+  key: TriageTarget;
+  label: string;
+  route: string;
+}
+
+export const TRIAGE_SCENARIOS: readonly TriageScenario[] = [
+  { key: 'timetable', label: '调课与查课', route: '/pages/timetable/index' },
+  { key: 'departments', label: '学生部门问答', route: '/pages/departments/index' },
+  { key: 'advancement', label: '专升本政策', route: '/pages/advancement/index' },
+  { key: 'plan', label: '排备考计划', route: '/pages/goals/plan/index' },
+  { key: 'defense', label: '答辩陪练', route: '/pages/defense/index' },
+  { key: 'lost-found', label: '拍照找失物', route: '/pages/lost-found/index' },
+];
+
+const RULES: readonly { target: TriageTarget; route: string; label: string; pattern: RegExp }[] = [
+  {
+    target: 'poster',
+    route: '/pages/poster/index',
+    label: '生成分享海报',
+    pattern: /壁纸|海报|分享图|课表图|成就卡|战报/u,
+  },
+  {
+    target: 'focus',
+    route: '/pages/study/focus/index',
+    label: '学习专注计时',
+    pattern: /番茄钟|专注|计时|倒计时|自习计时/u,
+  },
+  {
+    target: 'lost-found',
+    route: '/pages/lost-found/index',
+    label: '失物招领',
+    pattern: /失物|招领|丢了|丢失|捡到|拾获|找东西|钥匙|校园卡|饭卡|学生证|保温杯|水杯|耳机|雨伞/u,
+  },
+  {
+    target: 'defense',
+    route: '/pages/defense/index',
+    label: '项目讲解与答辩练习',
+    pattern: /答辩|项目讲解|陪练|三轮|追问|复盘|路演/u,
+  },
+  {
+    target: 'advancement',
+    route: '/pages/advancement/index',
+    label: '升学与实习问答',
+    pattern: /专升本|插本|三二分段|升学|转段|实习|报考|预报名|缴费/u,
+  },
+  {
+    target: 'departments',
+    route: '/pages/departments/index',
+    label: '学生部门问答',
+    pattern: /团委|学生会|社团|青协|志愿者|自律委|部门|组织|招新/u,
+  },
+  {
+    target: 'plan',
+    route: '/pages/goals/plan/index',
+    label: '备考学习计划',
+    pattern: /学习计划|备考|复习|刷题|排计划|安排时间|四级|六级|目标日/u,
+  },
+  {
+    target: 'timetable',
+    route: '/pages/timetable/index',
+    label: '课表助手',
+    pattern: /调课|换教室|补课|停课|几节课|课表|上课|下课|空档|哪节|没课/u,
+  },
+];
+
+/** 按用户输入原话在本机判定目标模块；空白输入默认落到课表助手且不预填。 */
+export function classifyTriage(raw: string): TriageDecision {
+  const prefill = typeof raw === 'string' ? raw.trim().slice(0, 120) : '';
+  if (prefill === '') {
+    return {
+      target: 'timetable',
+      route: '/pages/timetable/index',
+      label: '课表助手',
+      prefill: '',
+      hint: '前往课表助手，可继续输入查课或调课问题',
+    };
+  }
+  for (const rule of RULES) {
+    if (rule.pattern.test(prefill)) {
+      return {
+        target: rule.target,
+        route: rule.route,
+        label: rule.label,
+        prefill: rule.target === 'poster' || rule.target === 'focus' ? '' : prefill,
+        hint: `已匹配到「${rule.label}」，进入后可自行确认是否调用 AI`,
+      };
+    }
+  }
+  return {
+    target: 'timetable',
+    route: '/pages/timetable/index',
+    label: '课表助手',
+    prefill,
+    hint: '已带入课表助手，可在页面内确认后再发送',
+  };
+}
+
+/** 构造带预填参数的子页 URL；无预填时返回纯路由。 */
+export function triageRouteUrl(decision: TriageDecision): string {
+  if (decision.prefill === '' || decision.target === 'timetable' || decision.target === 'lost-found' || decision.target === 'defense') {
+    return decision.route;
+  }
+  return `${decision.route}?q=${encodeURIComponent(decision.prefill)}`;
+}

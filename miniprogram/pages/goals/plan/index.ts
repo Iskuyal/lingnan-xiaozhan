@@ -127,6 +127,7 @@ interface TapEvent {
 interface Query {
   id?: string;
   today?: string;
+  q?: string;
 }
 
 interface StepView {
@@ -411,7 +412,15 @@ Page({
     });
 
     const wanted = query !== null && typeof query.id === 'string' ? query.id : '';
-    if (saved !== null && (wanted === '' || saved.goalId === wanted
+    let prefill = '';
+    if (query !== null && typeof query.q === 'string' && query.q.trim() !== '') {
+      try {
+        prefill = decodeURIComponent(query.q).trim().slice(0, 120);
+      } catch {
+        prefill = query.q.trim().slice(0, 120);
+      }
+    }
+    if (saved !== null && prefill === '' && (wanted === '' || saved.goalId === wanted
       || (!saved.goalId && goals.filter((goal) => goal.name === saved.goalName && goal.date === saved.goalDate).length === 1
         && goals.some((goal) => goal.id === wanted && goal.name === saved.goalName && goal.date === saved.goalDate)))) {
       this.showSavedPlan(saved);
@@ -425,6 +434,7 @@ Page({
         return;
       }
       this.pickGoal(goal);
+      if (prefill !== '') this.setData({ constraintText: prefill });
       return;
     }
     if (goals.length === 0) {
@@ -432,6 +442,15 @@ Page({
       this.refreshSteps();
       this.refreshScreen();
       return;
+    }
+    if (prefill !== '') {
+      const picked = goalRows(goals, now).find((row) => row.kind !== 'expired');
+      const targetGoal = picked ? findGoal(picked.id) : null;
+      if (targetGoal !== null) {
+        this.pickGoal(targetGoal);
+        this.setData({ constraintText: prefill });
+        return;
+      }
     }
     this.setData({ status: 'ready', goalPickerOpen: this.data.goalId === '' });
     this.refreshSteps();

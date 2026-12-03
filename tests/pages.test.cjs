@@ -64,7 +64,7 @@ test('首页首屏＝日期角标、下一课卡片、四个快捷入口与今�
   for (const id of ['hero-card', 'hero-unknown-times', 'hero-error', 'hero-empty', 'today-retry', 'today-timeline', 'week-link']) {
     assert.ok(wxml.includes(`id="${id}"`), `首页缺少 ${id}`);
   }
-  for (const id of ['ask-entry', 'import-entry', 'goal-entry', 'news-entry']) {
+  for (const id of ['ask-entry', 'import-entry', 'goal-entry', 'poster-entry']) {
     assert.ok(wxml.includes(`id="${id}"`), `快捷入口 ${id} 保留`);
   }
   assert.match(wxml, /wx:for="\{\{brief\.rows\}\}"/);

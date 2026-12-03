@@ -1,0 +1,251 @@
+import { shanghaiToday } from '../../../services/dates/index';
+import {
+  StudyPlan,
+  loadPlan,
+  planCheckInSummary,
+  savePlan,
+  toggleBlockCheckIn,
+} from '../../../services/goals/plan';
+import {
+  FOCUS_PRESETS,
+  focusStatsOf,
+  formatClock,
+  loadFocusHistory,
+  progressPercent,
+  recordFocusSession,
+} from '../../../services/goals/focus';
+import { focusShare } from '../../../services/share';
+
+interface Query {
+  blockId?: string;
+  today?: string;
+}
+
+interface TapEvent {
+  currentTarget: { dataset: { minutes?: number } };
+}
+
+Page({
+  data: {
+    presets: FOCUS_PRESETS,
+    durationMinutes: 45,
+    totalSeconds: 45 * 60,
+    remainingSeconds: 45 * 60,
+    clockText: '45:00',
+    ringDeg: 0,
+    elapsedMinutes: 0,
+    running: false,
+    finished: false,
+    boundBlockId: '',
+    boundLabel: '',
+    boundAlreadyChecked: false,
+    todayMinutes: 0,
+    weekMinutes: 0,
+    planProgressText: '未排计划',
+  },
+  fixedToday: '',
+  timerId: 0 as ReturnType<typeof setInterval> | 0,
+  endAtMs: 0,
+
+  onLoad(query: Query = {}) {
+    this.fixedToday = typeof query.today === 'string' ? query.today : '';
+    const wantedId = typeof query.blockId === 'string' ? query.blockId.trim() : '';
+    this.bindPlanBlock(wantedId);
+    this.refreshStats();
+  },
+
+  onShow() {
+    this.refreshStats();
+    if (this.data.running && this.endAtMs > 0) {
+      this.syncFromWallClock();
+    }
+  },
+
+  onUnload() {
+    this.stopTimer();
+  },
+
+  todayText(): string {
+    return this.fixedToday !== '' ? this.fixedToday : shanghaiToday();
+  },
+
+  bindPlanBlock(wantedId: string) {
+    const plan = loadPlan();
+    if (plan === null || plan.blocks.length === 0) {
+      this.applyDuration(45);
+      this.setData({ boundBlockId: '', boundLabel: '', boundAlreadyChecked: false });
+      return;
+    }
+    const checkIns = plan.checkIns ?? {};
+    const exact = wantedId !== '' ? plan.blocks.find((block) => block.id === wantedId) : undefined;
+    const pending = plan.blocks.find((block) => !(typeof checkIns[block.id] === 'number' && checkIns[block.id] > 0));
+    const picked = exact ?? pending;
+    if (picked === undefined) {
+      this.applyDuration(45);
+      this.setData({ boundBlockId: '', boundLabel: `${plan.goalName} · 本周计划已全部完成`, boundAlreadyChecked: true });
+      return;
+    }
+    const minutes = picked.minutes >= 15 && picked.minutes <= 180 ? picked.minutes : 45;
+    const alreadyChecked = typeof checkIns[picked.id] === 'number' && checkIns[picked.id] > 0;
+    this.applyDuration(minutes);
+    this.setData({
+      boundBlockId: picked.id,
+      boundLabel: `绑定计划：${plan.goalName} · ${picked.topic} · ${picked.minutes} 分钟`,
+      boundAlreadyChecked: alreadyChecked,
+    });
+  },
+
+  refreshStats() {
+    const stats = focusStatsOf(loadFocusHistory(), this.todayText());
+    const plan = loadPlan();
+    const summary = plan === null ? null : planCheckInSummary(plan);
+    const checked = Boolean(plan && this.data.boundBlockId && plan.checkIns && plan.checkIns[this.data.boundBlockId]);
+    this.setData({
+      todayMinutes: stats.todayMinutes,
+      weekMinutes: stats.weekMinutes,
+      planProgressText: summary === null ? '自由专注' : `${summary.doneCount}/${summary.totalCount}`,
+      boundAlreadyChecked: checked,
+    });
+  },
+
+  applyDuration(minutes: number) {
+    const safe = Number.isInteger(minutes) && minutes >= 1 && minutes <= 180 ? minutes : 45;
+    const totalSeconds = safe * 60;
+    this.setData({
+      durationMinutes: safe,
+      totalSeconds,
+      remainingSeconds: totalSeconds,
+      clockText: formatClock(totalSeconds),
+      ringDeg: 0,
+      elapsedMinutes: 0,
+      finished: false,
+    });
+  },
+
+  onPickPreset(event: TapEvent) {
+    const minutes = Number(event.currentTarget.dataset.minutes);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) return;
+    this.stopTimer();
+    this.applyDuration(minutes);
+  },
+
+  keepScreen(on: boolean) {
+    if (typeof wx !== 'undefined' && typeof wx.setKeepScreenOn === 'function') {
+      wx.setKeepScreenOn({ keepScreenOn: on });
+    }
+  },
+
+  stopTimer() {
+    if (this.timerId) {
+      clearInterval(this.timerId);
+      this.timerId = 0;
+    }
+    this.endAtMs = 0;
+    this.keepScreen(false);
+    if (this.data.running) {
+      this.setData({ running: false });
+    }
+  },
+
+  syncFromWallClock() {
+    if (!this.data.running || this.endAtMs <= 0) return;
+    const remaining = Math.max(0, Math.ceil((this.endAtMs - Date.now()) / 1000));
+    const total = this.data.totalSeconds;
+    const pct = progressPercent(total, remaining);
+    const elapsedMinutes = Math.max(0, Math.floor((total - remaining) / 60));
+    this.setData({
+      remainingSeconds: remaining,
+      clockText: formatClock(remaining),
+      ringDeg: Math.round((pct / 100) * 360),
+      elapsedMinutes,
+    });
+    if (remaining <= 0) {
+      this.onCompleteAndCheckIn();
+    }
+  },
+
+  onToggleRun() {
+    if (this.data.running) {
+      this.stopTimer();
+      return;
+    }
+    if (this.data.remainingSeconds <= 0) {
+      this.applyDuration(this.data.durationMinutes);
+    }
+    this.endAtMs = Date.now() + this.data.remainingSeconds * 1000;
+    this.keepScreen(true);
+    this.setData({ running: true, finished: false });
+    this.timerId = setInterval(() => {
+      this.syncFromWallClock();
+    }, 1000);
+  },
+
+  onReset() {
+    this.stopTimer();
+    this.applyDuration(this.data.durationMinutes);
+  },
+
+  /** 完成本次专注：写入本机专注记录，若绑定了未打卡计划段则一并勾选本机打卡。 */
+  onCompleteAndCheckIn() {
+    const elapsedSeconds = Math.max(0, this.data.totalSeconds - this.data.remainingSeconds);
+    const minutes = elapsedSeconds >= 60
+      ? Math.min(180, Math.round(elapsedSeconds / 60))
+      : Math.max(1, this.data.durationMinutes);
+    this.stopTimer();
+
+    const nowMs = Date.now();
+    try {
+      recordFocusSession({
+        date: this.todayText(),
+        minutes,
+        blockId: this.data.boundBlockId,
+        topic: this.data.boundLabel || '自由专注',
+        finishedAt: nowMs,
+      });
+    } catch (error) {
+      wx.showModal({ title: '保存失败', content: error instanceof Error ? error.message : String(error), showCancel: false });
+      return;
+    }
+
+    let checkedPlanNow = false;
+    if (this.data.boundBlockId !== '') {
+      const plan: StudyPlan | null = loadPlan();
+      if (plan !== null) {
+        const already = Boolean(plan.checkIns && plan.checkIns[this.data.boundBlockId]);
+        if (!already) {
+          const updated = toggleBlockCheckIn(plan, this.data.boundBlockId, nowMs);
+          try {
+            savePlan(updated);
+            checkedPlanNow = true;
+          } catch {
+            // 专注记录已落盘，计划打卡失败时不覆盖专注记录
+          }
+        }
+      }
+    }
+
+    this.setData({
+      remainingSeconds: 0,
+      clockText: '00:00',
+      ringDeg: 360,
+      finished: true,
+    });
+    this.refreshStats();
+    wx.showToast({
+      title: checkedPlanNow ? '已记录专注并完成打卡' : '已记录本次专注',
+      icon: 'success',
+    });
+  },
+
+  openPlan() {
+    wx.navigateTo({ url: '/pages/goals/plan/index' });
+  },
+
+  openPoster() {
+    wx.navigateTo({ url: '/pages/poster/index?mode=achievement' });
+  },
+
+  onShareAppMessage() {
+    return focusShare();
+  },
+});

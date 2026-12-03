@@ -148,3 +148,17 @@ export function lostFoundDetailShare(
     path: `/pages/lost-found/detail/index?id=${encodeURIComponent(post.postId)}`,
   };
 }
+
+export function focusShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 学习专注计时',
+    path: '/pages/study/focus/index',
+  };
+}
+
+export function posterShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 课表壁纸与备考战报',
+    path: '/pages/poster/index',
+  };
+}

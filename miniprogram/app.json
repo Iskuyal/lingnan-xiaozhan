@@ -3,6 +3,8 @@
     "pages/home/index",
     "pages/timetable/index",
     "pages/study/index",
+    "pages/study/focus/index",
+    "pages/poster/index",
     "pages/campus/index",
     "pages/campus/ai-trust/index",
     "pages/departments/index",

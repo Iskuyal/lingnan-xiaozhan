@@ -1,6 +1,6 @@
 <view class="u2-page">
   <view class="u2-h1 study-title">学习，也有好安排。</view>
-  <view class="u2-lead">目标、计划与日常练习，都在这里。</view>
+  <view class="u2-lead">目标、专注计时与每周打卡进度，一目了然。</view>
 
   <view id="study-hero" class="u2-hero study-hero" hover-class="pressed" bindtap="openHero" aria-label="{{hero.name}}">
     <view class="u2-hero-top">
@@ -9,18 +9,38 @@
     </view>
     <view wx:if="{{hero.hasGoal}}" class="study-hero-count u2-num">{{hero.days}}<text class="study-hero-unit">{{hero.unit}}</text></view>
     <view wx:else class="u2-hero-title">还没有目标日</view>
-    <view wx:if="{{plan.hasPlan}}" class="study-hero-side">{{plan.meta}}</view>
+    <view wx:if="{{plan.hasPlan || focusWeekMinutes > 0}}" class="study-hero-meta">
+      <text wx:if="{{plan.hasPlan}}">{{plan.meta}}</text>
+      <text wx:if="{{plan.hasPlan && focusWeekMinutes > 0}}"> · </text>
+      <text wx:if="{{focusWeekMinutes > 0}}">本周专注 {{focusWeekMinutes}} 分钟</text>
+    </view>
+    <view wx:if="{{plan.hasPlan}}" class="study-hero-bar">
+      <view class="study-hero-bar-fill" style="width: {{plan.percent}}%;"></view>
+    </view>
     <view class="u2-hero-foot">
-      <text>{{hero.footNote}}</text>
+      <text>{{plan.hasPlan ? plan.nextLabel : hero.footNote}}</text>
       <text class="study-hero-arrow">→</text>
     </view>
   </view>
 
-  <view class="u2-section"><view class="u2-section-title">学习工具</view></view>
+  <view class="study-tiles">
+    <view id="study-focus-tile" class="study-tile study-tile-brand" hover-class="pressed" bindtap="openFocus" aria-label="打开学习专注计时器">
+      <view class="study-tile-ic">计</view>
+      <view class="study-tile-title">专注计时器</view>
+      <view class="study-tile-sub">绑定计划段计时，结束一键本机打卡</view>
+    </view>
+    <view id="study-poster-tile" class="study-tile study-tile-gold" hover-class="pressed" bindtap="openPoster" aria-label="生成备考成就海报">
+      <view class="study-tile-ic study-tile-ic-gold">图</view>
+      <view class="study-tile-title">备考成就海报</view>
+      <view class="study-tile-sub">Canvas 2D 生成本周打卡与课表长图</view>
+    </view>
+  </view>
+
+  <view class="u2-section"><view class="u2-section-title">全部学习工具</view></view>
   <view id="study-tools" class="u2-list">
     <view class="u2-row" hover-class="pressed" data-route="/pages/goals/index" bindtap="openTool" aria-label="目标日与学习计划">
       <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-goal.svg" /></view>
-      <view class="u2-row-main"><view class="u2-row-title">目标日与学习计划</view><view class="u2-row-sub">管理目标与本周安排</view></view>
+      <view class="u2-row-main"><view class="u2-row-title">目标日与学习计划</view><view class="u2-row-sub">{{plan.hasPlan ? (plan.meta + ' · 点击管理') : '管理目标与本周安排'}}</view></view>
       <text class="u2-chev">›</text>
     </view>
     <view class="u2-row" hover-class="pressed" data-route="/pages/defense/index" bindtap="openTool" aria-label="项目讲解与答辩练习">

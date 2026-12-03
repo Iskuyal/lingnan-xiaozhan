@@ -61,6 +61,19 @@ Page({
     /** 这次失败还能不能重试：额度用完不给（重试只会再失败一次），其余阶段给。 */
     qaRetryable: false,
   },
+  onLoad(query: { q?: string } = {}) {
+    if (!query || typeof query.q !== 'string' || query.q.trim() === '') return;
+    let prefill = '';
+    try {
+      prefill = decodeURIComponent(query.q).trim().slice(0, 120);
+    } catch {
+      prefill = query.q.trim().slice(0, 120);
+    }
+    if (prefill !== '') {
+      this.openQa();
+      this.setData({ qaInput: prefill });
+    }
+  },
   /** 进入（含从详情页返回）时按票面主动展示对话框；用户关过就不再自动弹。 */
   onShow() {
     if (!this.data.qaOpen) {

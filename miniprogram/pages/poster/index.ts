@@ -1,0 +1,217 @@
+import { shanghaiToday } from '../../services/dates/index';
+import { listCourses } from '../../services/timetable/index';
+import { Course } from '../../services/timetable/types';
+import { TimetableSettings, emptySettings, loadSettings } from '../../services/timetable/settings';
+import { loadPlan } from '../../services/goals/plan';
+import { focusStatsOf, loadFocusHistory } from '../../services/goals/focus';
+import {
+  AchievementPosterData,
+  Canvas2DLike,
+  POSTER_THEMES,
+  PosterMode,
+  PosterTheme,
+  PosterThemeKey,
+  TimetablePosterData,
+  buildAchievementPosterData,
+  buildTimetablePosterData,
+  drawPosterToCanvas,
+  themeOf,
+} from '../../services/poster/index';
+import { posterShare } from '../../services/share';
+
+interface Query {
+  mode?: string;
+  theme?: string;
+  today?: string;
+}
+
+interface TapEvent {
+  currentTarget: { dataset: { mode?: string; key?: string } };
+}
+
+const CANVAS_WIDTH = 750;
+const CANVAS_HEIGHT = 1120;
+
+Page({
+  data: {
+    mode: 'timetable' as PosterMode,
+    themeKey: 'red' as PosterThemeKey,
+    theme: themeOf('red') as PosterTheme,
+    themes: POSTER_THEMES,
+    loading: true,
+    saving: false,
+    loadError: '',
+    timetableData: buildTimetablePosterData({
+      courses: [], settings: emptySettings(), plan: null, today: '2026-12-03',
+    }) as TimetablePosterData,
+    achievementData: buildAchievementPosterData({
+      plan: null, focusWeekMinutes: 0, today: '2026-12-03',
+    }) as AchievementPosterData,
+  },
+  fixedToday: '',
+  courses: [] as Course[],
+  settings: emptySettings() as TimetableSettings,
+
+  onLoad(query: Query = {}) {
+    this.fixedToday = typeof query.today === 'string' ? query.today : '';
+    const mode: PosterMode = query.mode === 'achievement' ? 'achievement' : 'timetable';
+    const themeKey: PosterThemeKey = query.theme === 'gold' || query.theme === 'navy' ? query.theme : 'red';
+    this.setData({ mode, themeKey, theme: themeOf(themeKey) });
+    return this.refreshData();
+  },
+
+  onShow() {
+    this.rebuildModels();
+  },
+
+  todayText(): string {
+    return this.fixedToday !== '' ? this.fixedToday : shanghaiToday();
+  },
+
+  rebuildModels() {
+    const today = this.todayText();
+    const plan = loadPlan();
+    const focus = focusStatsOf(loadFocusHistory(), today);
+    const timetableData = buildTimetablePosterData({
+      courses: this.courses,
+      settings: this.settings,
+      plan,
+      today,
+    });
+    const achievementData = buildAchievementPosterData({
+      plan,
+      focusWeekMinutes: focus.weekMinutes,
+      today,
+    });
+    this.setData({ timetableData, achievementData });
+  },
+
+  refreshData() {
+    this.setData({ loading: true, loadError: '' });
+    this.rebuildModels();
+    return loadSettings()
+      .then((settings) => listCourses().then((feed) => ({ settings, courses: feed.courses })))
+      .then(({ settings, courses }) => {
+        this.settings = settings;
+        this.courses = Array.isArray(courses) ? courses : [];
+        this.rebuildModels();
+        this.setData({ loading: false, loadError: '' });
+      })
+      .catch(() => {
+        this.setData({ loading: false, loadError: '课表暂未读到，当前仅显示本机计划与专注数据。' });
+      });
+  },
+
+  onSwitchMode(event: TapEvent) {
+    const mode = event.currentTarget.dataset.mode === 'achievement' ? 'achievement' : 'timetable';
+    this.setData({ mode });
+  },
+
+  onPickTheme(event: TapEvent) {
+    const raw = event.currentTarget.dataset.key;
+    const themeKey: PosterThemeKey = raw === 'gold' || raw === 'navy' ? raw : 'red';
+    this.setData({ themeKey, theme: themeOf(themeKey) });
+  },
+
+  onCycleTheme() {
+    const keys: PosterThemeKey[] = ['red', 'gold', 'navy'];
+    const idx = keys.indexOf(this.data.themeKey);
+    const next = keys[(idx + 1) % keys.length];
+    this.setData({ themeKey: next, theme: themeOf(next) });
+  },
+
+  /** 在隐藏 Canvas 2D 上绘制高清 750×1120 海报并保存到手机相册。 */
+  onSavePoster() {
+    if (this.data.saving) return;
+    this.setData({ saving: true });
+    const query = typeof wx !== 'undefined' && typeof wx.createSelectorQuery === 'function'
+      ? wx.createSelectorQuery().in(this)
+      : null;
+    if (query === null) {
+      this.setData({ saving: false });
+      wx.showToast({ title: '当前环境不支持导出海报', icon: 'none' });
+      return;
+    }
+    query.select('#poster-canvas').fields({ node: true, size: true }).exec((res: unknown) => {
+      const first = Array.isArray(res) ? (res[0] as { node?: { width: number; height: number; getContext(type: string): Canvas2DLike | null } } | null) : null;
+      const canvas = first?.node;
+      if (!canvas || typeof canvas.getContext !== 'function') {
+        this.setData({ saving: false });
+        wx.showToast({ title: '画布初始化失败，请稍后重试', icon: 'none' });
+        return;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        this.setData({ saving: false });
+        wx.showToast({ title: '画布上下文不可用', icon: 'none' });
+        return;
+      }
+      canvas.width = CANVAS_WIDTH;
+      canvas.height = CANVAS_HEIGHT;
+      drawPosterToCanvas(
+        ctx,
+        CANVAS_WIDTH,
+        CANVAS_HEIGHT,
+        this.data.mode,
+        this.data.themeKey,
+        this.data.timetableData,
+        this.data.achievementData,
+      );
+      wx.canvasToTempFilePath({
+        canvas: canvas as unknown as WechatMiniprogram.Canvas,
+        width: CANVAS_WIDTH,
+        height: CANVAS_HEIGHT,
+        destWidth: CANVAS_WIDTH,
+        destHeight: CANVAS_HEIGHT,
+        fileType: 'png',
+        success: (out) => {
+          this.saveToAlbum(out.tempFilePath);
+        },
+        fail: () => {
+          this.setData({ saving: false });
+          wx.showToast({ title: '海报导出失败，请重试', icon: 'none' });
+        },
+      });
+    });
+  },
+
+  saveToAlbum(filePath: string) {
+    wx.saveImageToPhotosAlbum({
+      filePath,
+      success: () => {
+        this.setData({ saving: false });
+        wx.showToast({ title: '已保存到手机相册', icon: 'success' });
+      },
+      fail: (err) => {
+        this.setData({ saving: false });
+        const msg = err && typeof err.errMsg === 'string' ? err.errMsg : '';
+        if (/auth|deny|authorize/i.test(msg)) {
+          wx.showModal({
+            title: '需要相册权限',
+            content: '保存海报需要允许写入相册，可在设置中开启后再保存。',
+            confirmText: '去设置',
+            success: (choice) => {
+              if (choice.confirm && typeof wx.openSetting === 'function') {
+                wx.openSetting({});
+              }
+            },
+          });
+          return;
+        }
+        wx.showToast({ title: '保存未完成，可稍后重试', icon: 'none' });
+      },
+    });
+  },
+
+  openPlan() {
+    wx.navigateTo({ url: '/pages/goals/plan/index' });
+  },
+
+  onShareAppMessage() {
+    return posterShare();
+  },
+
+  onShareTimeline() {
+    return { title: posterShare().title, query: '' };
+  },
+});
