@@ -1,60 +1,48 @@
 <view class="u2-page">
   <view class="campus-head">
-    <view class="campus-head-main">
-      <view class="u2-kicker">在岭南，发现日常</view>
-      <view class="u2-h1">校园里的事。</view>
-    </view>
-    <view class="campus-gate" aria-hidden="true"><image class="campus-gate-img" src="/assets/ui-v2/v2-gate.svg" /></view>
+    <view class="u2-h1">校园</view>
+    <view class="u2-lead">{{school.name}} · 公开资料与工具</view>
   </view>
 
-  <view class="u2-card campus-school">
-    <view class="campus-mark">岭</view>
-    <view class="campus-school-main">
-      <view class="u2-card-title">{{school.name}}</view>
-      <view class="u2-xs u2-muted">校园资料与日常工具</view>
-      <view class="u2-xs u2-muted">学生参赛作品 · 非学校官方应用</view>
-    </view>
-  </view>
-
-  <view class="u2-section"><view class="u2-section-title">先找到你需要的</view></view>
+  <!-- 2×2 均质工具矩阵：全部纯白表面，移除无语义金框与占位学校名片 -->
   <view class="campus-tools">
-    <view id="departments-entry" class="u2-card campus-tile" hover-class="pressed" data-route="/pages/departments/index" bindtap="openRoute" aria-label="学生部门">
-      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-dept.svg" /></view>
-      <view class="u2-row-title">学生部门</view>
-      <view class="u2-row-sub">认识组织，依据资料提问</view>
+    <view id="departments-entry" class="campus-tile" hover-class="pressed" data-route="/pages/departments/index" bindtap="openRoute" aria-label="学生部门">
+      <view class="campus-tile-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-dept.svg" /></view>
+      <view class="campus-tile-title">学生部门</view>
+      <view class="campus-tile-sub">组织介绍与资料问答</view>
     </view>
-    <view id="calendar-entry" class="u2-card campus-tile" hover-class="pressed" data-route="/pages/calendar/index" bindtap="openRoute" aria-label="校历与考试">
-      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-calendar.svg" /></view>
-      <view class="u2-row-title">校历与考试</view>
-      <view class="u2-row-sub">日期出处与一键设目标</view>
+    <view id="calendar-entry" class="campus-tile" hover-class="pressed" data-route="/pages/calendar/index" bindtap="openRoute" aria-label="校历与考试">
+      <view class="campus-tile-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-calendar.svg" /></view>
+      <view class="campus-tile-title">校历与考试</view>
+      <view class="campus-tile-sub">官方日期一键加目标</view>
     </view>
-    <!-- 受控第三卡片:未获授权时不渲染、不留占位 -->
+    <!-- 受控第三卡片：未获授权时不渲染、不留占位 -->
     <view
       wx:if="{{lostFoundVisible}}"
       id="lost-found-entry"
-      class="u2-card campus-tile"
+      class="campus-tile"
       hover-class="pressed"
       data-route="/pages/lost-found/index"
       bindtap="openRoute"
       aria-label="失物招领"
     >
-      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-lf-box.svg" /></view>
-      <view class="u2-row-title">失物招领</view>
-      <view class="u2-row-sub">拍照脱敏起草与信息匹配</view>
+      <view class="campus-tile-icon campus-tile-icon-neutral"><image class="u2-icon-img" src="/assets/ui-v2/v2-lf-box.svg" /></view>
+      <view class="campus-tile-title">失物招领</view>
+      <view class="campus-tile-sub">拍照起草与特征核对</view>
     </view>
-    <view id="timetable-tools-entry" class="u2-card campus-tile campus-tile-accent" hover-class="pressed" data-route="/pages/timetable/tools/index" bindtap="openRoute" aria-label="课表工具箱">
-      <view class="u2-icon campus-icon-accent"><image class="u2-icon-img" src="/assets/ui-v2/v2-book.svg" /></view>
-      <view class="u2-row-title">课表工具箱</view>
-      <view class="u2-row-sub">共同空档约自习 · 学分试算</view>
+    <view id="timetable-tools-entry" class="campus-tile" hover-class="pressed" data-route="/pages/timetable/tools/index" bindtap="openRoute" aria-label="课表工具箱">
+      <view class="campus-tile-icon campus-tile-icon-neutral"><image class="u2-icon-img" src="/assets/ui-v2/v2-calc.svg" /></view>
+      <view class="campus-tile-title">课表工具箱</view>
+      <view class="campus-tile-sub">共同空档与绩点试算</view>
     </view>
   </view>
 
   <view class="u2-section">
     <view class="u2-section-title">校园资讯</view>
-    <view id="all-news" class="u2-text-link" bindtap="openNews">全部资讯 →</view>
+    <view id="all-news" class="u2-text-link campus-sec-link" hover-class="pressed" bindtap="openNews">全部资讯 ›</view>
   </view>
 
-  <view wx:if="{{newsStatus === 'loading'}}" id="news-loading" class="u2-card u2-card-line">
+  <view wx:if="{{newsStatus === 'loading'}}" id="news-loading" class="u2-card">
     <view class="u2-card-title">正在读取最近资讯</view>
     <view class="u2-card-copy">读取完成后在这里显示官网已同步的条目。</view>
   </view>
@@ -63,7 +51,7 @@
     <view class="campus-notice-copy">{{newsError}}</view>
     <button id="news-retry" class="u2-btn u2-btn-secondary campus-notice-button" hover-class="pressed" bindtap="retryNews">重新读取</button>
   </view>
-  <view wx:elif="{{newsStatus === 'empty'}}" id="news-empty" class="u2-card u2-card-line">
+  <view wx:elif="{{newsStatus === 'empty'}}" id="news-empty" class="u2-card">
     <view class="u2-card-title">暂无资讯</view>
     <view class="u2-card-copy">云端还没有已同步的条目，同步成功后文章会出现在这里。</view>
   </view>
@@ -78,44 +66,43 @@
     >
       <view class="u2-row-main">
         <view class="u2-row-title">{{item.title}}</view>
-        <view class="u2-row-sub">{{item.date === '' ? '日期待核实' : item.date}}</view>
+        <view class="u2-row-sub u2-num">{{item.date === '' ? '日期待核实' : item.date}}</view>
       </view>
       <text class="u2-chev">›</text>
     </view>
   </view>
 
-  <view class="u2-source">
-    <view class="u2-source-line">来源：{{sourceLabel}}<text wx:if="{{syncedAtText !== ''}}"> · 最近写入 {{syncedAtText}}</text></view>
-    <view class="u2-source-line">内容由云函数从官网同步，不是实时更新；详情页可复制原文链接核对。</view>
+  <view class="u2-section"><view class="u2-section-title">来源与透明</view></view>
+  <view class="u2-list">
+    <view
+      id="ai-trust-entry"
+      class="u2-row"
+      hover-class="pressed"
+      data-route="/pages/campus/ai-trust/index"
+      bindtap="openRoute"
+      aria-label="AI 服务透明度与用量"
+    >
+      <view class="u2-icon u2-icon-ai"><image class="u2-icon-img" src="/assets/ui-v2/v2-shield.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">AI 服务透明度与用量</view>
+        <view class="u2-row-sub">月度预算上限保护与手工替代说明</view>
+      </view>
+      <text class="u2-chev">›</text>
+    </view>
   </view>
 
-  <view class="u2-section"><view class="u2-section-title">学校资料</view></view>
-  <view class="u2-card">
-    <view class="u2-body">{{school.introduction}}</view>
-    <view class="u2-source">
-      <view class="u2-source-line">资料来源：{{school.sourceLabel}}</view>
-      <view class="u2-source-line">核查于 {{school.verifiedAt}} · {{school.campuses}}</view>
+  <view class="u2-card campus-school-card">
+    <view class="u2-card-title">学校公开简介</view>
+    <view class="u2-body campus-intro">{{school.introduction}}</view>
+    <view class="campus-meta">
+      <view>资料来源：{{school.sourceLabel}}</view>
+      <view>核查于 {{school.verifiedAt}} · {{school.campuses}}</view>
     </view>
     <button id="copy-school-source" class="u2-btn u2-btn-secondary campus-copy" hover-class="pressed" bindtap="copySource">复制学校官网链接</button>
   </view>
 
-  <!--
-    只读聚合看板入口（04 屏的轻量入口）：放在校园页最底部，不与三个工具卡抢位置。
-    只读页，不消耗 AI 额度，也不含任何个人数据。
-  -->
-  <view class="u2-section"><view class="u2-section-title">关于这个应用</view></view>
-  <view
-    id="ai-trust-entry"
-    class="u2-row campus-news-row"
-    hover-class="pressed"
-    data-route="/pages/campus/ai-trust/index"
-    bindtap="openRoute"
-    aria-label="AI 服务透明度与用量"
-  >
-    <view class="u2-row-main">
-      <view class="u2-row-title">AI 服务透明度与用量</view>
-      <view class="u2-row-sub">只读聚合看板 · 月度成本熔断与降级路径</view>
-    </view>
-    <text class="u2-chev">›</text>
+  <view class="u2-source">
+    <view class="u2-source-line">资讯来源：{{sourceLabel}}<text wx:if="{{syncedAtText !== ''}}"> · 最近写入 {{syncedAtText}}</text>。</view>
+    <view class="u2-source-line">内容由官网定期同步，详情页可复制原文链接核对。学生参赛作品，非学校官方应用。</view>
   </view>
 </view>

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>06 AI 回答与用量透明 · 克制透明态</title>
+  <link rel="stylesheet" href="./_mockup.css">
+  <style>
+    .chat-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .storage-card {
+      background: var(--surface);
+      border-radius: var(--r-card);
+      padding: 18px 16px 16px;
+    }
+    .storage-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .storage-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-2);
+    }
+    .storage-month {
+      font-size: 12px;
+      color: var(--text-3);
+    }
+    .storage-num-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .storage-num {
+      font-size: 32px;
+      line-height: 1.1;
+      font-weight: 700;
+      letter-spacing: -0.8px;
+      color: var(--text);
+    }
+    .storage-cap {
+      font-size: 14px;
+      color: var(--text-2);
+    }
+    .bar-track {
+      margin-top: 14px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--canvas-2);
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--success);
+    }
+    .storage-legend {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--success-soft);
+      color: var(--success);
+      font-size: 11px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="draft-bar">待评审设计图 · 06 AI 可信来源与用量透明 · 390px 逻辑宽 · 演示内容</div>
+
+  <!-- 状态 A：升学 / 部门 / 课表问答的统一可信回答卡片 -->
+  <div class="state-sep">
+    <span>状态 A · AI 回答与原文核验</span>
+    <small>升学 / 部门 / 课表共用</small>
+  </div>
+  <section class="screen">
+    <header class="wx-top surface-nav">
+      <div class="wx-nav-row">
+        <div class="wx-nav-left">
+          <span class="wx-back">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+            学习
+          </span>
+        </div>
+        <span class="wx-nav-center">升学与实习问答</span>
+        <div class="capsule" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.7"/><circle cx="12.5" cy="8" r="1.4"/></svg>
+          <span class="capsule-sep"></span>
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.4"/><circle cx="7.5" cy="7.5" r="2.2" fill="currentColor"/></svg>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="chat-stack">
+        <div class="msg-user">专升本建档立卡考生有什么招生政策？</div>
+
+        <article class="msg-ai-card">
+          <div class="msg-ai-meta">
+            <span>依据收录原文整理</span>
+            <span class="num">2.4 秒</span>
+          </div>
+          <div class="msg-ai-body">
+            根据已收录的广东省教育考试院招生政策原文，建档立卡贫困家庭毕业生可报考单列计划的「建档立卡考生」批次，具体招生院校与专业计划以当年省招生办公布为准。
+          </div>
+
+          <!-- 修正原 #a67f1c (3.37:1 FAIL) 为 #7a5600 on #fbf6e8 (6.16:1 PASS AA)，以图标+文字双重表达 -->
+          <div class="trust-strip">
+            <div class="trust-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.2 12.2l1.8 1.9 3.8-4"/></svg>
+              <span>依据 2 份官方原文 · 已过内容安全核验</span>
+            </div>
+            <span class="trust-toggle">收起
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
+            </span>
+          </div>
+
+          <!-- 去掉框中套框，用干净的发丝线列表呈现原文出处 -->
+          <div class="cite-list">
+            <div class="cite-item">
+              <div class="cite-title">广东省 2026 年普通高校专升本招生工作规定</div>
+              <div class="cite-meta">广东省教育考试院 · 适用 2026 年 · 段落 P-04</div>
+              <div class="cite-quote">「省招生委员会在普通专升本招生中继续实施专项计划，招收原建档立卡贫困家庭高职（专科）毕业生……」</div>
+            </div>
+            <div class="cite-item">
+              <div class="cite-title">普通专升本报名条件与批次说明</div>
+              <div class="cite-meta">学校就业与升学指导专栏 · 核查于 2026-09-29</div>
+              <div class="cite-quote">「招生专业计划及报考资格审核办法以当年省级招生机构正式通知为准。」</div>
+            </div>
+          </div>
+          <div class="btn-text" style="margin-top:4px; min-height:40px; font-size:14px;">复制官方原文链接</div>
+        </article>
+
+        <!-- 降级诚实态：无出处时直接展示原文，琥珀褐 #8C4600 (6.36:1) + 三角警示符号 -->
+        <article class="msg-ai-card">
+          <div class="msg-ai-meta">
+            <span>已退回原文摘录</span>
+            <span class="num">1.8 秒</span>
+          </div>
+          <div class="msg-ai-body">
+            这条回答的日期与原文未能完全核对上，系统已拦截改写，以下直接展示已收录的官方原文供自行核对。
+          </div>
+          <div class="trust-strip warn">
+            <div class="trust-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18.5A2 2 0 0 0 3.5 21.5h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+              <span>未通过引用核对（已退回原文）· 安全已检</span>
+            </div>
+            <span class="trust-toggle">展开
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            </span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 状态 B：AI 使用说明与用量（取代原深色 SaaS 仪表盘与「工程护城河」等评委黑话） -->
+  <div class="state-sep">
+    <span>状态 B · AI 使用说明与用量</span>
+    <small>pages/campus/ai-trust/index</small>
+  </div>
+  <section class="screen">
+    <header class="wx-top surface-nav">
+      <div class="wx-nav-row">
+        <div class="wx-nav-left">
+          <span class="wx-back">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+            校园
+          </span>
+        </div>
+        <span class="wx-nav-center">AI 使用说明与用量</span>
+        <div class="capsule" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.7"/><circle cx="12.5" cy="8" r="1.4"/></svg>
+          <span class="capsule-sep"></span>
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.4"/><circle cx="7.5" cy="7.5" r="2.2" fill="currentColor"/></svg>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- 参考 Apple iCloud 储存空间条：干净、诚实、零深色炫技卡片 -->
+      <section class="storage-card">
+        <div class="storage-top">
+          <span class="storage-title">本月费用上限保护</span>
+          <span class="status-pill">运行正常</span>
+        </div>
+        <div class="storage-num-row">
+          <span class="storage-num num">¥0.04</span>
+          <span class="storage-cap num">/ 上限 ¥50.00</span>
+        </div>
+        <div class="bar-track" aria-hidden="true">
+          <div class="bar-fill" style="width: 6%;"></div>
+        </div>
+        <div class="storage-legend">
+          <span class="num">2026 年 12 月公开汇总</span>
+          <span class="num">已用 0.09%</span>
+        </div>
+      </section>
+
+      <div class="sec">
+        <h2 class="sec-title">本月汇总</h2>
+      </div>
+      <section class="group">
+        <div class="row">
+          <div class="row-main"><div class="row-title">本月调用次数</div></div>
+          <span class="row-val num">172 次</span>
+        </div>
+        <div class="row">
+          <div class="row-main"><div class="row-title">失败或拦截次数</div></div>
+          <span class="row-val num">0 次</span>
+        </div>
+        <div class="row">
+          <div class="row-main">
+            <div class="row-title">内容安全核验</div>
+            <div class="row-sub">未通过或检测不可用时自动拒绝回答</div>
+          </div>
+          <span class="row-val" style="color: var(--success); font-weight: 500;">严格开启</span>
+        </div>
+      </section>
+
+      <div class="sec">
+        <h2 class="sec-title">哪些功能用到 AI，以及手工替代方式</h2>
+      </div>
+      <section class="group">
+        <div class="row">
+          <div class="row-main">
+            <div class="row-title">部门与升学问答</div>
+            <div class="row-sub">先查收录原文再回答；无资料时直接展示原文</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-main">
+            <div class="row-title">课表截图识别与调课</div>
+            <div class="row-sub">识别后需本人核对；不可用时可导入 Excel 或手工改</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-main">
+            <div class="row-title">失物拍照起草与匹配</div>
+            <div class="row-sub">仅用公开描述排序，不裁定归属；随时可手工发布</div>
+          </div>
+        </div>
+      </section>
+
+      <div style="margin-top: 16px;">
+        <div class="btn-secondary">刷新实时汇总</div>
+      </div>
+
+      <p class="footnote">达到 ¥40.00 提醒，满 ¥50.00 自动暂停 AI 调用并保留全部手工与本机功能。本页仅展示匿名月度汇总，不含任何学生个人数据。</p>
+    </div>
+  </section>
+</body>
+</html>

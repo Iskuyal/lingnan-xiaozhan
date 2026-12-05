@@ -47,24 +47,24 @@
 /* 状态标签：有确定日期用红（可行动），不确定用中性灰或警示黄，已结束用灰。 */
 .cal-tag-live {
   flex: none;
-  background: var(--brand-soft, #fff0ef);
+  background: var(--brand-soft, #fceef0);
   color: var(--brand, #c41c23);
   font-weight: 650;
 }
 .cal-tag-warn {
   flex: none;
-  background: var(--ai-soft, #fbf4e2);
+  background: var(--ai-soft, #fbf6e8);
   color: #865e17;
 }
 .cal-tag-plain {
   flex: none;
-  background: var(--chip, #f0f1f4);
-  color: var(--text-2, #6b5d57);
+  background: var(--chip, #ebebf0);
+  color: var(--text-2, #58585e);
 }
 .cal-tag-ok {
   flex: none;
-  background: var(--success-soft, #e8f3f0);
-  color: var(--success, #147a70);
+  background: var(--success-soft, #ebf5f2);
+  color: var(--success, #146b5e);
   font-weight: 650;
 }
 /* 没有官方日期时的大字：说清是「待公布」还是「以本校为准」，不是含糊的日期位。 */
@@ -75,13 +75,13 @@
   font-weight: 650;
 }
 .cal-date-live {
-  color: var(--text, #2b2422);
+  color: var(--text, #1c1c1e);
 }
 .cal-date-warn {
   color: #865e17;
 }
 .cal-date-plain {
-  color: var(--text-2, #6b5d57);
+  color: var(--text-2, #58585e);
 }
 .cal-kv {
   margin-top: 10px;
@@ -92,10 +92,10 @@
 .cal-guard {
   margin-top: 12px;
   padding: 12px 14px;
-  border-left: 3px solid var(--control-line, #aa9990);
+  border-left: 3px solid var(--control-line, rgba(60, 60, 67, 0.26));
   border-radius: 0 10px 10px 0;
-  background: var(--canvas, #f5f6f8);
-  color: var(--text-2, #6b5d57);
+  background: var(--canvas, #f2f2f7);
+  color: var(--text-2, #58585e);
   font-size: 12px;
   line-height: 1.8;
 }
@@ -107,7 +107,7 @@
   gap: 10px;
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid var(--line-soft, #ececef);
+  border-top: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
 }
 .cal-copy {
   margin-top: 0;
@@ -126,8 +126,8 @@
   font-weight: 650;
 }
 .cal-goal-btn-ok {
-  background: var(--success-soft, #e8f3f0);
-  color: var(--success, #147a70);
+  background: var(--success-soft, #ebf5f2);
+  color: var(--success, #146b5e);
   border: 1px solid #b6dcd5;
 }
 .cal-foot {

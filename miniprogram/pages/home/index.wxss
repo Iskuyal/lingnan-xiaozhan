@@ -1,42 +1,128 @@
-/* 首页（设计图 01 / 53 / 36）：日期角标、下一节课卡片、四个快捷入口、今日时间线。 */
-.home-hero { margin-top:4px; text-align:left; }
-.home-demo-banner { margin: 6px 0 8px; padding: 8px 12px; border-radius: var(--r-control, 20rpx); background: var(--ai-soft, #fbf4e2); border: 1px solid var(--ai-line, #e7d3a0); color: var(--ai, #a67f1c); font-size: 11px; line-height: 1.5; }
-.home-notice { margin-top:14px; text-align:left; }
-.home-notice-copy { margin-top:6px; }
-.home-notice-button { margin-top:12px; }
-.home-empty { padding:30px 8px 8px; }
-.home-empty .u2-actions { margin-bottom:8px; }
-.home-empty-note { margin-top:18px; text-align:left; }
-.home-loading { margin-top:14px; }
-.u2-quick .u2-quick-item { background:transparent; border:0; }
-.u2-quick .u2-quick-item::after { border:0; }
+/* 首页（docs/design/apple-craft-2026-12 / 01 屏）：大标题工具栏、静默单行搜索栏、此刻课表卡、今日时间轴与单行目标。 */
+.home-hero { margin-top: 0; text-align: left; }
+.home-hero-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.home-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand, #c41c23); flex: none; }
 
-/* 问岭南 AI 场景分诊卡与学习打卡进度条（设计稿 experience-upgrade-2026-12 / 01 屏）。 */
-.home-triage { margin-top: 14px; padding: 14px; border-radius: var(--r-panel, 32rpx); background: var(--surface, #ffffff); border: 1px solid var(--ai-line, #e7d3a0); }
-.home-triage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.home-triage-title { font-size: 14px; font-weight: 700; color: var(--text, #2b2422); }
-.home-triage-badge { padding: 2px 8px; border-radius: var(--r-chip, 12rpx); background: var(--ai-soft, #fbf4e2); border: 1px solid var(--ai-line, #e7d3a0); color: var(--ai, #a67f1c); font-size: 11px; font-weight: 600; white-space: nowrap; }
-.home-triage-row { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
-.home-triage-input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border-radius: var(--r-control, 20rpx); background: var(--canvas, #f5f6f8); border: 1px solid var(--line, #ded4cf); color: var(--text, #2b2422); font-size: 13px; }
-.home-triage-go { flex: none; min-width: 64px; height: 44px; padding: 0 14px; border-radius: var(--r-control, 20rpx); background: var(--brand, #c41c23); color: var(--surface, #ffffff); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
-.home-triage-chips { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
-.home-triage-chip { min-height: 32px; padding: 4px 10px; border-radius: var(--r-pill, 999rpx); background: var(--ai-soft, #fbf4e2); color: #6b4f0d; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; }
-.home-triage-hint { margin-top: 8px; font-size: 11px; line-height: 1.5; color: var(--text-3, #746760); }
+.home-demo-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-control, 24rpx);
+  background: var(--ai-soft, #fbf6e8);
+  color: var(--ai, #7a5600);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
 
-.home-alert { margin-top: 12px; padding: 11px 13px; border-radius: var(--r-card, 24rpx); background: var(--brand-soft, #fff0ef); border: 1px solid var(--brand-line, #e8a5a8); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.home-alert-main { flex: 1; min-width: 0; }
-.home-alert-title { font-size: 13px; font-weight: 700; color: var(--brand-ink, #7a1a12); }
-.home-alert-sub { margin-top: 2px; font-size: 11px; color: var(--text-2, #6b5d57); }
-.home-alert-days { flex: none; padding: 3px 9px; border-radius: var(--r-pill, 999rpx); background: var(--brand, #c41c23); color: var(--surface, #ffffff); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.home-notice { margin-top: 0; text-align: left; }
+.home-notice-copy { margin-top: 6px; }
+.home-notice-button { margin-top: 12px; }
+.home-empty { padding: 32px 16px 20px; }
+.home-empty .u2-actions { margin-bottom: 8px; }
+.home-empty-note { margin-top: 16px; text-align: left; }
+.home-loading { margin-top: 0; }
+.home-sec-link { min-height: 28px; min-width: 0; padding: 0; }
 
-.home-plan-card { padding: 15px; border-radius: var(--r-panel, 32rpx); background: var(--surface, #ffffff); border: 1px solid var(--line-soft, #ececef); }
-.home-plan-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-2, #6b5d57); }
-.home-plan-strong { color: var(--success, #147a70); font-weight: 700; white-space: nowrap; }
-.home-plan-track { margin-top: 7px; height: 7px; border-radius: var(--r-pill, 999rpx); background: var(--canvas-2, #eceef1); overflow: hidden; }
-.home-plan-fill { height: 100%; border-radius: var(--r-pill, 999rpx); background: var(--success, #147a70); }
-.home-plan-next { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line-soft, #ececef); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* 静默单行搜索直达栏（44px 高度，无金边无营销徽章） */
+.home-search {
+  height: 44px;
+  margin-bottom: 16px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--r-control, 24rpx);
+  background: var(--canvas-2, #e5e5ea);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.home-search-ic {
+  width: 32px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.home-search-img { width: 17px; height: 17px; display: block; }
+.home-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  font-size: 14px;
+  color: var(--text, #1c1c1e);
+}
+.home-search-placeholder { color: var(--text-2, #58585e); }
+.home-search-go {
+  flex: none;
+  min-width: 54px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--brand, #c41c23);
+  color: var(--surface, #ffffff);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 本周学习计划卡片（零外框，克制内联专注按钮） */
+.home-plan-card {
+  padding: 16px;
+  border-radius: var(--r-card, 32rpx);
+  background: var(--surface, #ffffff);
+}
+.home-plan-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2, #58585e);
+}
+.home-plan-strong { color: var(--success, #146b5e); font-weight: 600; white-space: nowrap; }
+.home-plan-track {
+  margin-top: 8px;
+  height: 6px;
+  border-radius: var(--r-pill, 999rpx);
+  background: var(--canvas-2, #e5e5ea);
+  overflow: hidden;
+}
+.home-plan-fill { height: 100%; border-radius: var(--r-pill, 999rpx); background: var(--success, #146b5e); }
+.home-plan-next {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
 .home-plan-next-main { flex: 1; min-width: 0; }
-.home-plan-next-title { font-size: 14px; font-weight: 700; color: var(--text, #2b2422); }
-.home-plan-next-sub { margin-top: 2px; font-size: 12px; color: var(--text-2, #6b5d57); }
-.home-plan-btn { flex: none; min-height: 44px; padding: 0 12px; border-radius: var(--r-control, 20rpx); background: var(--brand, #c41c23); color: var(--surface, #ffffff); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
-.home-plan-btn-ok { background: var(--success-soft, #e8f3f0); color: var(--success, #147a70); }
+.home-plan-next-title { font-size: 15px; font-weight: 500; color: var(--text, #1c1c1e); line-height: 1.4; }
+.home-plan-next-sub { margin-top: 2px; font-size: 12px; color: var(--text-2, #58585e); line-height: 1.45; }
+.home-plan-btn {
+  flex: none;
+  min-height: 36px;
+  min-width: 58px;
+  padding: 0 14px;
+  border-radius: var(--r-pill, 999rpx);
+  background: var(--brand-soft, #fceef0);
+  color: var(--brand, #c41c23);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.home-plan-btn-ok { background: var(--success-soft, #ebf5f2); color: var(--success, #146b5e); }
+
+/* 近期目标右侧倒计时数字 */
+.home-goal-days {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand, #c41c23);
+  white-space: nowrap;
+}

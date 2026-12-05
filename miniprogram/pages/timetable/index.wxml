@@ -1,29 +1,27 @@
 <view class="tt2-page">
-  <!-- 头部：学期、管理、周次、问课表（设计图 02）。设置入口是周次旁的齿轮，管理仍走原入口。 -->
+  <!-- 头部：精简为学期副标、大标题周次切换与右侧单色工具图标（02 屏定稿） -->
   <view wx:if="{{status === 'ready'}}" class="tt2-head">
-    <view class="tt2-head-top">
-      <view class="tt2-kicker tt-meta">{{semesterText}}</view>
-      <view class="tt2-head-links">
-        <view id="import-entry" class="tt2-text-link" hover-class="pressed" bindtap="openImport">导入</view>
-        <view id="manage-entry" class="tt2-text-link" hover-class="pressed" bindtap="openManage">管理</view>
-      </view>
-    </view>
+    <view class="tt2-kicker tt-meta">{{semesterText}}</view>
     <view class="tt2-week-control">
       <view class="tt2-week-nav">
-        <view id="week-prev" class="tt2-icon-button" hover-class="pressed" bindtap="previousWeek" aria-label="上一周">‹</view>
+        <view id="week-prev" class="tt2-nav-step" hover-class="pressed" bindtap="previousWeek" aria-label="上一周">‹</view>
         <picker id="week-picker" mode="selector" range="{{weekOptions}}" value="{{weekIndex}}" bindchange="selectWeek">
           <view class="tt2-week-title week-now">{{view.weekLabel}} <text class="tt2-caret">▾</text></view>
         </picker>
-        <view id="week-next" class="tt2-icon-button" hover-class="pressed" bindtap="nextWeek" aria-label="下一周">›</view>
+        <view id="week-next" class="tt2-nav-step" hover-class="pressed" bindtap="nextWeek" aria-label="下一周">›</view>
       </view>
       <view class="tt2-week-actions">
-        <view id="timetable-settings-entry" class="tt2-icon-button" hover-class="pressed" bindtap="openSettings" aria-label="学期与作息设置">⚙</view>
-        <view class="tt2-chip" hover-class="pressed" bindtap="openAssistant">问课表</view>
+        <view id="timetable-settings-entry" class="tt2-circle-btn" hover-class="pressed" bindtap="openSettings" aria-label="学期与作息设置">
+          <image class="tt2-circle-img" src="/assets/ui-v2/v2-settings.svg" />
+        </view>
+        <view id="import-entry" class="tt2-circle-btn" hover-class="pressed" bindtap="openImport" aria-label="导入课表">
+          <image class="tt2-circle-img" src="/assets/ui-v2/v2-plus.svg" />
+        </view>
       </view>
     </view>
     <view class="tt2-range-row">
       <text class="tt2-kicker">{{weekRange}}</text>
-      <view id="grid-expand" class="tt2-text-link" hover-class="pressed" bindtap="toggleGridExpansion">{{gridExpanded ? '收起为常用节次' : gridUi.compactLabel + ' · 看完整12节'}} ›</view>
+      <view id="grid-expand" class="tt2-text-link tt2-expand-link" hover-class="pressed" bindtap="toggleGridExpansion">{{gridExpanded ? '收起常用节次' : gridUi.compactLabel + ' · 展开 12 节'}} ›</view>
     </view>
   </view>
 
@@ -206,27 +204,40 @@
       <view id="week-plan-open" class="tt2-text-link" hover-class="pressed" bindtap="openSavedPlan">查看独立学习计划 ›</view>
     </view>
 
-    <!-- 助手入口（设计图 02）：点击打开对话；贴通知是助手里的一条路径。 -->
-    <view id="assistant-open" class="tt2-assistant-entry" hover-class="pressed" bindtap="openAssistant">
-      <view class="tt2-orb">✦</view>
-      <view class="tt2-grow">
-        <view class="tt2-entry-title">课表助手</view>
-        <view class="tt2-entry-sub">问课程，或贴通知调整安排</view>
+    <!-- 课表工具分组列表（02 屏定稿）：统一收纳问课表、空档绩点、课表长图与课程管理 -->
+    <view class="tt2-tools-sec">课表工具</view>
+    <view class="tt2-tools-group">
+      <view id="assistant-open" class="tt2-assistant-entry tt2-tool-row" hover-class="pressed" bindtap="openAssistant">
+        <view class="tt2-tool-ic tt2-tool-ic-ai"><image class="tt2-tool-img" src="/assets/ui-v2/v2-chat.svg" /></view>
+        <view class="tt2-grow">
+          <view class="tt2-entry-title">问课表与贴调课通知</view>
+          <view class="tt2-entry-sub">查空档，或粘贴班群通知先核对再修改</view>
+        </view>
+        <text class="tt2-chev">›</text>
       </view>
-      <text class="tt2-chev">›</text>
-    </view>
-    <view id="notice-entry" class="tt2-notice-entry" hover-class="pressed" bindtap="openNoticeEntry">
-      <text class="tt2-grow">贴班群通知，识别课表变更</text>
-      <text class="tt2-chev">›</text>
-    </view>
-    <view class="tt2-shortcut-row">
-      <view id="timetable-tools-shortcut" class="tt2-shortcut-pill" hover-class="pressed" bindtap="openTools">
-        <view class="tt2-shortcut-title">共同空档与绩点 ›</view>
-        <view class="tt2-shortcut-sub">30 位空档口令 · 5.0 制试算</view>
+      <view id="timetable-tools-shortcut" class="tt2-tool-row" hover-class="pressed" bindtap="openTools">
+        <view class="tt2-tool-ic"><image class="tt2-tool-img" src="/assets/ui-v2/v2-group.svg" /></view>
+        <view class="tt2-grow">
+          <view class="tt2-entry-title">共同空档与绩点试算</view>
+          <view class="tt2-entry-sub">和同学对比空课，或试算本学期学分绩点</view>
+        </view>
+        <text class="tt2-chev">›</text>
       </view>
-      <view id="timetable-poster-shortcut" class="tt2-shortcut-pill" hover-class="pressed" bindtap="openPoster">
-        <view class="tt2-shortcut-title">本周课表壁纸 ›</view>
-        <view class="tt2-shortcut-sub">Canvas 2D 生成高清长图</view>
+      <view id="timetable-poster-shortcut" class="tt2-tool-row" hover-class="pressed" bindtap="openPoster">
+        <view class="tt2-tool-ic"><image class="tt2-tool-img" src="/assets/ui-v2/v2-poster.svg" /></view>
+        <view class="tt2-grow">
+          <view class="tt2-entry-title">生成本周课表图</view>
+          <view class="tt2-entry-sub">导出高清长图，支持三套配色与锁屏排版</view>
+        </view>
+        <text class="tt2-chev">›</text>
+      </view>
+      <view id="manage-entry" class="tt2-tool-row" hover-class="pressed" bindtap="openManage">
+        <view class="tt2-tool-ic"><image class="tt2-tool-img" src="/assets/ui-v2/v2-list.svg" /></view>
+        <view class="tt2-grow">
+          <view class="tt2-entry-title">管理全部课程</view>
+          <view class="tt2-entry-sub">手工增改、重新导入 Excel 或核对截图</view>
+        </view>
+        <text class="tt2-chev">›</text>
       </view>
     </view>
   </block>
@@ -235,7 +246,6 @@
     <text>课表按节次展示；具体时刻只来自你填写的作息。</text>
     <text wx:if="{{updatedAtText !== ''}}">课表保存于 {{updatedAtText}}。</text>
   </view>
-  <view id="back-home" class="tt2-text-link tt2-back-home" wx:if="{{status === 'ready'}}" hover-class="pressed" bindtap="goHome">返回今天</view>
 
   <!-- 助手 / 通知调课：全屏浮层（设计图 08–10、39、70–73）；关闭后仍停留在对应周。 -->
   <view wx:if="{{assistantOpen}}" id="assistant-panel" class="tt2-overlay">
@@ -302,8 +312,8 @@
 
       <block wx:else>
         <view class="tt2-chat-welcome">
-          <view class="tt2-orb">✦</view>
-          <text class="tt2-result-title">课表里的事，直接问。</text>
+          <view class="tt2-orb"><image class="tt2-orb-img" src="/assets/ui-v2/v2-defense-light.svg" /></view>
+          <text class="tt2-result-title">问课表或贴调课通知</text>
           <text class="tt2-result-intro">查课程、贴调课通知，或描述要修改什么。修改都先给你核对。</text>
         </view>
         <view class="tt2-chips">

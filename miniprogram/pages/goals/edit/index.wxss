@@ -17,7 +17,7 @@
 }
 .goal-pick-arrow {
   flex: none;
-  color: var(--text-3, #746760);
+  color: var(--text-3, #636366);
   font-size: 20px;
   line-height: 1;
 }
@@ -29,7 +29,7 @@
   gap: 14px;
   min-height: 50px;
   padding: 13px 14px;
-  border: 1px solid var(--control-line, #aa9990);
+  border: 1px solid var(--control-line, rgba(60, 60, 67, 0.26));
   border-radius: 12px;
   background: var(--surface, #ffffff);
 }
@@ -47,7 +47,7 @@
   height: 26px;
   padding: 3px;
   border-radius: 999px;
-  background: var(--control-line, #aa9990);
+  background: var(--control-line, rgba(60, 60, 67, 0.26));
 }
 .goal-knob {
   width: 20px;
@@ -89,7 +89,7 @@
 }
 .goal-preview-meta {
   margin-top: 8px;
-  color: var(--text-2, #6b5d57);
+  color: var(--text-2, #58585e);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -106,7 +106,7 @@
   display: flex;
   width: 100%;
   margin-top: 4px;
-  color: var(--text-2, #6b5d57);
+  color: var(--text-2, #58585e);
 }
 .goal-note {
   margin-top: 4px;

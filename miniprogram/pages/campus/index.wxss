@@ -1,17 +1,46 @@
-/* 校园聚合页（设计图 19）：抬头 + 学校卡 + 两个资料入口 + 最近资讯 + 出处。 */
-.campus-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:18px; }
-.campus-head-main { flex:1; min-width:0; }
-.campus-gate { flex:none; width:56px; height:56px; display:flex; align-items:center; justify-content:center; border-radius:18px; background:var(--surface, #ffffff); }
-.campus-gate-img { width:30px; height:30px; display:block; }
-.campus-school { display:flex; align-items:center; gap:15px; }
-.campus-mark { flex:none; width:55px; height:64px; display:flex; align-items:center; justify-content:center; border-radius:15px 15px 23px 23px; background:var(--brand, #c41c23); color:#fff; font-size:24px; }
-.campus-school-main { flex:1; min-width:0; }
-.campus-tools { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-.campus-tile { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-height:132px; padding:18px; }
-.campus-tile .u2-icon { width:36px; height:36px; margin-bottom:8px; border-radius:10px; }
-.campus-tile-accent { border:1px solid var(--ai-line, #e7d3a0); background:#fffdf8; }
-.campus-icon-accent { background:var(--ai-soft, #fbf4e2); }
-.campus-news-row { min-height:70px; }
-.campus-notice-copy { margin-top:6px; }
-.campus-notice-button { margin-top:12px; }
-.campus-copy { margin-top:12px; }
+/* 校园聚合页（docs/design/apple-craft-2026-12 / 04 屏）：大标题 + 2×2 均质工具矩阵 + 资讯列表 + 来源透明。 */
+.campus-head { padding: 2px 4px 16px; }
+.campus-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.campus-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 108px;
+  padding: 14px;
+  border-radius: var(--r-card, 32rpx);
+  background: var(--surface, #ffffff);
+}
+.campus-tile-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--canvas, #f2f2f7);
+}
+.campus-tile-icon-neutral { background: var(--canvas, #f2f2f7); }
+.campus-tile-title { font-size: 15px; font-weight: 600; color: var(--text, #1c1c1e); line-height: 1.3; }
+.campus-tile-sub { margin-top: 2px; font-size: 12px; color: var(--text-2, #58585e); line-height: 1.4; }
+
+.campus-sec-link { min-height: 28px; min-width: 0; padding: 0; }
+.campus-news-row { min-height: 60px; }
+.campus-notice-copy { margin-top: 6px; }
+.campus-notice-button { margin-top: 12px; }
+
+.campus-school-card { margin-top: 12px; }
+.campus-intro { margin-top: 8px; font-size: 14px; line-height: 1.65; color: var(--text-2, #58585e); }
+.campus-meta {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-3, #636366);
+}
+.campus-copy { margin-top: 12px; }
+
+@media (max-width: 340px) {
+  .campus-tile { padding: 12px; }
+}

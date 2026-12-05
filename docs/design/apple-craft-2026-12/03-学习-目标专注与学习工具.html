@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 学习 · 目标专注与学习工具</title>
+  <link rel="stylesheet" href="./_mockup.css">
+  <style>
+    .goal-summary {
+      background: var(--surface);
+      border-radius: var(--r-card);
+      padding: 18px 16px 16px;
+    }
+    .goal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .goal-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-2);
+    }
+    .goal-count-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+    .goal-days {
+      font-size: 38px;
+      line-height: 1.05;
+      font-weight: 700;
+      letter-spacing: -1px;
+      color: var(--text);
+    }
+    .goal-unit {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-2);
+    }
+    .goal-sub {
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+    .mini-ring {
+      width: 60px;
+      height: 60px;
+      position: relative;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mini-ring-text {
+      position: absolute;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .goal-next {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 0.5px solid var(--line-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .goal-next-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .goal-next-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .goal-next-meta {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+  </style>
+</head>
+<body>
+  <div class="draft-bar">待评审设计图 · 03 学习 · 390px 逻辑宽 · 演示内容</div>
+  <main class="screen">
+    <header class="wx-top">
+      <div class="wx-status">
+        <span class="num">9:41</span>
+        <div class="wx-status-icons" aria-hidden="true">
+          <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.3" y="5" width="3" height="6" rx="1"/><rect x="8.6" y="2.5" width="3" height="8.5" rx="1"/><rect x="13" y="0" width="3" height="11" rx="1"/></svg>
+          <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x="0.75" y="0.75" width="18.5" height="9.5" rx="2.5" stroke="currentColor" stroke-width="1.2"/><rect x="2.5" y="2.5" width="14" height="6" rx="1" fill="currentColor"/><path d="M20.5 3.8v3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+      <div class="wx-nav-row">
+        <div class="wx-nav-left"></div>
+        <div class="capsule" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.7"/><circle cx="12.5" cy="8" r="1.4"/></svg>
+          <span class="capsule-sep"></span>
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.4"/><circle cx="7.5" cy="7.5" r="2.2" fill="currentColor"/></svg>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- 去掉「学习，也有好安排。」营销句号与大红渐变广告牌 -->
+      <section class="large-head">
+        <div class="large-head-main">
+          <h1 class="large-title">学习</h1>
+        </div>
+        <div class="toolbar-actions">
+          <div class="icon-btn icon-btn-tint" aria-label="新增目标日">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- 克制目标概览卡：纯白表面 + 清晰大数字 + Apple Fitness 风格单色细进度环 + 全屏唯一主红按钮 -->
+      <section class="goal-summary">
+        <div class="goal-top">
+          <div>
+            <div class="goal-label">英语四级 · 12 月 13 日</div>
+            <div class="goal-count-row">
+              <span class="goal-days num">10</span>
+              <span class="goal-unit">天后</span>
+            </div>
+            <div class="goal-sub num">本周已完成 2/3 段 · 累计专注 90 分钟</div>
+          </div>
+          <div class="mini-ring" aria-label="本周计划完成三分之二">
+            <svg width="60" height="60" viewBox="0 0 60 60">
+              <circle cx="30" cy="30" r="24" fill="none" stroke="var(--canvas-2)" stroke-width="5"/>
+              <circle cx="30" cy="30" r="24" fill="none" stroke="var(--brand)" stroke-width="5" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="50.3" transform="rotate(-90 30 30)"/>
+            </svg>
+            <span class="mini-ring-text num">2/3</span>
+          </div>
+        </div>
+
+        <div class="goal-next">
+          <div class="goal-next-line">
+            <div>
+              <div class="goal-next-title">下一段：整套模拟与错题</div>
+              <div class="goal-next-meta">周五 第 3–4 节空档 · 建议 45 分钟</div>
+            </div>
+            <span class="sec-action">改计划</span>
+          </div>
+          <div class="btn-primary">开始专注计时</div>
+        </div>
+      </section>
+
+      <!-- 合并原先彩边双瓷砖与列表，全部改用统一矢量符号 -->
+      <div class="sec">
+        <h2 class="sec-title">计划与记录</h2>
+      </div>
+      <section class="group">
+        <div class="row has-icon">
+          <div class="row-icon accent">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16"/><path d="M5 5h11l-2.5 4.5L16 14H5"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title">目标日与每周安排</div>
+            <div class="row-sub">结合空课自动排段，确认后仅存本机</div>
+          </div>
+          <span class="row-val num">2/3 段</span>
+          <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div class="row has-icon">
+          <div class="row-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-4.5-4.5 4.2-2.5-2.2L3 18"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title">生成备考进度图</div>
+            <div class="row-sub">导出本周打卡与课表长图到相册</div>
+          </div>
+          <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+      </section>
+
+      <div class="sec">
+        <h2 class="sec-title">备考与练习</h2>
+      </div>
+      <section class="group">
+        <div class="row has-icon">
+          <div class="row-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title">项目讲解与答辩练习</div>
+            <div class="row-sub">三轮提问与复盘记录，支持自建提纲</div>
+          </div>
+          <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div class="row has-icon">
+          <div class="row-icon ai">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2V5.5z"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title">升学与实习政策问答</div>
+            <div class="row-sub">基于已收录官方原文作答并附出处</div>
+          </div>
+          <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div class="row has-icon">
+          <div class="row-icon ok">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title">体测成绩估算</div>
+            <div class="row-sub">按国家标准本机计算，不保存个人成绩</div>
+          </div>
+          <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+      </section>
+
+      <p class="footnote">目标日、专注时长与打卡记录全部保存在本机，不写入正式课表。</p>
+    </div>
+
+    <nav class="tabbar" aria-label="主导航">
+      <div class="tab-item">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="16" rx="3.5"/><path d="M8 2.5v3.5M16 2.5v3.5M3.5 9.5h17"/></svg>
+        <span>今天</span>
+      </div>
+      <div class="tab-item">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M9.5 9.5v10M15 9.5v10"/></svg>
+        <span>课表</span>
+      </div>
+      <div class="tab-item on">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3.5 5.5A2.5 2.5 0 0 1 6 3h5.2v17.5H6a2.5 2.5 0 0 0-2.5 2V5.5z"/><path d="M20.5 5.5A2.5 2.5 0 0 0 18 3h-5.2v17.5H18a2.5 2.5 0 0 1 2.5 2V5.5z"/></svg>
+        <span>学习</span>
+      </div>
+      <div class="tab-item">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 4l9 6.5"/><path d="M5.5 10v9h13v-9"/><path d="M10 19v-5h4v5"/></svg>
+        <span>校园</span>
+      </div>
+      <div class="home-bar"></div>
+    </nav>
+  </main>
+</body>
+</html>

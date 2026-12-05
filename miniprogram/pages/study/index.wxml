@@ -1,67 +1,101 @@
 <view class="u2-page">
-  <view class="u2-h1 study-title">学习，也有好安排。</view>
-  <view class="u2-lead">目标、专注计时与每周打卡进度，一目了然。</view>
-
-  <view id="study-hero" class="u2-hero study-hero" hover-class="pressed" bindtap="openHero" aria-label="{{hero.name}}">
-    <view class="u2-hero-top">
-      <text class="u2-hero-label">{{hero.hasGoal ? hero.name : '目标日'}}</text>
-      <text wx:if="{{hero.dateText !== ''}}" class="u2-tag u2-tag-line">{{hero.dateText}}</text>
+  <view class="u2-home-head study-head">
+    <view class="u2-home-head-main">
+      <view class="u2-h1">学习</view>
     </view>
-    <view wx:if="{{hero.hasGoal}}" class="study-hero-count u2-num">{{hero.days}}<text class="study-hero-unit">{{hero.unit}}</text></view>
-    <view wx:else class="u2-hero-title">还没有目标日</view>
-    <view wx:if="{{plan.hasPlan || focusWeekMinutes > 0}}" class="study-hero-meta">
-      <text wx:if="{{plan.hasPlan}}">{{plan.meta}}</text>
-      <text wx:if="{{plan.hasPlan && focusWeekMinutes > 0}}"> · </text>
-      <text wx:if="{{focusWeekMinutes > 0}}">本周专注 {{focusWeekMinutes}} 分钟</text>
-    </view>
-    <view wx:if="{{plan.hasPlan}}" class="study-hero-bar">
-      <view class="study-hero-bar-fill" style="width: {{plan.percent}}%;"></view>
-    </view>
-    <view class="u2-hero-foot">
-      <text>{{plan.hasPlan ? plan.nextLabel : hero.footNote}}</text>
-      <text class="study-hero-arrow">→</text>
+    <view class="u2-toolbar">
+      <button class="u2-icon-btn" hover-class="pressed" bindtap="openGoals" aria-label="新增目标日">
+        <image class="u2-icon-btn-img" src="/assets/ui-v2/v2-plus.svg" />
+      </button>
     </view>
   </view>
 
-  <view class="study-tiles">
-    <view id="study-focus-tile" class="study-tile study-tile-brand" hover-class="pressed" bindtap="openFocus" aria-label="打开学习专注计时器">
-      <view class="study-tile-ic">计</view>
-      <view class="study-tile-title">专注计时器</view>
-      <view class="study-tile-sub">绑定计划段计时，结束一键本机打卡</view>
+  <!-- 克制目标概览卡：纯白表面 + 细进度环 + 全屏唯一主红按钮 -->
+  <view id="study-hero" class="study-summary">
+    <view class="study-top" hover-class="pressed" bindtap="openHero" aria-label="{{hero.name}}">
+      <view class="study-top-main">
+        <view class="study-label">{{hero.hasGoal ? hero.name : '近期目标日'}}{{hero.dateText !== '' ? (' · ' + hero.dateText) : ''}}</view>
+        <view wx:if="{{hero.hasGoal}}" class="study-count-row">
+          <text class="study-days u2-num">{{hero.days}}</text>
+          <text wx:if="{{hero.unit !== ''}}" class="study-unit">{{hero.unit}}</text>
+        </view>
+        <view wx:else class="study-empty-title">还没有目标日</view>
+        <view wx:if="{{plan.hasPlan || focusWeekMinutes > 0}}" class="study-sub u2-num">
+          <text wx:if="{{plan.hasPlan}}">{{plan.meta}}</text>
+          <text wx:if="{{plan.hasPlan && focusWeekMinutes > 0}}"> · </text>
+          <text wx:if="{{focusWeekMinutes > 0}}">累计专注 {{focusWeekMinutes}} 分钟</text>
+        </view>
+        <view wx:elif="{{!hero.hasGoal}}" class="study-sub">记一个考试或展示日期，按空课排好本周计划</view>
+      </view>
+      <view wx:if="{{plan.hasPlan}}" class="study-ring-outer" style="background: conic-gradient(#c41c23 0deg {{plan.percent * 3.6}}deg, #e5e5ea {{plan.percent * 3.6}}deg 360deg);">
+        <view class="study-ring-inner">
+          <text class="study-ring-text u2-num">{{plan.doneCount}}/{{plan.totalCount}}</text>
+        </view>
+      </view>
     </view>
-    <view id="study-poster-tile" class="study-tile study-tile-gold" hover-class="pressed" bindtap="openPoster" aria-label="生成备考成就海报">
-      <view class="study-tile-ic study-tile-ic-gold">图</view>
-      <view class="study-tile-title">备考成就海报</view>
-      <view class="study-tile-sub">Canvas 2D 生成本周打卡与课表长图</view>
+
+    <view class="study-next">
+      <view class="study-next-line">
+        <view class="study-next-main" hover-class="pressed" bindtap="openHero">
+          <view class="study-next-title">{{plan.hasPlan ? plan.nextLabel : (hero.hasGoal ? '暂未安排本周计划' : '先添加一个目标日')}}</view>
+          <view class="study-next-sub">{{plan.hasPlan ? '点击进入专注计时，结束后可本机打卡' : hero.footNote}}</view>
+        </view>
+        <view class="study-next-link" hover-class="pressed" bindtap="openHero">{{plan.hasPlan ? '改计划' : '去设置'}}</view>
+      </view>
+      <button id="study-focus-tile" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="openFocus" aria-label="打开学习专注计时器">开始专注计时</button>
     </view>
   </view>
 
-  <view class="u2-section"><view class="u2-section-title">全部学习工具</view></view>
-  <view id="study-tools" class="u2-list">
-    <view class="u2-row" hover-class="pressed" data-route="/pages/goals/index" bindtap="openTool" aria-label="目标日与学习计划">
+  <view class="u2-section"><view class="u2-section-title">计划与记录</view></view>
+  <view class="u2-list">
+    <view class="u2-row" hover-class="pressed" data-route="/pages/goals/index" bindtap="openTool" aria-label="目标日与每周安排">
       <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-goal.svg" /></view>
-      <view class="u2-row-main"><view class="u2-row-title">目标日与学习计划</view><view class="u2-row-sub">{{plan.hasPlan ? (plan.meta + ' · 点击管理') : '管理目标与本周安排'}}</view></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">目标日与每周安排</view>
+        <view class="u2-row-sub">结合空课自动排段，确认后仅存本机</view>
+      </view>
+      <text wx:if="{{plan.hasPlan}}" class="study-row-val u2-num">{{plan.doneCount}}/{{plan.totalCount}} 段</text>
       <text class="u2-chev">›</text>
     </view>
+    <view id="study-poster-tile" class="u2-row" hover-class="pressed" bindtap="openPoster" aria-label="生成备考进度图">
+      <view class="u2-icon u2-icon-plain"><image class="u2-icon-img" src="/assets/ui-v2/v2-poster.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">生成备考进度图</view>
+        <view class="u2-row-sub">导出本周打卡与课表长图到相册</view>
+      </view>
+      <text class="u2-chev">›</text>
+    </view>
+  </view>
+
+  <view class="u2-section"><view class="u2-section-title">备考与练习</view></view>
+  <view id="study-tools" class="u2-list">
     <view class="u2-row" hover-class="pressed" data-route="/pages/defense/index" bindtap="openTool" aria-label="项目讲解与答辩练习">
-      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-defense.svg" /></view>
-      <view class="u2-row-main"><view class="u2-row-title">项目讲解与答辩练习</view><view class="u2-row-sub">三轮练习，一次复盘</view></view>
+      <view class="u2-icon u2-icon-plain"><image class="u2-icon-img" src="/assets/ui-v2/v2-defense.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">项目讲解与答辩练习</view>
+        <view class="u2-row-sub">三轮提问与复盘记录，支持自建提纲</view>
+      </view>
       <text class="u2-chev">›</text>
     </view>
     <view class="u2-row" hover-class="pressed" data-route="/pages/advancement/index" bindtap="openTool" aria-label="升学与实习问答">
-      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-book.svg" /></view>
-      <view class="u2-row-main"><view class="u2-row-title">升学与实习问答</view><view class="u2-row-sub">依据已收录的官方原文</view></view>
+      <view class="u2-icon u2-icon-ai"><image class="u2-icon-img" src="/assets/ui-v2/v2-book.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">升学与实习问答</view>
+        <view class="u2-row-sub">基于已收录官方原文作答并附出处</view>
+      </view>
       <text class="u2-chev">›</text>
     </view>
     <view class="u2-row" hover-class="pressed" data-route="/pages/fitness/index" bindtap="openTool" aria-label="体测估算">
-      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-pulse.svg" /></view>
-      <view class="u2-row-main"><view class="u2-row-title">体测估算</view><view class="u2-row-sub">国家标准参考 · 本机计算</view></view>
+      <view class="u2-icon u2-icon-ok"><image class="u2-icon-img" src="/assets/ui-v2/v2-pulse.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">体测成绩估算</view>
+        <view class="u2-row-sub">按国家标准本机计算，不保存个人成绩</view>
+      </view>
       <text class="u2-chev">›</text>
     </view>
   </view>
 
   <view class="u2-source">
-    <view class="u2-source-line">目标日与学习计划只保存在本机，不写入正式课表。</view>
-    <view class="u2-source-line">学生参赛作品 · 非学校官方应用</view>
+    <view class="u2-source-line">目标日、专注时长与打卡记录全部保存在本机，不写入正式课表。学生参赛作品，非学校官方应用。</view>
   </view>
 </view>

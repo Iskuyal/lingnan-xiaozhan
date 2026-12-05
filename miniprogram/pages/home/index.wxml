@@ -2,12 +2,15 @@
   <view class="u2-home-head">
     <view class="u2-home-head-main">
       <view class="u2-kicker">{{brief.dateLine}}</view>
-      <view class="u2-home-greet">{{brief.greeting}}，</view>
-      <view class="u2-home-greet">{{greetLine}}</view>
+      <view class="u2-home-greet">今天</view>
     </view>
-    <view class="u2-date-tile" aria-label="今天日期">
-      <view class="u2-date-tile-top">{{dateTile.month}}</view>
-      <view class="u2-date-tile-num">{{dateTile.day}}</view>
+    <view class="u2-toolbar">
+      <button id="poster-entry" class="u2-icon-btn" hover-class="pressed" bindtap="openPoster" aria-label="生成课表壁纸">
+        <image class="u2-icon-btn-img" src="/assets/ui-v2/v2-poster.svg" />
+      </button>
+      <button id="import-entry" class="u2-icon-btn" hover-class="pressed" bindtap="openImport" aria-label="导入课表">
+        <image class="u2-icon-btn-img" src="/assets/ui-v2/v2-plus.svg" />
+      </button>
     </view>
   </view>
 
@@ -15,23 +18,47 @@
     <text>当前展示本机演示课表（未写入云端）· 点此前往课表管理或退出</text>
   </view>
 
+  <!-- 静默单行搜索直达栏：按 Apple Spotlight 风格收敛，输入回车或点右侧直达即可匹配校园模块 -->
+  <view id="ai-triage-card" class="home-search">
+    <view id="ask-entry" class="home-search-ic" hover-class="pressed" bindtap="askTimetable" aria-label="问课表，打开课表助手">
+      <image class="home-search-img" src="/assets/ui-v2/v2-search.svg" />
+    </view>
+    <input
+      id="triage-input"
+      class="home-search-input"
+      value="{{triageText}}"
+      maxlength="120"
+      cursor-spacing="24"
+      confirm-type="search"
+      bindinput="onTriageInput"
+      bindconfirm="onTriageSubmit"
+      placeholder="搜课表、问部门政策或贴调课通知"
+      placeholder-class="home-search-placeholder"
+    />
+    <button wx:if="{{triageText !== ''}}" id="triage-go" class="home-search-go" hover-class="pressed" bindtap="onTriageSubmit">直达</button>
+  </view>
+
+  <!-- 标志性元素：「此刻课表卡」（纯净白面 + 左侧 4px 岭南红时间标尺） -->
   <view wx:if="{{hero.mode === 'class'}}" id="hero-card" class="u2-hero home-hero" hover-class="pressed" data-id="{{hero.key}}" bindtap="openCourse" aria-label="{{hero.label}}{{hero.title}}">
     <view class="u2-hero-top">
-      <text class="u2-hero-label">{{hero.label}}</text>
-      <text wx:if="{{hero.sectionText !== ''}}" class="u2-tag u2-tag-line">{{hero.sectionText}}</text>
+      <view class="home-hero-eyebrow">
+        <view class="home-live-dot"></view>
+        <text class="u2-hero-label">{{hero.label}}</text>
+      </view>
+      <text wx:if="{{hero.sectionText !== ''}}" class="u2-tag u2-tag-line u2-num">{{hero.sectionText}}</text>
     </view>
     <view wx:if="{{hero.timeRange !== ''}}" class="u2-hero-time u2-num">{{hero.timeRange}}</view>
     <view class="u2-hero-title">{{hero.title}}</view>
     <view wx:if="{{hero.meta !== ''}}" class="u2-hero-meta">{{hero.meta}}</view>
     <view class="u2-hero-foot">
       <text>{{hero.footNote}}</text>
-      <text wx:if="{{hero.key !== ''}}" class="u2-hero-link">课程详情 →</text>
+      <text wx:if="{{hero.key !== ''}}" class="u2-hero-link">详情 ›</text>
     </view>
   </view>
 
   <view wx:elif="{{hero.mode === 'unknown-times'}}" id="hero-unknown-times" class="u2-notice u2-notice-info home-notice">
     <view class="u2-notice-title">还没有填写作息时间</view>
-    <view>{{hero.meta}}</view>
+    <view class="home-notice-copy">{{hero.meta}}</view>
   </view>
 
   <view wx:elif="{{hero.mode === 'error'}}" id="hero-error" class="u2-notice u2-notice-error home-notice">
@@ -51,7 +78,7 @@
     <view class="u2-quote home-empty-note">还没设置学期与作息时，只显示节次；不猜测「正在上课」或「今天没课」。</view>
   </view>
 
-  <view wx:elif="{{hero.mode === 'loading'}}" id="hero-loading" class="u2-card u2-card-line home-loading">
+  <view wx:elif="{{hero.mode === 'loading'}}" id="hero-loading" class="u2-card home-loading">
     <view class="u2-card-title">正在读取今天的安排</view>
     <view class="u2-card-copy">课表读取完成后显示下一节课与今日时间线。</view>
   </view>
@@ -61,69 +88,10 @@
     <button id="week-link-unknown" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="openTimetable">直接看周课表</button>
   </view>
 
-  <view class="u2-quick">
-    <button id="ask-entry" class="u2-quick-item" hover-class="pressed" bindtap="askTimetable" aria-label="问课表，打开课表助手">
-      <view class="u2-quick-icon"><image class="u2-quick-img" src="/assets/ui-v2/v2-ask.svg" /></view>
-      <text>问课表</text>
-    </button>
-    <button id="import-entry" class="u2-quick-item" hover-class="pressed" bindtap="openImport" aria-label="导入课表">
-      <view class="u2-quick-icon"><image class="u2-quick-img" src="/assets/ui-v2/v2-import.svg" /></view>
-      <text>导入课表</text>
-    </button>
-    <button id="goal-entry" class="u2-quick-item" hover-class="pressed" bindtap="openGoals" aria-label="目标日">
-      <view class="u2-quick-icon"><image class="u2-quick-img" src="/assets/ui-v2/v2-goal.svg" /></view>
-      <text>目标日</text>
-    </button>
-    <button id="poster-entry" class="u2-quick-item" hover-class="pressed" bindtap="openPoster" aria-label="生成课表壁纸">
-      <view class="u2-quick-icon"><image class="u2-quick-img" src="/assets/ui-v2/v2-calendar.svg" /></view>
-      <text>课表壁纸</text>
-    </button>
-  </view>
-
-  <view id="ai-triage-card" class="home-triage">
-    <view class="home-triage-head">
-      <text class="home-triage-title">问岭南 · AI 场景直达</text>
-      <text class="home-triage-badge">本机分诊 · 0 额度</text>
-    </view>
-    <view class="home-triage-row">
-      <input
-        id="triage-input"
-        class="home-triage-input"
-        value="{{triageText}}"
-        maxlength="120"
-        cursor-spacing="24"
-        confirm-type="search"
-        bindinput="onTriageInput"
-        bindconfirm="onTriageSubmit"
-        placeholder="明天调课 / 专升本报名 / 约自习与绩点…"
-      />
-      <button id="triage-go" class="home-triage-go" hover-class="pressed" bindtap="onTriageSubmit">直达</button>
-    </view>
-    <view class="home-triage-chips">
-      <view
-        wx:for="{{triageScenarios}}"
-        wx:key="key"
-        class="home-triage-chip"
-        hover-class="pressed"
-        data-target="{{item.key}}"
-        bindtap="onTriageScenario"
-      >{{item.label}}</view>
-    </view>
-    <view class="home-triage-hint">仅在本机匹配校园模块并带入原话，进入后再决定是否调用 AI。</view>
-  </view>
-
-  <view wx:if="{{upcomingGoal.hasGoal}}" id="home-goal-alert" class="home-alert" hover-class="pressed" bindtap="openGoals">
-    <view class="home-alert-main">
-      <view class="home-alert-title">{{upcomingGoal.name}} · 目标日临近</view>
-      <view class="home-alert-sub">{{upcomingGoal.date}}{{upcomingGoal.linkedPlan ? ' · 已关联本周备考计划' : ' · 点击管理目标日'}}</view>
-    </view>
-    <view class="home-alert-days">{{upcomingGoal.badge}}</view>
-  </view>
-
   <block wx:if="{{brief.rows.length > 0}}">
     <view class="u2-section">
-      <view class="u2-section-title">今天的安排</view>
-      <view id="week-link" class="u2-text-link" bindtap="openTimetable">看课表 →</view>
+      <view class="u2-section-title">今日安排</view>
+      <view id="week-link" class="u2-text-link home-sec-link" hover-class="pressed" bindtap="openTimetable">查看周课表 ›</view>
     </view>
     <view id="today-timeline" class="u2-timeline">
       <view
@@ -150,12 +118,12 @@
   <block wx:if="{{planStrip.hasPlan}}">
     <view class="u2-section">
       <view class="u2-section-title">本周学习计划</view>
-      <view class="u2-text-link" bindtap="openPlan">全部 {{planStrip.totalCount}} 段 →</view>
+      <view class="u2-text-link home-sec-link" hover-class="pressed" bindtap="openPlan">全部 {{planStrip.totalCount}} 段 ›</view>
     </view>
     <view id="plan-entry" class="home-plan-card">
       <view class="home-plan-meta" hover-class="pressed" bindtap="openPlan">
-        <text>{{planStrip.title}} · 本机打卡进度</text>
-        <text class="home-plan-strong">{{planStrip.meta}}</text>
+        <text>{{planStrip.title}} · 本机进度</text>
+        <text class="home-plan-strong u2-num">{{planStrip.meta}}</text>
       </view>
       <view class="home-plan-track">
         <view class="home-plan-fill" style="width: {{planStrip.percent}}%;"></view>
@@ -165,14 +133,36 @@
           <view class="home-plan-next-title">{{planStrip.nextTitle}}</view>
           <view class="home-plan-next-sub" wx:if="{{planStrip.nextSub !== ''}}">{{planStrip.nextSub}}</view>
         </view>
-        <button wx:if="{{!planStrip.allDone}}" id="home-start-focus" class="home-plan-btn" hover-class="pressed" bindtap="openFocus">开始专注</button>
-        <button wx:else id="home-open-poster" class="home-plan-btn home-plan-btn-ok" hover-class="pressed" bindtap="openPoster">生成海报</button>
+        <button wx:if="{{!planStrip.allDone}}" id="home-start-focus" class="home-plan-btn" hover-class="pressed" bindtap="openFocus">专注</button>
+        <button wx:else id="home-open-poster" class="home-plan-btn home-plan-btn-ok" hover-class="pressed" bindtap="openPoster">海报</button>
       </view>
     </view>
   </block>
 
+  <view class="u2-section">
+    <view class="u2-section-title">近期目标</view>
+  </view>
+  <view id="goal-entry" class="u2-list">
+    <view wx:if="{{upcomingGoal.hasGoal}}" id="home-goal-alert" class="u2-row" hover-class="pressed" bindtap="openGoals" aria-label="查看目标日">
+      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-goal.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">{{upcomingGoal.name}}</view>
+        <view class="u2-row-sub u2-num">{{upcomingGoal.date}}{{upcomingGoal.linkedPlan ? ' · 已关联本周计划' : ' · 点击管理目标日'}}</view>
+      </view>
+      <text class="home-goal-days u2-num">{{upcomingGoal.badge}}</text>
+      <text class="u2-chev">›</text>
+    </view>
+    <view wx:else class="u2-row" hover-class="pressed" bindtap="openGoals" aria-label="添加目标日">
+      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-goal.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">添加目标日</view>
+        <view class="u2-row-sub">记一个考试或展示日期，按空课排好本周计划</view>
+      </view>
+      <text class="u2-chev">›</text>
+    </view>
+  </view>
+
   <view class="u2-source">
-    <view class="u2-source-line">今日卡片与时间线只用本机课表、目标日与已填作息，不调用模型。</view>
-    <view class="u2-source-line">学生参赛作品 · 非学校官方应用</view>
+    <view class="u2-source-line">时刻与空档仅根据本人课表和已填作息在本机计算，不触发云端 AI 调用。学生参赛作品，非学校官方应用。</view>
   </view>
 </view>

@@ -1,0 +1,92 @@
+/*
+ * 岭南小栈 · Apple HIG 克制重设计提案令牌（2026-12-05 待评审）
+ *
+ * 与 miniprogram/app.wxss 保持核心令牌同名，定稿后按对应关系迁入生产样式。
+ * 设计宽度 390px（iPhone 逻辑宽），微信小程序按 1rpx = 0.52px（1px ≈ 1.92rpx）换算。
+ * 所有文字/背景组合均已实测通过 WCAG 2.1 AA（正文/小字 ≥ 4.5:1）。
+ */
+:root {
+  /* 品牌色：克制使用，仅用于「此刻时间标尺」、单屏唯一主按钮与当前 Tab */
+  --brand: #c41c23;           /* 5.94:1 on #FFFFFF / #FFFFFF on #C41C23 */
+  --brand-deep: #9c141a;      /* 按压态 */
+  --brand-ink: #8f1419;       /* 浅红底上文字 */
+  --brand-soft: #fceef0;      /* 5.26:1 with #C41C23 */
+  --brand-line: rgba(196, 28, 35, 0.22);
+
+  /* iOS 分组中性表面（浅色模式） */
+  --canvas: #f2f2f7;          /* systemGroupedBackground */
+  --canvas-2: #e5e5ea;        /* systemFill / 分段器轨道 / 搜索栏底 */
+  --surface: #ffffff;         /* secondarySystemGroupedBackground */
+  --surface-elevated: #ffffff;
+  --chip: #ebebf0;            /* 次级中性填充 */
+
+  /* 语义文字层级（均通过 AA ≥ 4.5:1） */
+  --text: #1c1c1e;            /* label: 17.01:1 on #FFF, 15.25:1 on #F2F2F7 */
+  --text-2: #58585e;          /* secondaryLabel: 7.06:1 on #FFF, 6.33:1 on #F2F2F7 */
+  --text-3: #636366;          /* tertiaryLabel: 5.99:1 on #FFF, 5.37:1 on #F2F2F7 */
+
+  /* 发丝分隔线 */
+  --line: rgba(60, 60, 67, 0.18);
+  --line-soft: rgba(60, 60, 67, 0.11);
+  --control-line: rgba(60, 60, 67, 0.26);
+
+  /* AI 可信与待确认语义色（修正原 #a67f1c 在 #fbf4e2 上仅 3.37:1 的 AA 不达标缺陷） */
+  --ai: #7a5600;              /* 6.16:1 on #FBF6E8, 6.65:1 on #FFFFFF */
+  --ai-soft: #fbf6e8;
+  --ai-line: rgba(122, 86, 0, 0.20);
+
+  /* 状态色 */
+  --warn: #8c4600;            /* 6.36:1 on #FDF2E6 */
+  --warn-soft: #fdf2e6;
+  --warn-line: rgba(140, 70, 0, 0.22);
+  --success: #146b5e;         /* 6.37:1 on #FFFFFF, 5.73:1 on #EBF5F2 */
+  --success-soft: #ebf5f2;
+
+  /* 统一圆角体系（390px 逻辑 px；实现时换算为 rpx） */
+  --r-chip: 8px;
+  --r-control: 12px;
+  --r-card: 16px;
+  --r-panel: 16px;
+  --r-hub: 16px;
+  --r-tile: 16px;
+  --r-pill: 999px;
+
+  /* 课程色板（保留 palette.ts 8 色体系，刻意避开品牌红与警告琥珀） */
+  --c1-solid: #2f5f9e; --c1-tint: rgba(47, 95, 158, 0.11);
+  --c2-solid: #1f7fa8; --c2-tint: rgba(31, 127, 168, 0.11);
+  --c3-solid: #147a70; --c3-tint: rgba(20, 122, 112, 0.11);
+  --c4-solid: #2e8b57; --c4-tint: rgba(46, 139, 87, 0.11);
+  --c5-solid: #4f8a2b; --c5-tint: rgba(79, 138, 43, 0.12);
+  --c7-solid: #6a5aa8; --c7-tint: rgba(106, 90, 168, 0.11);
+  --c8-solid: #a8478f; --c8-tint: rgba(168, 71, 143, 0.10);
+}
+
+/* 深色模式语义覆盖（用于 07 屏规范展示及小程序 darkmode: true 映射） */
+.theme-dark {
+  --brand: #ff5258;           /* 5.35:1 on #1C1C1E（文字与图标） */
+  --brand-btn: #d9262d;       /* 4.92:1 with #FFFFFF（填充主按钮） */
+  --brand-soft: rgba(255, 82, 88, 0.16);
+  --brand-line: rgba(255, 82, 88, 0.30);
+
+  --canvas: #000000;          /* systemGroupedBackground dark */
+  --canvas-2: #2c2c2e;        /* tertiarySystemGroupedBackground dark */
+  --surface: #1c1c1e;         /* secondarySystemGroupedBackground dark */
+  --chip: #2c2c2e;
+
+  --text: #f5f5f7;            /* 15.63:1 on #1C1C1E */
+  --text-2: #aeaeb2;          /* 7.69:1 on #1C1C1E */
+  --text-3: #98989d;          /* 5.93:1 on #1C1C1E */
+
+  --line: rgba(255, 255, 255, 0.16);
+  --line-soft: rgba(255, 255, 255, 0.10);
+  --control-line: rgba(255, 255, 255, 0.24);
+
+  --ai: #f2c14e;              /* 8.92:1 on #2E2614 */
+  --ai-soft: #2e2614;
+  --ai-line: rgba(242, 193, 78, 0.28);
+
+  --warn: #ffb357;            /* 8.79:1 on #2F2112 */
+  --warn-soft: #2f2112;
+  --success: #38b8a3;         /* 6.93:1 on #1C1C1E */
+  --success-soft: rgba(56, 184, 163, 0.16);
+}

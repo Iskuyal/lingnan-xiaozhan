@@ -1,59 +1,66 @@
 <view class="u2-page focus-page">
   <view class="focus-wrap">
-    <view class="focus-bind" wx:if="{{boundLabel !== ''}}">{{boundLabel}}</view>
-    <view class="focus-bind focus-bind-free" wx:else>自由专注模式 · 纯本机计时</view>
+    <view class="focus-context">
+      <view class="focus-topic">{{boundLabel !== '' ? boundLabel : '自由专注模式'}}</view>
+      <view class="focus-topic-sub">{{boundLabel !== '' ? ('已关联本周计划段 · ' + durationMinutes + ' 分钟') : '纯本机计时，结束后可记录专注时长'}}</view>
+    </view>
 
-    <view class="focus-ring-outer" style="background: conic-gradient(#c41c23 0deg {{ringDeg}}deg, #eceef1 {{ringDeg}}deg 360deg);">
+    <!-- 精密细环表盘：5px 窄弧 + 零发光阴影 + Regular 400 清晰读数 -->
+    <view class="focus-ring-outer" style="background: conic-gradient(#c41c23 0deg {{ringDeg}}deg, #e5e5ea {{ringDeg}}deg 360deg);">
       <view class="focus-ring-inner">
-        <text class="focus-ring-state">{{finished ? '本次专注已完成' : (running ? '专注进行中' : '准备开始专注')}}</text>
+        <text class="focus-ring-state">{{finished ? '已完成' : (running ? '专注中' : '准备开始')}}</text>
         <view class="focus-ring-clock u2-num">{{clockText}}</view>
-        <text class="focus-ring-sub">{{running ? ('已专注 ' + elapsedMinutes + ' 分钟 · 屏幕常亮') : ('单次时长 ' + durationMinutes + ' 分钟')}}</text>
+        <text class="focus-ring-sub u2-num">{{running ? ('已专注 ' + elapsedMinutes + ' 分钟 · 屏幕常亮') : ('单次时长 ' + durationMinutes + ' 分钟')}}</text>
       </view>
     </view>
 
-    <view class="focus-presets">
+    <!-- 原生分段器预设时长 -->
+    <view class="focus-seg" role="radiogroup" aria-label="时长预设">
       <view
         wx:for="{{presets}}"
         wx:key="*this"
-        class="focus-preset {{durationMinutes === item ? 'focus-preset-on' : ''}}"
+        class="focus-seg-item u2-num {{durationMinutes === item ? 'focus-seg-on' : ''}}"
         hover-class="pressed"
         data-minutes="{{item}}"
         bindtap="onPickPreset"
       >{{item}} 分钟</view>
     </view>
 
-    <button id="focus-toggle" class="u2-btn u2-btn-primary focus-cta" hover-class="pressed" bindtap="onToggleRun">
-      {{running ? '暂停专注' : (finished ? '再来一段专注' : '开始专注')}}
+    <!-- Apple Clock 双钮层级：左侧中性重置 + 右侧唯一主红开始/暂停 -->
+    <view class="focus-ctrl-pair">
+      <button id="focus-reset" class="u2-btn u2-btn-secondary focus-btn-half" hover-class="pressed" bindtap="onReset">重置</button>
+      <button id="focus-toggle" class="u2-btn u2-btn-primary focus-btn-main" hover-class="pressed" bindtap="onToggleRun">
+        {{running ? '暂停' : (finished ? '再来一段' : '开始专注')}}
+      </button>
+    </view>
+
+    <button id="focus-complete" class="focus-btn-text" hover-class="pressed" bindtap="onCompleteAndCheckIn">
+      {{boundBlockId !== '' && !boundAlreadyChecked ? '提前结束并打卡这段计划' : '记录本次实际专注时长'}}
     </button>
 
-    <button id="focus-complete" class="focus-btn-ok" hover-class="pressed" bindtap="onCompleteAndCheckIn">
-      {{boundBlockId !== '' && !boundAlreadyChecked ? '完成本次专注并打卡这段计划' : '记录本次专注时长'}}
-    </button>
-
-    <button id="focus-reset" class="u2-btn u2-btn-secondary focus-btn-sub" hover-class="pressed" bindtap="onReset">重置计时</button>
-
+    <!-- 单张发丝线分组统计条，取代三枚孤立 KPI 块 -->
     <view class="focus-stats">
-      <view class="focus-stat-box">
+      <view class="focus-stat-cell">
         <view class="focus-stat-num u2-num">{{todayMinutes}}</view>
-        <view class="focus-stat-cap">今日专注分</view>
+        <view class="focus-stat-cap">今日分钟</view>
       </view>
-      <view class="focus-stat-box">
+      <view class="focus-stat-cell">
         <view class="focus-stat-num focus-stat-ok u2-num">{{weekMinutes}}</view>
-        <view class="focus-stat-cap">本周累计分</view>
+        <view class="focus-stat-cap">本周累计</view>
       </view>
-      <view class="focus-stat-box" hover-class="pressed" bindtap="openPlan">
+      <view class="focus-stat-cell" hover-class="pressed" bindtap="openPlan">
         <view class="focus-stat-num u2-num">{{planProgressText}}</view>
-        <view class="focus-stat-cap">计划已完成</view>
+        <view class="focus-stat-cap">计划已打卡</view>
       </view>
     </view>
 
     <view class="focus-links">
       <text class="u2-text-link" hover-class="pressed" bindtap="openPlan">查看学习计划</text>
-      <text class="u2-text-link" hover-class="pressed" bindtap="openPoster">生成备考战报</text>
+      <text class="u2-text-link" hover-class="pressed" bindtap="openPoster">生成进度长图</text>
     </view>
   </view>
 
   <view class="u2-source">
-    <view class="u2-source-line">按实际已专注分钟入账，跑满记全额，提前结束不虚记全额；全部保存在本机，不上传云端。</view>
+    <view class="u2-source-line">提前结束将按实际已计时分钟入账，不足 1 分钟按 1 分钟计。所有记录仅保存在本机。</view>
   </view>
 </view>

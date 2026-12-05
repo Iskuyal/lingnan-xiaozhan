@@ -1,28 +1,28 @@
 @import "styles/ui.wxss";
 /**
- * 全局样式与设计令牌。
- * 岭南红与校徽金沿用项目确定的品牌色；纸白底、清晰分区和方正轮廓构成本次全模块改版。
+ * 全局样式与设计令牌（2026-12-05 Apple HIG 去 AI 味重设计定稿）。
+ * 岭南红仅用于此刻时间标尺、单屏唯一主动作与当前导航；纯净分组表面、克制字重与 AA 级对比度构成全站基础。
  * 令牌引用必须带相同字面回退值，见 tests/wxss.test.cjs。
  */
 page {
   --brand: #c41c23;
-  --brand-deep: #8c1614;
-  --brand-ink: #7a1a12;
-  --gold: #c69a28;
-  --gold-deep: #a67f1c;
-  --paper: #fdf7f5;
-  --paper-shade: #faeee9;
+  --brand-deep: #9c141a;
+  --brand-ink: #8f1419;
+  --gold: #7a5600;
+  --gold-deep: #7a5600;
+  --paper: #f2f2f7;
+  --paper-shade: #e5e5ea;
 
-  --text: #2b2422;
-  --text-2: #6b5d57;
-  --text-3: #746760;
+  --text: #1c1c1e;
+  --text-2: #58585e;
+  --text-3: #636366;
   --surface: #ffffff;
-  --line: #ded4cf;
-  --control-line: #aa9990;
-  --success: #147a70;
-  --success-soft: #e8f3f0;
+  --line: rgba(60, 60, 67, 0.18);
+  --control-line: rgba(60, 60, 67, 0.26);
+  --success: #146b5e;
+  --success-soft: #ebf5f2;
 
-  /* Legacy design tokens remain available to the archived timetable mockups; active page styles do not use glass. */
+  /* Legacy design tokens remain available to archived pages; active page styles do not use glass. */
   --glass: rgba(255,255,255,0.52);
   --glass-strong: rgba(255,255,255,0.72);
   --glass-edge: rgba(255,255,255,0.92);
@@ -31,103 +31,97 @@ page {
   --glass-drop: rgba(92,28,26,0.13);
   --glass-drop-strong: rgba(140,22,20,0.26);
   --glass-blur: 16px;
-  --r-chip: 12rpx;
-  --r-control: 20rpx;
-  --r-card: 24rpx;
+  --r-chip: 16rpx;
+  --r-control: 24rpx;
+  --r-card: 32rpx;
   --r-panel: 32rpx;
   --r-pill: 999rpx;
 
-  --warn: #9a5b1e;
-  --warn-soft: rgba(255,244,228,0.86);
-  --warn-line: rgba(214,160,90,0.55);
+  --warn: #8c4600;
+  --warn-soft: #fdf2e6;
+  --warn-line: rgba(140, 70, 0, 0.22);
 
-  /* AI 语义色（设计图 04）：金 = AI 的产出，一律「待确认或可追溯」；红仍是学生要做的动作。
-     值与 --gold-deep 相同但语义不同：改品牌金不该连带改 AI 产出色，反之亦然。 */
-  --ai: #a67f1c;
-  --ai-soft: #fbf4e2;
-  --ai-line: #e7d3a0;
+  /* AI 核验与待确认语义色（修正原 #a67f1c 在浅黄底仅 3.37:1 的 AA 不达标缺陷，现为 6.16:1）。 */
+  --ai: #7a5600;
+  --ai-soft: #fbf6e8;
+  --ai-line: rgba(122, 86, 0, 0.20);
 
-  /* 岭南红重设计（2026-11-13 定稿）新增的灰白表面与圆角：
-     设计稿里这些值写在 _mockup.css，属于「提案」；本轮随实现一起落成生产令牌。
-     旧令牌名与值一律保留——B/C 页面仍在引用它们，改名会让别人的页面静默失色。 */
-  --canvas: #f5f6f8;
-  --canvas-2: #eceef1;
-  --line-soft: #ececef;
-  --chip: #f0f1f4;
-  --brand-soft: #fff0ef;
-  --brand-line: #e8a5a8;
-  --danger-soft: #fff0ef;
-  --r-hub: 36rpx;
+  /* Apple HIG 分组中性表面与统一圆角体系（浅色模式；深色模式映射见 docs/design/apple-craft-2026-12）。 */
+  --canvas: #f2f2f7;
+  --canvas-2: #e5e5ea;
+  --line-soft: rgba(60, 60, 67, 0.11);
+  --chip: #ebebf0;
+  --brand-soft: #fceef0;
+  --brand-line: rgba(196, 28, 35, 0.22);
+  --danger-soft: #fceef0;
+  --r-hub: 32rpx;
   --r-tile: 32rpx;
-  --r-hero: 44rpx;
+  --r-hero: 32rpx;
 
   /* 课程颜色由 services/timetable/palette.ts 提供，以下仅为内联槽失效时的兜底。 */
   --blk-tint: rgba(255,255,255,0.72);
   --blk-line: rgba(255,255,255,0.62);
   --blk-solid: rgba(148,134,127,0.55);
 
-  /* 画布底色：四个主入口与任务页统一用灰白底（设计稿 body 的 #f5f6f8），
-     卡片落在白面上。--paper 保留给仍在用的旧页面。 */
-  background: var(--canvas, #f5f6f8);
-  color: var(--text, #2b2422);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-  font-size: 14px;
-  line-height: 1.65;
+  /* 画布底色：全站统一 iOS 分组中性灰 #f2f2f7，纯白卡片无需外框即可呼吸。 */
+  background: var(--canvas, #f2f2f7);
+  color: var(--text, #1c1c1e);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
 }
 
 view,button { box-sizing:border-box; }
 button { margin:0; padding:0; font:inherit; color:inherit; background:transparent; }
 button::after { border:0; }
-.status-icon { width:52px; height:52px; display:flex; align-items:center; justify-content:center; margin-bottom:18px; background:#faeee9; border-radius:8px; }
+.status-icon { width:52px; height:52px; display:flex; align-items:center; justify-content:center; margin-bottom:18px; background:var(--brand-soft, #fceef0); border-radius:14px; }
 .status-icon image { width:28px; height:28px; }
 
 /*
-  可信 AI 证据条（设计 03 屏，三个 AI 页面共用）。
-  放在 app.wxss：qa.wxml 是模板、advancement 与 timetable 是独立页面，
-  三处同一组类名，各写一份必然漂移；而漂移的后果是「同样一句话在三个页面
-  长得不一样」，那会让诚实标记本身失去可信度。
-
-  两态用**同一套结构、不同的颜色与文案**：色弱与截图评审读不出颜色，
-  所以文案必须在 `services/ai-trust.ts` 里就已经分开（不是靠这里换颜色）。
+  可信 AI 证据条（06 屏，三个 AI 页面共用）。
+  高对比棕金 #7a5600 落在 #fbf6e8 上实测 6.16:1，警告态 #8c4600 落在 #fdf2e6 上实测 6.36:1；
+  取消外框堆叠，原文出处用发丝分隔线收进同一容器。
 */
 .trust-bar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
   margin-top: 12px;
-  padding: 9px 12px;
-  border-radius: var(--r-control, 20rpx);
-  background: var(--ai-soft, #fbf4e2);
-  border: 1px solid var(--ai-line, #e7d3a0);
-  color: #61490f;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--ai-soft, #fbf6e8);
+  color: var(--ai, #7a5600);
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 .trust-bar.warn {
-  background: #fff5e8;
-  border-color: var(--warn-line, rgba(214,160,90,0.55));
-  color: #7c4918;
+  background: var(--warn-soft, #fdf2e6);
+  color: var(--warn, #8c4600);
 }
 .trust-bar-left { display: flex; align-items: flex-start; gap: 6px; flex: 1; min-width: 0; }
 .trust-icon { flex: none; margin-top: 1px; }
-.trust-toggle { flex: none; white-space: nowrap; text-decoration: underline; }
+.trust-toggle { flex: none; white-space: nowrap; font-weight: 600; }
 .trust-drawer {
-  margin-top: 8px;
-  padding: 12px;
-  border-radius: var(--r-control, 20rpx);
-  background: #f8f9fb;
-  border: 1px solid var(--line-soft, #ececef);
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
 }
 .source-item {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--surface, #ffffff);
-  border: 1px solid var(--line-soft, #ececef);
+  padding: 9px 0;
 }
-.source-item + .source-item { margin-top: 8px; }
-.source-title { font-size: 12.5px; font-weight: 700; color: var(--text, #2b2422); }
-.source-meta { margin-top: 3px; font-size: 11px; color: var(--text-3, #746760); line-height: 1.55; }
-.source-quote { margin-top: 6px; font-size: 12px; line-height: 1.6; color: var(--text-2, #6b5d57); }
+.source-item + .source-item {
+  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+}
+.source-title { font-size: 13px; font-weight: 600; color: var(--text, #1c1c1e); line-height: 1.4; }
+.source-meta { margin-top: 2px; font-size: 12px; color: var(--text-3, #636366); line-height: 1.45; }
+.source-quote {
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line, rgba(60, 60, 67, 0.18));
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2, #58585e);
+}

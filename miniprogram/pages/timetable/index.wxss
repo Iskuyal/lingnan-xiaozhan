@@ -1,14 +1,38 @@
 @import "../../ui/timetable/page.wxss";
 
-/* Demo timetable banner & quick links to toolbox / poster (national-polish-2026-12 / 01). */
+/* 课表主入口升级（docs/design/apple-craft-2026-12 / 02 屏）：大标题工具栏、建筑感课表与统一分组工具列表。 */
+.tt2-nav-step {
+  width: 34px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-2, #58585e);
+  font-size: 24px;
+  line-height: 1;
+  flex: none;
+}
+.tt2-circle-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999rpx;
+  background: var(--surface, #ffffff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.tt2-circle-img { width: 19px; height: 19px; display: block; }
+.tt2-expand-link { min-height: 36px; font-weight: 500; }
+
 .tt2-demo-banner {
-  margin-top: 10px;
+  margin-top: 8px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--ai-soft, #fbf4e2);
-  border: 1px solid var(--ai-line, #e7d3a0);
-  color: var(--ai, #a67f1c);
+  background: var(--ai-soft, #fbf6e8);
+  color: var(--ai, #7a5600);
   font-size: 12px;
+  font-weight: 500;
   line-height: 1.5;
   display: flex;
   align-items: center;
@@ -17,41 +41,58 @@
 }
 .tt2-demo-exit {
   flex: none;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
   background: var(--surface, #ffffff);
-  border: 1px solid var(--ai-line, #e7d3a0);
-  color: var(--brand-ink, #7a1a12);
+  color: var(--brand, #c41c23);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
 }
 .tt2-btn-demo {
-  border-color: var(--success, #147a70);
-  background: var(--success-soft, #e8f3f0);
-  color: var(--success, #147a70);
+  border: 0;
+  background: var(--success-soft, #ebf5f2);
+  color: var(--success, #146b5e);
 }
-.tt2-shortcut-row {
-  margin-top: 10px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.tt2-shortcut-pill {
-  padding: 11px 12px;
-  border-radius: 12px;
-  background: var(--surface, #ffffff);
-  border: 1px solid var(--line-soft, #ececef);
-}
-.tt2-shortcut-title {
+
+.tt2-tools-sec {
+  margin: 22px 4px 8px;
   font-size: 13px;
-  font-weight: 700;
-  color: var(--text, #2b2422);
+  font-weight: 600;
+  color: var(--text-2, #58585e);
+  letter-spacing: 0.2px;
 }
-.tt2-shortcut-sub {
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--text-2, #6b5d57);
+.tt2-tools-group {
+  border-radius: var(--r-card, 32rpx);
+  background: var(--surface, #ffffff);
+  overflow: hidden;
 }
+.tt2-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  margin-top: 0;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.tt2-tool-row + .tt2-tool-row {
+  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+}
+.tt2-tool-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--canvas, #f2f2f7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.tt2-tool-ic-ai { background: var(--ai-soft, #fbf6e8); }
+.tt2-tool-img { width: 17px; height: 17px; display: block; }
+.tt2-orb-img { width: 18px; height: 18px; display: block; }

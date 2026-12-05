@@ -7,9 +7,9 @@
 /* 02 屏 · AI 证据重排卡片（对齐设计图 national-ai-upgrade-2026-11/02） */
 .card-ai {
   background: #fffdf8;
-  border: 1px solid var(--ai-line, #e7d3a0);
+  border: 1px solid var(--ai-line, rgba(122, 86, 0, 0.20));
 }
-.card-ai .evidence { border-top-color: var(--ai-line, #e7d3a0); }
+.card-ai .evidence { border-top-color: var(--ai-line, rgba(122, 86, 0, 0.20)); }
 .card .evidence { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 10px; }
 .card .evidence-row {
   display: flex;
@@ -21,9 +21,9 @@
 .ai-box {
   margin-top: 12px;
   padding: 12px 13px;
-  border-radius: var(--r-control, 20rpx);
-  background: var(--ai-soft, #fbf4e2);
-  border: 1px solid var(--ai-line, #e7d3a0);
+  border-radius: var(--r-control, 24rpx);
+  background: var(--ai-soft, #fbf6e8);
+  border: 1px solid var(--ai-line, rgba(122, 86, 0, 0.20));
   color: #61490f;
   font-size: 12.5px;
   line-height: 1.65;

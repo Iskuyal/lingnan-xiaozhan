@@ -34,16 +34,16 @@ export interface CapabilityRow {
   note: string;
 }
 
-/** 8 个产品内 AI 业务落点：覆盖全站全部已实现 AI 能力及其降级边界。 */
+/** 8 个产品内 AI 业务落点：覆盖全站全部已实现 AI 能力及其降级边界（平实中文表达）。 */
 export const CAPABILITY_ROWS: CapabilityRow[] = [
-  { key: 'department', name: '部门问答', note: '动态 RAG 注入 · 无资料直说未公布' },
-  { key: 'advancement', name: '升学与实习', note: '原文逐句校验 · 失败退回原句摘录' },
-  { key: 'vision', name: '课表截图识别', note: '分带并行 + 校对草稿 · 失败退 Excel/手工' },
-  { key: 'assistant', name: '课表助手', note: '自然语言查询与确认写入 · 失败保留已存课表' },
-  { key: 'notice', name: '班群通知调课', note: '逐条提案附原文 · 限定周次拆分 + 10 秒撤销' },
-  { key: 'study-plan', name: '学习计划约束', note: '提取约束附原话 · 规则排程不改正式课表' },
-  { key: 'defense', name: '答辩练习陪练', note: '依据冻结事实卡四节核验 · 缺节拦截不上屏' },
-  { key: 'lost-found', name: '失物招领（新增）', note: '拍照脱敏起草 + 可解释匹配 · 失败退规则' },
+  { key: 'department', name: '部门问答', note: '先查收录资料再作答 · 无资料直说未公布' },
+  { key: 'advancement', name: '升学与实习', note: '原文逐句核对 · 核对不通过退回原文摘录' },
+  { key: 'vision', name: '课表截图识别', note: '分带识别后本人核对 · 不可用时可导入 Excel 或手工改' },
+  { key: 'assistant', name: '课表助手', note: '自然语言查课与确认写入 · 不可用时保留已存课表' },
+  { key: 'notice', name: '班群通知调课', note: '逐条提案附原文 · 限定周次调整并支持 10 秒撤销' },
+  { key: 'study-plan', name: '学习计划约束', note: '提取约束附原话 · 规则排程仅存本机，不改正式课表' },
+  { key: 'defense', name: '答辩练习陪练', note: '依据固定事实卡核验 · 缺项时拦截不上屏' },
+  { key: 'lost-found', name: '失物招领', note: '拍照脱敏起草与公开特征排序 · 不可用时可手工发布' },
 ];
 
 /** 安全策略的展示文案：把配置翻译成人话，而不是替它说好话。 */

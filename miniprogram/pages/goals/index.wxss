@@ -34,16 +34,17 @@
   line-height: 1;
 }
 
-/* ── 最近一个目标的主卡：u2-hero 提供红底与内边距，数字与名称用 st- ── */
+/* ── 最近一个目标的主卡：u2-hero 提供白底左侧红标尺，数字与名称用 st- ── */
 .goals-hero {
-  margin-top: 20px;
+  margin-top: 16px;
 }
 .goals-hero-today {
-  margin: 14px 0 3px;
+  margin: 10px 0 3px;
   font-size: 30px;
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.6px;
+  color: var(--text, #1c1c1e);
 }
 .goals-hero-foot {
   display: flex;
@@ -51,11 +52,12 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 44px;
-  margin-top: 15px;
+  margin-top: 14px;
   padding-top: 10px;
-  border-top: 1px solid #ffffff40;
-  color: #ffffff;
-  font-size: 12px;
+  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  color: var(--brand, #c41c23);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 /* ── 已保存计划的白卡（设计稿 12 的第二块） ── */
@@ -74,8 +76,8 @@
 }
 .goals-tag-ok {
   flex: none;
-  background: var(--success-soft, #e8f3f0);
-  color: var(--success, #147a70);
+  background: var(--success-soft, #ebf5f2);
+  color: var(--success, #146b5e);
 }
 .goals-saved-link {
   justify-content: flex-start;
@@ -90,7 +92,7 @@
   padding: 16px 0;
 }
 .goal-item + .goal-item {
-  border-top: 1px solid var(--line-soft, #ececef);
+  border-top: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
 }
 .goal-item-head {
   display: flex;
@@ -101,7 +103,7 @@
 .goal-name {
   flex: 1;
   min-width: 0;
-  color: var(--text, #2b2422);
+  color: var(--text, #1c1c1e);
   font-size: 15px;
   line-height: 1.5;
   font-weight: 650;
@@ -112,7 +114,7 @@
 }
 .goal-meta {
   margin-top: 4px;
-  color: var(--text-2, #6b5d57);
+  color: var(--text-2, #58585e);
   font-size: 12px;
   line-height: 1.65;
 }
@@ -135,30 +137,30 @@
 }
 /* 「排学习计划」是这一页的主要动作：浅红底 + 品牌红字。 */
 .goal-action-plan {
-  background: var(--brand-soft, #fff0ef);
+  background: var(--brand-soft, #fceef0);
   color: var(--brand, #c41c23);
   font-weight: 650;
 }
 .goal-action-edit {
-  color: var(--text-2, #6b5d57);
+  color: var(--text-2, #58585e);
 }
 .goal-action-warn {
-  color: var(--text-3, #746760);
+  color: var(--text-3, #636366);
 }
 /* 已过期：整条降到次要层级，但日期与「已过期 N 天」仍然可读。 */
 .goal-item-expired .goal-name {
-  color: var(--text-2, #6b5d57);
+  color: var(--text-2, #58585e);
 }
 .goal-state-ok {
-  background: var(--success-soft, #e8f3f0);
-  color: var(--success, #147a70);
+  background: var(--success-soft, #ebf5f2);
+  color: var(--success, #146b5e);
 }
 
 /* ── 页脚 ── */
 .goals-foot {
   margin-top: 22px;
   padding-top: 14px;
-  border-top: 1px solid var(--line-soft, #ececef);
+  border-top: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
 }
 .goals-foot-note {
   display: block;

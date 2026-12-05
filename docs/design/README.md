@@ -61,6 +61,8 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
+- [Apple HIG 去 AI 味全站视觉与无障碍重构（静默单行搜索栏、此刻课表卡、零 10px 字号、AA 对比度修色，01–07 屏已于 2026-12-06 定稿并实现浅色模式）](apple-craft-2026-12/README.md)
+
 - [国赛冲刺体验与边界收口（演示课表、切周与周末提示、空档专注联动、资讯本机筛选、校历手动兜底，01–04 屏，2026-12-03）](national-polish-2026-12/README.md)
 
 - [第二批校园工具箱与体验升级（校历联动、空档约自习与学分试算、体测短板条、答辩复盘本，01–04 屏已于 2026-12-03 定稿并实现）](campus-toolbox-2026-12/README.md)

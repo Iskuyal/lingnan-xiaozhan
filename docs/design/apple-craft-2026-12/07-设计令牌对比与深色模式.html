@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>07 设计令牌对比与深色模式</title>
+  <link rel="stylesheet" href="./_mockup.css">
+  <style>
+    .dual-preview {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .mini-phone {
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--canvas);
+      border: 0.5px solid var(--line);
+      padding: 12px 10px;
+      color: var(--text);
+    }
+    .mini-mode-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-2);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .mini-h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .mini-now {
+      background: var(--surface);
+      border-radius: 11px;
+      padding: 9px 9px 9px 11px;
+      position: relative;
+      margin-bottom: 8px;
+    }
+    .mini-now::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 9px;
+      bottom: 9px;
+      width: 3px;
+      border-radius: 0 2px 2px 0;
+      background: var(--brand);
+    }
+    .mini-eyebrow { font-size: 11px; font-weight: 600; color: var(--brand); }
+    .mini-time { font-size: 15px; font-weight: 700; color: var(--text); margin-top: 2px; }
+    .mini-course { font-size: 12px; font-weight: 500; color: var(--text-2); margin-top: 1px; }
+    .mini-ai {
+      background: var(--ai-soft);
+      color: var(--ai);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .mini-btn {
+      background: var(--brand);
+      color: #ffffff;
+      border-radius: 8px;
+      text-align: center;
+      padding: 7px 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .theme-dark .mini-btn {
+      background: var(--brand-btn, #d9262d);
+    }
+
+    .token-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      position: relative;
+    }
+    .token-row + .token-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 14px;
+      right: 0;
+      height: 0.5px;
+      background: var(--line-soft);
+    }
+    .swatch-pair {
+      display: flex;
+      gap: 4px;
+      flex: none;
+    }
+    .sw {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 0.5px solid rgba(60, 60, 67, 0.22);
+    }
+    .token-main { flex: 1; min-width: 0; }
+    .token-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .token-hex { font-size: 11px; color: var(--text-2); margin-top: 1px; }
+    .cr-badge {
+      flex: none;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--success-soft);
+      color: var(--success);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .scale-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 14px;
+      position: relative;
+    }
+    .scale-row + .scale-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 14px;
+      right: 0;
+      height: 0.5px;
+      background: var(--line-soft);
+    }
+    .scale-meta { font-size: 11px; color: var(--text-2); flex: none; }
+
+    .diff-row {
+      padding: 11px 14px;
+      position: relative;
+    }
+    .diff-row + .diff-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 14px;
+      right: 0;
+      height: 0.5px;
+      background: var(--line-soft);
+    }
+    .diff-old { font-size: 12px; color: var(--text-3); text-decoration: line-through; }
+    .diff-new { margin-top: 3px; font-size: 13px; font-weight: 500; color: var(--text); }
+
+    @media (max-width: 340px) {
+      .dual-preview { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="draft-bar">待评审设计图 · 07 语义令牌、字阶与深色模式 · 390px 逻辑宽</div>
+  <main class="screen">
+    <div class="content" style="padding-top: 14px;">
+      <section class="large-head" style="padding-bottom: 10px;">
+        <div class="large-head-main">
+          <div class="large-kicker">Apple HIG 规范落点</div>
+          <h1 class="large-title" style="font-size: 24px;">语义令牌与深色适配</h1>
+        </div>
+      </section>
+
+      <!-- 浅色 / 深色双外观同屏预览 -->
+      <section class="dual-preview" aria-label="浅色与深色模式对比">
+        <div class="mini-phone">
+          <div class="mini-mode-tag"><span>浅色模式</span><span class="num">#F2F2F7</span></div>
+          <div class="mini-h1">今天</div>
+          <div class="mini-now">
+            <div class="mini-eyebrow">下一节 · 24 分后</div>
+            <div class="mini-time num">10:10 – 11:45</div>
+            <div class="mini-course">移动应用开发实训</div>
+          </div>
+          <div class="mini-ai">已核验 · 6.16:1</div>
+          <div class="mini-btn">开始专注</div>
+        </div>
+
+        <div class="mini-phone theme-dark">
+          <div class="mini-mode-tag"><span>深色模式</span><span class="num">#000000</span></div>
+          <div class="mini-h1">今天</div>
+          <div class="mini-now">
+            <div class="mini-eyebrow">下一节 · 24 分后</div>
+            <div class="mini-time num">10:10 – 11:45</div>
+            <div class="mini-course">移动应用开发实训</div>
+          </div>
+          <div class="mini-ai">已核验 · 8.92:1</div>
+          <div class="mini-btn">开始专注</div>
+        </div>
+      </section>
+
+      <!-- 精简 6 组语义令牌（全部实测通过 WCAG AA ≥ 4.5:1） -->
+      <div class="sec">
+        <h2 class="sec-title">核心语义色（左浅 / 右深 · 全部 AA 达标）</h2>
+      </div>
+      <section class="group">
+        <div class="token-row">
+          <div class="swatch-pair"><span class="sw" style="background:#f2f2f7"></span><span class="sw" style="background:#000000"></span></div>
+          <div class="token-main">
+            <div class="token-name">画布与白面（Canvas / Surface）</div>
+            <div class="token-hex num">浅 #F2F2F7 / #FFF · 深 #000 / #1C1C1E</div>
+          </div>
+          <span class="cr-badge num">17.0:1</span>
+        </div>
+        <div class="token-row">
+          <div class="swatch-pair"><span class="sw" style="background:#1c1c1e"></span><span class="sw" style="background:#f5f5f7"></span></div>
+          <div class="token-main">
+            <div class="token-name">正文与次级文字（Text / Text-2）</div>
+            <div class="token-hex num">浅 #1C1C1E / #58585E · 深 #F5F5F7 / #AEAEB2</div>
+          </div>
+          <span class="cr-badge num">≥7.0:1</span>
+        </div>
+        <div class="token-row">
+          <div class="swatch-pair"><span class="sw" style="background:#c41c23"></span><span class="sw" style="background:#ff5258"></span></div>
+          <div class="token-main">
+            <div class="token-name">岭南红（Brand · 限主动作与此刻）</div>
+            <div class="token-hex num">浅 #C41C23 · 深字 #FF5258 / 深钮 #D9262D</div>
+          </div>
+          <span class="cr-badge num">≥4.9:1</span>
+        </div>
+        <div class="token-row">
+          <div class="swatch-pair"><span class="sw" style="background:#7a5600"></span><span class="sw" style="background:#f2c14e"></span></div>
+          <div class="token-main">
+            <div class="token-name">AI 核验棕金（修正原 3.37:1 不达标）</div>
+            <div class="token-hex num">浅 #7A5600 / #FBF6E8 · 深 #F2C14E / #2E2614</div>
+          </div>
+          <span class="cr-badge num">≥6.1:1</span>
+        </div>
+        <div class="token-row">
+          <div class="swatch-pair"><span class="sw" style="background:#8c4600"></span><span class="sw" style="background:#ffb357"></span></div>
+          <div class="token-main">
+            <div class="token-name">退化警告（Warn · 仅作异常提示）</div>
+            <div class="token-hex num">浅 #8C4600 / #FDF2E6 · 深 #FFB357 / #2F2112</div>
+          </div>
+          <span class="cr-badge num">≥6.3:1</span>
+        </div>
+        <div class="token-row">
+          <div class="swatch-pair"><span class="sw" style="background:#146b5e"></span><span class="sw" style="background:#38b8a3"></span></div>
+          <div class="token-main">
+            <div class="token-name">完成与正常（Success）</div>
+            <div class="token-hex num">浅 #146B5E / #EBF5F2 · 深 #38B8A3 / #1C1C1E</div>
+          </div>
+          <span class="cr-badge num">≥5.7:1</span>
+        </div>
+      </section>
+
+      <!-- 字阶规范（全部 ≥ 11px，告别全屏 700 粗体与 10px 蚂蚁字） -->
+      <div class="sec">
+        <h2 class="sec-title">字阶规范（零 10px 小字 · 390px 逻辑宽）</h2>
+      </div>
+      <section class="group">
+        <div class="scale-row">
+          <span style="font-size:24px; font-weight:700; letter-spacing:-0.4px;">大标题 Large Title</span>
+          <span class="scale-meta num">30px / 58rpx · 700</span>
+        </div>
+        <div class="scale-row">
+          <span style="font-size:17px; font-weight:600;">卡片标题 Headline</span>
+          <span class="scale-meta num">17px / 33rpx · 600</span>
+        </div>
+        <div class="scale-row">
+          <span style="font-size:15px; font-weight:500;">列表正文 Body</span>
+          <span class="scale-meta num">15px / 29rpx · 400–500</span>
+        </div>
+        <div class="scale-row">
+          <span style="font-size:13px; color:var(--text-2);">辅助说明 Subhead</span>
+          <span class="scale-meta num">13px / 25rpx · 400</span>
+        </div>
+        <div class="scale-row">
+          <span style="font-size:12px; color:var(--text-3);">脚注与出处 Footnote</span>
+          <span class="scale-meta num">12px / 23rpx · 400</span>
+        </div>
+        <div class="scale-row">
+          <span style="font-size:11px; font-weight:500; color:var(--text-3);">底栏与节次标签 Caption 下限</span>
+          <span class="scale-meta num">11px / 21rpx · 500</span>
+        </div>
+      </section>
+
+      <!-- 去 AI 味前后对照 -->
+      <div class="sec">
+        <h2 class="sec-title">去 AI 味关键删改清单</h2>
+      </div>
+      <section class="group">
+        <div class="diff-row">
+          <div class="diff-old">首页大红渐变广告牌 + 金边 AI 分诊大框 + 6 枚金胶囊 + 3 个红按钮</div>
+          <div class="diff-new">白面左侧 4px 岭南红标尺「此刻课表卡」+ 静默 44px 搜索栏 + 课表空档同轴时间线</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-old">「学习，也有好安排。」「校园里的事。」「可控、可核对、可降级。」</div>
+          <div class="diff-new">去掉仿营销体句号口号，回归直白导航大标题：今天、第 14 周、学习、校园</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-old">单字方块图标（问/导/目/图/计/部/历/失/空）+ ✦ 星星图标</div>
+          <div class="diff-new">统一 1.75px 线宽矢量符号体系，底栏选中态使用实心填充符号</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-old">「本机分诊 · 0 额度」「Canvas 2D」「30 位空档口令」「Fail-Closed」「工程护城河」</div>
+          <div class="diff-new">全部译为学生日常用语，保留如实说明但放回脚注，不把工程黑话做成徽章</div>
+        </div>
+      </section>
+
+      <p class="footnote">遵循 Apple HIG 无障碍、排印、色彩、深色模式、品牌克制与生成式 AI 指南。定稿后按 1px ≈ 1.92rpx 同步至 miniprogram/app.wxss。</p>
+    </div>
+  </main>
+</body>
+</html>
