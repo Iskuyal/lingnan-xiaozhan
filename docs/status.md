@@ -1,5 +1,18 @@
 # 项目当前状态
 
+## 2026年12月6日 apple.com 精密排印、零圆角平面与三条动效曲线升级落地（纯客户端）
+
+按负责人定稿的 [apple.com 精密排印与动效升级提案](design/apple-typography-motion-2026-12/README.md)（01–04 屏，320px 与 390px 双宽渲染 4/4 零横向溢出），在第一轮去 AI 味重构基础上完成排印、间距、色彩、构件与动效五项精密升级（**纯客户端改动，未改动云函数、未触发付费 AI 云调用、未修改后端契约**）：
+
+1. **全局令牌与无障碍护栏（`miniprogram/app.json`、`app.wxss`、`styles/ui.wxss` 及 20 份次级 WXSS）**：
+   - 将画布与窗口底色升级为 `#f5f5f7`，中性灰阶统一为 `#ffffff` / `#fafafc` / `#e8e8ed` 与 `#1d1d1f` / `#6e6e73`（白底 `5.07:1`、灰底 `4.66:1` 达标 AA），保留岭南红 `#c41c23`；`--text-3` 继续保持 `#6e6e73` 守住 AA 门禁，新增 `--icon-muted: #86868b` 承载非关键箭头图标及深色映射，新增 `--accent-orange: #f56300` 等四色仅限 6px 状态圆点。
+   - 收口为 `400 / 600 / 700` 三档字重、八档移动字阶（最低 12px）与固定 `12px` 间距韵律；内容卡片与分组平面一律改为 `0px` 零投影，按钮收口为 `980px` 实心 + 1px 描边两档胶囊（`11px 21px` 与 `8px 15px`），仅浮层抽屉保留 `3px 5px 30px rgba(0, 0, 0, 0.22)`；引入 `.32s` / `.4s` / `.02s cubic-bezier(0.4, 0, 0.6, 1)` 三条实测曲线与 `@media (prefers-reduced-motion: reduce)` 降级分支；全站 20 份次级 `.wxss` 文件 267 处 `var()` 回退值已逐一同步。
+2. **核心主入口与子页升级**：
+   - 同步重构首页（`pages/home`）、课表与课表共享样式（`pages/timetable` 与 `ui/timetable/page.wxss`）、学习页（`pages/study`，升级 44/48 大数与 980px 双胶囊操作组）、校园页（`pages/campus`，严格 `1fr 1fr` 12px 矩阵）、专注计时页（`pages/study/focus`，纯白 0px 平面 + 44/48 读数 + 等比双胶囊）与 AI 透明页（`pages/campus/ai-trust`）。
+3. **验证与未验边界**：
+   - `npm run typecheck` 通过；`npm test` **1743 项全部通过、0 失败、0 跳过**（`tests/apple-craft-ui.test.cjs` 扩充至 4 项，锁死全局令牌、12px 字号下限、400/600/700 三档字重、零卡片投影、三条动效曲线与 `prefers-reduced-motion` 分支）。
+   - 微信开发者工具模拟器实拍、真机实测与深色模式 `theme.json` 适配尚未执行（本轮仅完成静态设计图与本地客户端构建校验）。
+
 ## 2026年12月6日 Apple HIG 去 AI 味视觉重构与无障碍修色落地（纯客户端）
 
 按负责人定稿的 [Apple HIG 去 AI 味重设计提案](design/apple-craft-2026-12/README.md)（01–07 屏，320px 与 390px 双宽渲染 7/7 零横向溢出），完成浅色模式全局令牌、四个主入口、专注计时页与 AI 透明页的纯客户端重构（**未改动云函数、未触发付费 AI 云调用、未修改后端契约**）：

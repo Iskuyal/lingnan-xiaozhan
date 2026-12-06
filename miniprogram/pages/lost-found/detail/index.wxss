@@ -21,7 +21,7 @@
 .ai-box {
   margin-top: 12px;
   padding: 12px 13px;
-  border-radius: var(--r-control, 24rpx);
+  border-radius: var(--r-control, 8px);
   background: var(--ai-soft, #fbf6e8);
   border: 1px solid var(--ai-line, rgba(122, 86, 0, 0.20));
   color: #61490f;

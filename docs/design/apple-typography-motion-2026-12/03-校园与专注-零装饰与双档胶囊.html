@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 校园与专注 · 零装饰与双档胶囊</title>
+  <link rel="stylesheet" href="./_mockup.css">
+  <style>
+    .dial-box {
+      margin: 12px auto;
+      width: 224px;
+      height: 224px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dial-inner {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .stat-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      background: var(--sk-surface);
+      padding: 14px 4px;
+    }
+    .stat-cell {
+      text-align: center;
+      position: relative;
+      padding: 0 4px;
+    }
+    .stat-cell + .stat-cell::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 4px;
+      bottom: 4px;
+      width: 1px;
+      background: var(--sk-divider);
+    }
+  </style>
+</head>
+<body>
+  <div class="draft-bar">待评审 · 03 校园与专注 · 1fr 1fr 12px 矩阵 · 零阴影</div>
+
+  <div class="state-sep">
+    <span>画面 A · 校园等比矩阵与资讯</span>
+    <small>pages/campus/index</small>
+  </div>
+  <section class="screen">
+    <div class="page">
+      <section class="page-head">
+        <div class="page-head-main">
+          <h1 class="t-display-title">校园</h1>
+          <div class="page-kicker" style="margin-top:2px; margin-bottom:0;">广东岭南职业技术学院 · 公开资料与工具</div>
+        </div>
+      </section>
+
+      <!-- 严格 1fr 1fr 等比矩阵，gap: 12px，圆角 0px，零彩色边框 -->
+      <section class="grid-eq" aria-label="校园工具">
+        <article class="eq-card">
+          <div class="row-ic brand">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.2a4.5 4.5 0 0 1 4.5 4.8"/></svg>
+          </div>
+          <div>
+            <div class="t-nav">学生部门</div>
+            <div class="t-label-reg" style="margin-top:2px; color:var(--sk-text-2);">组织介绍与资料问答</div>
+          </div>
+        </article>
+        <article class="eq-card">
+          <div class="row-ic brand">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M8 2.5v3.5M16 2.5v3.5M3.5 9.5h17"/></svg>
+          </div>
+          <div>
+            <div class="t-nav">校历与考试</div>
+            <div class="t-label-reg" style="margin-top:2px; color:var(--sk-text-2);">官方日期一键加目标</div>
+          </div>
+        </article>
+        <article class="eq-card">
+          <div class="row-ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7l8.7 5 8.7-5M12 22V12"/></svg>
+          </div>
+          <div>
+            <div class="t-nav">失物招领</div>
+            <div class="t-label-reg" style="margin-top:2px; color:var(--sk-text-2);">拍照起草与特征核对</div>
+          </div>
+        </article>
+        <article class="eq-card">
+          <div class="row-ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7h8M8 11h2M12 11h4M8 15h2M12 15h4"/></svg>
+          </div>
+          <div>
+            <div class="t-nav">课表工具箱</div>
+            <div class="t-label-reg" style="margin-top:2px; color:var(--sk-text-2);">共同空档与绩点试算</div>
+          </div>
+        </article>
+      </section>
+
+      <div class="sec-head">
+        <h2 class="sec-title t-label">校园资讯</h2>
+        <span class="link-brand t-label">全部资讯
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </span>
+      </div>
+      <section class="plane-flush">
+        <div class="row">
+          <div class="row-main">
+            <div class="row-title t-body">2026 年下半年全国四六级考务提示</div>
+            <div class="row-sub t-footer num">校园动态 · 2026-11-28</div>
+          </div>
+          <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div class="row">
+          <div class="row-main">
+            <div class="row-title t-body">清远校区实训周课堂实景与技能竞赛风采</div>
+            <div class="row-sub t-footer num">校园动态 · 2026-11-24</div>
+          </div>
+          <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <div class="state-sep">
+    <span>画面 B · 专注计时（实心与描边胶囊）</span>
+    <small>pages/study/focus/index</small>
+  </div>
+  <section class="screen">
+    <div class="page">
+      <section class="plane" style="text-align:center;">
+        <div class="t-nav">英语四级 · 整套模拟与错题</div>
+        <div class="t-label-reg" style="margin-top:2px; color:var(--sk-text-2);">已关联本周计划段 · 45 分钟</div>
+
+        <div class="dial-box" aria-label="剩余 31 分 30 秒">
+          <svg width="224" height="224" viewBox="0 0 224 224">
+            <circle cx="112" cy="112" r="102" fill="var(--sk-surface-alt)"/>
+            <circle cx="112" cy="112" r="100" fill="none" stroke="var(--sk-fill)" stroke-width="4"/>
+            <circle cx="112" cy="112" r="100" fill="none" stroke="var(--sk-brand)" stroke-width="4" stroke-linecap="round" stroke-dasharray="628.3" stroke-dashoffset="188.5" transform="rotate(-90 112 112)"/>
+          </svg>
+          <div class="dial-inner">
+            <span class="t-label" style="color:var(--sk-brand);">专注中</span>
+            <span class="t-display-hero num" style="margin-top:4px; font-weight:400;">31:30</span>
+            <span class="t-footer num" style="margin-top:6px; color:var(--sk-text-2);">已专注 13 分钟 · 屏幕常亮</span>
+          </div>
+        </div>
+
+        <div class="seg" style="margin-top:8px;">
+          <div class="seg-item t-label-reg num">25 分钟</div>
+          <div class="seg-item on t-label num">45 分钟</div>
+          <div class="seg-item t-label-reg num">60 分钟</div>
+        </div>
+
+        <div class="btn-pair" style="margin-top:12px;">
+          <div class="btn-outline">重置</div>
+          <div class="btn-solid">暂停</div>
+        </div>
+        <div style="margin-top:12px;">
+          <span class="link-brand t-label">提前结束并按实际分钟打卡</span>
+        </div>
+      </section>
+
+      <section class="stat-3">
+        <div class="stat-cell">
+          <div class="t-card-sub num">45</div>
+          <div class="t-footer" style="margin-top:2px; color:var(--sk-text-2);">今日分钟</div>
+        </div>
+        <div class="stat-cell">
+          <div class="t-card-sub num" style="color:var(--sk-success);">135</div>
+          <div class="t-footer" style="margin-top:2px; color:var(--sk-text-2);">本周累计</div>
+        </div>
+        <div class="stat-cell">
+          <div class="t-card-sub num">2/3</div>
+          <div class="t-footer" style="margin-top:2px; color:var(--sk-text-2);">计划已打卡</div>
+        </div>
+      </section>
+    </div>
+  </section>
+</body>
+</html>

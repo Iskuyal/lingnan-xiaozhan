@@ -1,9 +1,9 @@
-/* 学习聚合页（docs/design/apple-craft-2026-12 / 03 屏）：白面目标概览卡 + 细进度环 + 两组分组列表。 */
+/* 学习聚合页（docs/design/apple-typography-motion-2026-12 / 02 屏 B）：0px 纯白平面 + 44/48 大数 + 980px 双胶囊。 */
 .study-head { padding-bottom: 12px; }
 
 .study-summary {
-  padding: 18px 16px 16px;
-  border-radius: var(--r-card, 32rpx);
+  padding: 16px;
+  border-radius: var(--r-card, 0px);
   background: var(--surface, #ffffff);
 }
 .study-top {
@@ -13,14 +13,29 @@
   gap: 12px;
 }
 .study-top-main { flex: 1; min-width: 0; }
-.study-label { font-size: 13px; font-weight: 500; color: var(--text-2, #58585e); line-height: 1.4; }
-.study-count-row { margin-top: 6px; display: flex; align-items: baseline; gap: 5px; }
-.study-days { font-size: 38px; line-height: 1.05; font-weight: 700; letter-spacing: -1px; color: var(--text, #1c1c1e); }
-.study-unit { font-size: 15px; font-weight: 500; color: var(--text-2, #58585e); }
-.study-empty-title { margin-top: 6px; font-size: 20px; line-height: 1.3; font-weight: 600; color: var(--text, #1c1c1e); }
-.study-sub { margin-top: 6px; font-size: 13px; color: var(--text-2, #58585e); line-height: 1.45; }
+.study-label { font-size: 14px; font-weight: 400; color: var(--text-2, #6e6e73); line-height: 18px; letter-spacing: -0.08px; }
+.study-count-row { margin-top: 6px; display: flex; align-items: baseline; gap: 6px; }
+.study-days {
+  font-family: var(--font-display, "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif);
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: -0.22px;
+  color: var(--text, #1d1d1f);
+}
+.study-unit { font-size: 17px; font-weight: 400; line-height: 25px; color: var(--text-2, #6e6e73); }
+.study-empty-title {
+  margin-top: 6px;
+  font-family: var(--font-display, "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif);
+  font-size: 21px;
+  line-height: 25px;
+  font-weight: 600;
+  letter-spacing: 0.231px;
+  color: var(--text, #1d1d1f);
+}
+.study-sub { margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--text-2, #6e6e73); line-height: 18px; letter-spacing: -0.08px; }
 
-/* Apple Fitness 风格单色细进度环 */
+/* 单色细进度环（58px，50% 圆） */
 .study-ring-outer {
   width: 58px;
   height: 58px;
@@ -31,35 +46,26 @@
   flex: none;
 }
 .study-ring-inner {
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   background: var(--surface, #ffffff);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.study-ring-text { font-size: 12px; font-weight: 600; color: var(--text, #1c1c1e); }
+.study-ring-text { font-size: 14px; font-weight: 600; line-height: 18px; color: var(--text, #1d1d1f); }
 
 .study-next {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider, #e8e8ed);
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 .study-next-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .study-next-main { flex: 1; min-width: 0; }
-.study-next-title { font-size: 15px; font-weight: 600; color: var(--text, #1c1c1e); line-height: 1.4; }
-.study-next-sub { margin-top: 2px; font-size: 12px; color: var(--text-2, #58585e); line-height: 1.45; }
-.study-next-link {
-  flex: none;
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  color: var(--brand, #c41c23);
-  font-size: 13px;
-  font-weight: 500;
-}
-.study-row-val { flex: none; font-size: 13px; color: var(--text-2, #58585e); white-space: nowrap; }
+.study-next-title { font-size: 17px; font-weight: 600; color: var(--text, #1d1d1f); line-height: 21px; letter-spacing: -0.16px; }
+.study-next-sub { margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--text-2, #6e6e73); line-height: 18px; letter-spacing: -0.08px; }
+.study-row-val { flex: none; font-size: 14px; font-weight: 400; line-height: 18px; color: var(--text-2, #6e6e73); white-space: nowrap; }

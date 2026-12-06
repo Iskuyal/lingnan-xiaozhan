@@ -27,7 +27,7 @@
         </view>
         <view wx:elif="{{!hero.hasGoal}}" class="study-sub">记一个考试或展示日期，按空课排好本周计划</view>
       </view>
-      <view wx:if="{{plan.hasPlan}}" class="study-ring-outer" style="background: conic-gradient(#c41c23 0deg {{plan.percent * 3.6}}deg, #e5e5ea {{plan.percent * 3.6}}deg 360deg);">
+      <view wx:if="{{plan.hasPlan}}" class="study-ring-outer" style="background: conic-gradient(#c41c23 0deg {{plan.percent * 3.6}}deg, #e8e8ed {{plan.percent * 3.6}}deg 360deg);">
         <view class="study-ring-inner">
           <text class="study-ring-text u2-num">{{plan.doneCount}}/{{plan.totalCount}}</text>
         </view>
@@ -40,9 +40,11 @@
           <view class="study-next-title">{{plan.hasPlan ? plan.nextLabel : (hero.hasGoal ? '暂未安排本周计划' : '先添加一个目标日')}}</view>
           <view class="study-next-sub">{{plan.hasPlan ? '点击进入专注计时，结束后可本机打卡' : hero.footNote}}</view>
         </view>
-        <view class="study-next-link" hover-class="pressed" bindtap="openHero">{{plan.hasPlan ? '改计划' : '去设置'}}</view>
       </view>
-      <button id="study-focus-tile" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="openFocus" aria-label="打开学习专注计时器">开始专注计时</button>
+      <view class="u2-btn-pair">
+        <button id="study-focus-tile" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="openFocus" aria-label="打开学习专注计时器">开始专注</button>
+        <button class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="openHero">{{plan.hasPlan ? '调整计划' : '去设置'}}</button>
+      </view>
     </view>
   </view>
 

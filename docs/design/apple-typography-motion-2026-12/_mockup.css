@@ -1,0 +1,621 @@
+@import url('./_tokens.css');
+
+/*
+ * 岭南小栈 · apple.com 排印与动效精密升级版式（390px 移动端适配）
+ * 取舍顺序：排版 > 间距 > 留白 > 色彩 > 其他。
+ * 严格约束：
+ *   1. 全站字重只有 400 / 600 / 700；
+ *   2. 严格落实字号与行高比：44/48(1.09)、32/36(1.13)、28/32(1.14)、21/25(1.19)、17/25(1.47)、14/18(1.29)、12/16(1.33)；
+ *   3. 全局毛边距与 section 间距均为 12px，无留白大跳跃；
+ *   4. 内容卡片圆角一律 0px、无阴影、无装饰描边；按钮统一 980px 胶囊且仅两档 padding（11px 21px 与 8px 15px）。
+ */
+
+* { box-sizing: border-box; }
+html { background: var(--sk-canvas); }
+body {
+  margin: 0;
+  width: 100%;
+  background: var(--sk-canvas);
+  color: var(--sk-text);
+  font-family: var(--sk-font-text);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 25px;
+  letter-spacing: -0.16px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, p { margin: 0; }
+svg { display: block; flex: none; }
+
+/* 数字与拉丁严格遵循 apple.com 实测光学字距 */
+.num { font-variant-numeric: tabular-nums; }
+.t-display-hero {
+  font-family: var(--sk-font-display);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 48px;
+  letter-spacing: -0.22px;
+}
+.t-display-title {
+  font-family: var(--sk-font-display);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 36px;
+  letter-spacing: -0.28px;
+}
+.t-display-sub {
+  font-family: var(--sk-font-display);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: 0.196px;
+}
+.t-card-sub {
+  font-family: var(--sk-font-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 25px;
+  letter-spacing: 0.231px;
+}
+.t-body {
+  font-family: var(--sk-font-text);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 25px;
+  letter-spacing: -0.16px;
+}
+.t-nav {
+  font-family: var(--sk-font-text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 21px;
+  letter-spacing: -0.16px;
+}
+.t-label {
+  font-family: var(--sk-font-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+}
+.t-label-reg {
+  font-family: var(--sk-font-text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+}
+.t-footer {
+  font-family: var(--sk-font-text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: -0.12px;
+}
+
+/* 评审顶部标牌 */
+.draft-bar {
+  padding: 6px 12px;
+  background: var(--sk-surface);
+  border-bottom: 1px solid var(--sk-divider);
+  color: var(--sk-text-2);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: -0.12px;
+  text-align: center;
+}
+
+.state-sep {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--sk-fill);
+  color: var(--sk-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.state-sep small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--sk-text-2);
+}
+
+.screen {
+  width: 100%;
+  background: var(--sk-canvas);
+  display: flex;
+  flex-direction: column;
+}
+
+/* 原生微信顶栏占位（保留小程序胶囊，不造假 web 顶栏） */
+.wx-top {
+  background: var(--sk-canvas);
+  padding: 10px 12px 6px;
+}
+.wx-top.surface-bar {
+  background: var(--sk-surface);
+  border-bottom: 1px solid var(--sk-divider);
+}
+.wx-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--sk-text);
+  margin-bottom: 6px;
+}
+.wx-status-icons { display: flex; align-items: center; gap: 5px; }
+.wx-nav-row {
+  height: 36px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wx-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sk-text-2);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.wx-back {
+  color: var(--sk-brand);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.wx-nav-center {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 168px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 21px;
+  color: var(--sk-text);
+}
+.capsule {
+  width: 82px;
+  height: 30px;
+  border: 1px solid var(--sk-divider);
+  border-radius: var(--sk-r-pill);
+  background: var(--sk-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex: none;
+  color: var(--sk-text);
+}
+.capsule-sep { width: 1px; height: 14px; background: var(--sk-divider); }
+
+/* 固定 12px 网格节奏容器：毛边距 12px，section 间距 12px，零留白跳跃 */
+.page {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sk-gap);
+}
+
+/* 大标题区：无多余装饰，仅排版层级与右侧单色微件 */
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+.page-head-main { flex: 1; min-width: 0; }
+.page-kicker {
+  color: var(--sk-text-2);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+  margin-bottom: 2px;
+}
+.head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.head-ic-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--sk-r-circle);
+  background: var(--sk-surface);
+  color: var(--sk-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--sk-t-color), opacity var(--sk-t-opacity);
+}
+.head-ic-btn.brand { color: var(--sk-brand); }
+
+/* 静默单行搜索直达栏：44px，零外框，8px 微圆角 */
+.search-bar {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--sk-r-md);
+  background: var(--sk-fill);
+  color: var(--sk-text-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== 核心建筑平面卡：圆角一律 0px，无阴影，无装饰外框，靠 12px 珍珠灰节奏切分 ===== */
+.plane {
+  background: var(--sk-surface);
+  border-radius: var(--sk-r-card);
+  padding: 16px;
+}
+.plane-flush {
+  background: var(--sk-surface);
+  border-radius: var(--sk-r-card);
+  overflow: hidden;
+}
+
+/* 标志性「此刻课表平面」：纯白 0px 平面 + 左侧 4px 岭南红标尺 */
+.now-plane {
+  background: var(--sk-surface);
+  border-radius: var(--sk-r-card);
+  padding: 16px 16px 14px 20px;
+  position: relative;
+}
+.now-plane::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--sk-brand);
+}
+.now-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.now-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sk-brand);
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--sk-r-circle);
+  background: var(--sk-brand);
+}
+.dot.green { background: var(--sk-accent-green); }
+.dot.orange { background: var(--sk-accent-orange); }
+
+.now-time { margin-top: 8px; color: var(--sk-text); }
+.now-course { margin-top: 4px; color: var(--sk-text); }
+.now-meta { margin-top: 2px; color: var(--sk-text-2); }
+.now-foot {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sk-divider);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.link-brand {
+  color: var(--sk-brand);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  transition: color var(--sk-t-color), opacity var(--sk-t-opacity);
+}
+
+/* 严格两档 980px 胶囊按钮（11px 21px 默认 / 8px 15px 小号，零第三档，零阴影） */
+.btn-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 21px;
+  border-radius: var(--sk-r-pill);
+  background: var(--sk-brand);
+  color: var(--sk-surface);
+  font-family: var(--sk-font-text);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 21px;
+  letter-spacing: -0.16px;
+  border: 1px solid var(--sk-brand);
+  transition: background-color var(--sk-t-color), color var(--sk-t-color), opacity var(--sk-t-opacity);
+}
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 21px;
+  border-radius: var(--sk-r-pill);
+  background: transparent;
+  color: var(--sk-brand);
+  font-family: var(--sk-font-text);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 21px;
+  letter-spacing: -0.16px;
+  border: 1px solid var(--sk-brand);
+  transition: background-color var(--sk-t-color), color var(--sk-t-color), opacity var(--sk-t-opacity);
+}
+.btn-sm {
+  padding: 8px 15px;
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+}
+.btn-full { width: 100%; }
+.btn-pair {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.btn-pair > * { flex: 1; }
+
+/* 区块头（无额外大跳跃，紧贴 12px 节拍） */
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 0;
+}
+.sec-title { color: var(--sk-text-2); }
+
+/* 统一分组列表行（0px 外平面 + 发丝内分隔线 + 17px/400 或 600 清晰层级） */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 16px;
+  position: relative;
+  transition: background-color var(--sk-t-press);
+}
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: var(--sk-divider);
+}
+.row.with-ic + .row.with-ic::before { left: 56px; }
+.row-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--sk-r-md);
+  background: var(--sk-canvas);
+  color: var(--sk-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.row-ic.brand { background: var(--sk-brand-soft); color: var(--sk-brand); }
+.row-ic.ai { background: var(--sk-ai-soft); color: var(--sk-ai); }
+.row-ic.ok { background: var(--sk-success-soft); color: var(--sk-success); }
+.row-main { flex: 1; min-width: 0; }
+.row-title { color: var(--sk-text); }
+.row-sub { margin-top: 2px; color: var(--sk-text-2); }
+.row-val { flex: none; color: var(--sk-text-2); white-space: nowrap; }
+.chev { flex: none; color: var(--sk-text-3); }
+
+/* 今日时间轴 */
+.tl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  position: relative;
+}
+.tl-row + .tl-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 74px;
+  right: 0;
+  height: 1px;
+  background: var(--sk-divider);
+}
+.tl-rail { width: 48px; flex: none; padding-top: 2px; }
+.tl-time { color: var(--sk-text); }
+.tl-period { margin-top: 2px; color: var(--sk-text-2); }
+.tl-bar {
+  width: 3px;
+  align-self: stretch;
+  min-height: 36px;
+  background: var(--sk-fill);
+  flex: none;
+}
+.tl-bar.brand { background: var(--sk-brand); }
+.tl-bar.ok { background: var(--sk-success); }
+.tl-body { flex: 1; min-width: 0; }
+.tl-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.tag-mini {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--sk-r-sm);
+  background: var(--sk-brand-soft);
+  color: var(--sk-brand);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+/* 等比 1fr 1fr 2×2 卡片矩阵：严格 gap: 12px，圆角 0px，无阴影 */
+.grid-eq {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sk-gap);
+}
+.eq-card {
+  background: var(--sk-surface);
+  border-radius: var(--sk-r-card);
+  padding: 16px;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 分段控制器：8px 容器 + 5px 滑块，零阴影 */
+.seg {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--sk-r-md);
+  background: var(--sk-fill);
+}
+.seg-item {
+  flex: 1;
+  height: 34px;
+  border-radius: var(--sk-r-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sk-text-2);
+}
+.seg-item.on {
+  background: var(--sk-surface);
+  color: var(--sk-text);
+  font-weight: 600;
+}
+
+/* 建筑感周课表（0px 外框 + 1px #e8e8ed 发丝格 + 5px 课程微块） */
+.tt-grid-head {
+  display: grid;
+  grid-template-columns: 38px repeat(5, minmax(0, 1fr));
+  border-bottom: 1px solid var(--sk-divider);
+  padding: 8px 0;
+}
+.tt-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.tt-day-num {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--sk-r-circle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sk-text);
+}
+.tt-day.today .tt-day-w { color: var(--sk-brand); font-weight: 600; }
+.tt-day.today .tt-day-num { background: var(--sk-brand); color: var(--sk-surface); font-weight: 600; }
+.tt-grid-body {
+  display: grid;
+  grid-template-columns: 38px repeat(5, minmax(0, 1fr));
+}
+.tt-axis { border-right: 1px solid var(--sk-divider); }
+.tt-axis-cell {
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sk-text-2);
+  border-bottom: 1px solid var(--sk-divider);
+}
+.tt-axis-cell:last-child { border-bottom: 0; }
+.tt-col { position: relative; border-right: 1px solid var(--sk-divider); }
+.tt-col:last-child { border-right: 0; }
+.tt-col.today { background: var(--sk-surface-alt); }
+.tt-slot { height: 76px; border-bottom: 1px solid var(--sk-divider); }
+.tt-slot:last-child { border-bottom: 0; }
+.tt-blk {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  border-radius: var(--sk-r-sm);
+  padding: 5px 4px 5px 6px;
+  border-left: 3px solid var(--c);
+  background: var(--bg);
+  overflow: hidden;
+}
+.tt-blk-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--sk-text);
+}
+.tt-blk-room {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--sk-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 脚注：按 Q2-1 用 #6e6e73 确保 4.66:1 AA 可读 */
+.footer-note {
+  padding: 0 4px 4px;
+  color: var(--sk-text-2);
+}
+
+/* 原生底部四项 Tab Bar */
+.tabbar {
+  margin-top: auto;
+  background: var(--sk-surface);
+  border-top: 1px solid var(--sk-divider);
+  padding: 6px 8px 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tab-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  color: var(--sk-text-2);
+}
+.tab-item.on { color: var(--sk-brand); font-weight: 600; }
+.home-bar {
+  width: 124px;
+  height: 4px;
+  border-radius: var(--sk-r-pill);
+  background: var(--sk-fill);
+  margin: 8px auto 0;
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 340px) {
+  .t-display-title { font-size: 28px; line-height: 32px; }
+  .t-display-sub { font-size: 24px; line-height: 28px; }
+  .btn-solid, .btn-outline { padding: 11px 16px; }
+  .btn-sm { padding: 8px 12px; }
+}

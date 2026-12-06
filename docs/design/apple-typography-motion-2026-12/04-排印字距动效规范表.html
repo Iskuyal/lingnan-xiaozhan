@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>04 排印、字距与动效规范表</title>
+  <link rel="stylesheet" href="./_mockup.css">
+  <style>
+    .spec-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      position: relative;
+    }
+    .spec-row + .spec-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 14px;
+      right: 0;
+      height: 1px;
+      background: var(--sk-divider);
+    }
+    .sw-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      position: relative;
+    }
+    .sw-row + .sw-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 14px;
+      right: 0;
+      height: 1px;
+      background: var(--sk-divider);
+    }
+    .sw {
+      width: 22px;
+      height: 22px;
+      border-radius: var(--sk-r-sm);
+      border: 1px solid var(--sk-divider);
+      flex: none;
+    }
+    .badge-ok {
+      padding: 2px 7px;
+      border-radius: var(--sk-r-sm);
+      background: var(--sk-success-soft);
+      color: var(--sk-success);
+      flex: none;
+    }
+    .badge-limit {
+      padding: 2px 7px;
+      border-radius: var(--sk-r-sm);
+      background: var(--sk-ai-soft);
+      color: var(--sk-ai);
+      flex: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="draft-bar">待评审设计图 · 04 排印、字距、色彩护栏与三条动效曲线</div>
+  <main class="screen">
+    <div class="page">
+      <section class="page-head">
+        <div class="page-head-main">
+          <div class="page-kicker">相对 48e7c45 的精密升级</div>
+          <h1 class="t-display-title">排印与动效规范</h1>
+        </div>
+      </section>
+
+      <!-- 1. 排印阶梯：完整 8 档移动映射 + 严格 400/600/700 + 大字正字距收紧行高 + 小字负字距放松行高 -->
+      <div class="sec-head"><h2 class="sec-title t-label">八档移动字阶（只用 400 / 600 / 700）</h2></div>
+      <section class="plane-flush">
+        <div class="spec-row">
+          <span class="t-display-hero num">31:30</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">44/48 · 600/400 · -0.22px</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-display-title">大标题</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">32/36 · 700 · -0.28px</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-display-sub num">10:10</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">28/32 · 600 · +0.196px</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-card-sub">卡片副大标</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">21/25 · 600 · +0.231px</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-nav">导航与强调行</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">17/21 · 600 · -0.16px</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-body">正文默认 Body</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">17/25 · 400 · 1.47x</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-label">小标签 Label</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">14/18 · 600 · 1.29x</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-footer">页脚与节次下限</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">12/16 · 400 · -0.12px</span>
+        </div>
+      </section>
+
+      <!-- 2. 色彩与 Q2-1 无障碍护栏 -->
+      <div class="sec-head"><h2 class="sec-title t-label">中性色阶与 AA 护栏（Q2 选项 1）</h2></div>
+      <section class="plane-flush">
+        <div class="sw-row">
+          <span class="sw" style="background:var(--sk-text)"></span>
+          <div class="row-main">
+            <div class="t-label">正文 #1d1d1f（白面 / 珍珠灰 #f5f5f7）</div>
+            <div class="t-footer num" style="color:var(--sk-text-2);">16.83:1 / 15.46:1</div>
+          </div>
+          <span class="badge-ok t-footer">AA</span>
+        </div>
+        <div class="sw-row">
+          <span class="sw" style="background:var(--sk-text-2)"></span>
+          <div class="row-main">
+            <div class="t-label">次级与页脚 #6e6e73（关键可读小字首选）</div>
+            <div class="t-footer num" style="color:var(--sk-text-2);">白底 5.07:1 · 灰底 4.66:1</div>
+          </div>
+          <span class="badge-ok t-footer">AA</span>
+        </div>
+        <div class="sw-row">
+          <span class="sw" style="background:var(--sk-text-3)"></span>
+          <div class="row-main">
+            <div class="t-label">三级 #86868b · 浅色仅作非关键图标</div>
+            <div class="t-footer num" style="color:var(--sk-text-2);">保留原值 · 浅 3.62:1 · 深底 5.80:1</div>
+          </div>
+          <span class="badge-limit t-footer">限用途</span>
+        </div>
+        <div class="sw-row">
+          <span class="sw" style="background:var(--sk-accent-orange)"></span>
+          <div class="row-main">
+            <div class="t-label">微状态点 #f56300 · 仅 6px 状态圆点</div>
+            <div class="t-footer num" style="color:var(--sk-text-2);">保留原值 · 不作文字与按钮底色</div>
+          </div>
+          <span class="badge-limit t-footer">限圆点</span>
+        </div>
+        <div class="sw-row">
+          <span class="sw" style="background:var(--sk-brand)"></span>
+          <div class="row-main">
+            <div class="t-label">岭南红 #c41c23（小程序既有主色）</div>
+            <div class="t-footer num" style="color:var(--sk-text-2);">5.94:1 · 980px 胶囊按钮</div>
+          </div>
+          <span class="badge-ok t-footer">AA</span>
+        </div>
+      </section>
+
+      <!-- 3. 动效三条曲线与圆角/间距纪律 -->
+      <div class="sec-head"><h2 class="sec-title t-label">动效三条曲线与圆角纪律</h2></div>
+      <section class="plane-flush">
+        <div class="spec-row">
+          <span class="t-label">颜色 / 填充 / 描边</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">.32s cubic-bezier(.4,0,.6,1)</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-label">透明度过渡</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">.4s cubic-bezier(.4,0,.6,1)</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-label">点击即时反馈</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">.02s · 不放大不上浮</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-label">减少动态效果</span>
+          <span class="t-footer" style="color:var(--sk-text-2);">prefers-reduced-motion 置 0s</span>
+        </div>
+        <div class="spec-row">
+          <span class="t-label">间距与圆角</span>
+          <span class="t-footer num" style="color:var(--sk-text-2);">固定 12px · 卡 0px · 钮 980px</span>
+        </div>
+      </section>
+
+      <!-- 4. 双档胶囊示例 -->
+      <section class="plane" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="t-label" style="color:var(--sk-text-2);">仅两档胶囊按钮（980px，零阴影）</div>
+        <div class="btn-pair">
+          <div class="btn-solid">开始专注</div>
+          <div class="btn-outline">调整计划</div>
+        </div>
+        <div style="display:flex; gap:12px; align-items:center;">
+          <div class="btn-solid btn-sm">直达</div>
+          <div class="btn-outline btn-sm">专注</div>
+          <span class="t-footer num" style="color:var(--sk-text-2);">11px 21px 与 8px 15px</span>
+        </div>
+      </section>
+
+      <p class="footer-note t-footer">注：微信小程序保留原生顶栏胶囊、原生四项底栏与岭南红主色，不照搬桌面 580px 大图卡与英文买单话术。</p>
+    </div>
+  </main>
+</body>
+</html>

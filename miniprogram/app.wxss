@@ -1,28 +1,66 @@
 @import "styles/ui.wxss";
 /**
- * 全局样式与设计令牌（2026-12-05 Apple HIG 去 AI 味重设计定稿）。
- * 岭南红仅用于此刻时间标尺、单屏唯一主动作与当前导航；纯净分组表面、克制字重与 AA 级对比度构成全站基础。
+ * 全局样式与设计令牌（2026-12-06 apple.com 精密排印与动效升级定稿，docs/design/apple-typography-motion-2026-12）。
+ * 取舍顺序：排版 > 间距 > 留白 > 色彩 > 其他。
+ * 规则要点：
+ *   - 仅使用 400 / 600 / 700 三档字重；Display（>=21px）与 Text（<21px）分栈；
+ *   - 固定 12px 间距韵律；内容卡片一律 0px 零阴影，按钮唯一大圆角 980px，微件 5px / 8px / 50%；
+ *   - 浅色可读次级文字与页脚统一用 #6e6e73 守住 WCAG AA（>=4.66:1），#86868b 仅作 --icon-muted 图标与深色映射，#f56300 仅作 6px 状态点；
+ *   - 仅三条实测过渡曲线 .32s / .4s / .02s cubic-bezier(0.4, 0, 0.6, 1) 与 prefers-reduced-motion 降级。
  * 令牌引用必须带相同字面回退值，见 tests/wxss.test.cjs。
  */
 page {
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-text: "SF Pro Text", "SF Pro Icons", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
   --brand: #c41c23;
   --brand-deep: #9c141a;
   --brand-ink: #8f1419;
   --gold: #7a5600;
   --gold-deep: #7a5600;
-  --paper: #f2f2f7;
-  --paper-shade: #e5e5ea;
+  --paper: #f5f5f7;
+  --paper-shade: #e8e8ed;
 
-  --text: #1c1c1e;
-  --text-2: #58585e;
-  --text-3: #636366;
+  /* 浅色中性面色与三档字色（按 Q2-1：--text-3 保持 #6e6e73 守住 AA 门禁，#86868b 存入 --icon-muted 仅作非文本图标） */
+  --canvas: #f5f5f7;
+  --canvas-2: #e8e8ed;
   --surface: #ffffff;
-  --line: rgba(60, 60, 67, 0.18);
-  --control-line: rgba(60, 60, 67, 0.26);
+  --surface-alt: #fafafc;
+  --fill: #e8e8ed;
+  --divider: #e8e8ed;
+
+  --text: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #6e6e73;
+  --icon-muted: #86868b;
+
+  --line: #e8e8ed;
+  --line-soft: #e8e8ed;
+  --control-line: #86868b;
+  --chip: #e8e8ed;
+
+  --brand-soft: #fceef0;
+  --brand-line: rgba(196, 28, 35, 0.22);
+  --danger-soft: #fceef0;
   --success: #146b5e;
   --success-soft: #ebf5f2;
 
-  /* Legacy design tokens remain available to archived pages; active page styles do not use glass. */
+  --warn: #8c4600;
+  --warn-soft: #fdf2e6;
+  --warn-line: rgba(140, 70, 0, 0.22);
+
+  /* AI 核验与待确认语义色（#7a5600 on #fbf6e8 实测 6.16:1 AA） */
+  --ai: #7a5600;
+  --ai-soft: #fbf6e8;
+  --ai-line: rgba(122, 86, 0, 0.20);
+
+  /* 微面积状态圆点色（仅用于 6px 状态点，禁止作按钮底色、文字或大面积背景） */
+  --accent-orange: #f56300;
+  --accent-green: #03a10e;
+  --accent-red: #e30000;
+  --accent-yellow: #ffe045;
+
+  /* Legacy tokens retained for archived pages; active pages do not use glass. */
   --glass: rgba(255,255,255,0.52);
   --glass-strong: rgba(255,255,255,0.72);
   --glass-edge: rgba(255,255,255,0.92);
@@ -31,54 +69,60 @@ page {
   --glass-drop: rgba(92,28,26,0.13);
   --glass-drop-strong: rgba(140,22,20,0.26);
   --glass-blur: 16px;
-  --r-chip: 16rpx;
-  --r-control: 24rpx;
-  --r-card: 32rpx;
-  --r-panel: 32rpx;
-  --r-pill: 999rpx;
 
-  --warn: #8c4600;
-  --warn-soft: #fdf2e6;
-  --warn-line: rgba(140, 70, 0, 0.22);
+  /* 固定 12px 间距与严格圆角体系：内容卡片 0px，按钮 980px，微件 5px / 8px / 50% */
+  --gap: 12px;
+  --r-sm: 5px;
+  --r-md: 8px;
+  --r-chip: 5px;
+  --r-control: 8px;
+  --r-card: 0px;
+  --r-panel: 0px;
+  --r-hub: 0px;
+  --r-tile: 0px;
+  --r-hero: 0px;
+  --r-pill: 980px;
 
-  /* AI 核验与待确认语义色（修正原 #a67f1c 在浅黄底仅 3.37:1 的 AA 不达标缺陷，现为 6.16:1）。 */
-  --ai: #7a5600;
-  --ai-soft: #fbf6e8;
-  --ai-line: rgba(122, 86, 0, 0.20);
+  /* 全站唯一允许的浮层阴影（卡片与按钮一律无阴影） */
+  --shadow-float: 3px 5px 30px rgba(0, 0, 0, 0.22);
 
-  /* Apple HIG 分组中性表面与统一圆角体系（浅色模式；深色模式映射见 docs/design/apple-craft-2026-12）。 */
-  --canvas: #f2f2f7;
-  --canvas-2: #e5e5ea;
-  --line-soft: rgba(60, 60, 67, 0.11);
-  --chip: #ebebf0;
-  --brand-soft: #fceef0;
-  --brand-line: rgba(196, 28, 35, 0.22);
-  --danger-soft: #fceef0;
-  --r-hub: 32rpx;
-  --r-tile: 32rpx;
-  --r-hero: 32rpx;
+  /* 实测三条过渡曲线（绝不新增第四条） */
+  --t-color: 0.32s cubic-bezier(0.4, 0, 0.6, 1);
+  --t-opacity: 0.4s cubic-bezier(0.4, 0, 0.6, 1);
+  --t-press: 0.02s cubic-bezier(0.4, 0, 0.6, 1);
 
   /* 课程颜色由 services/timetable/palette.ts 提供，以下仅为内联槽失效时的兜底。 */
   --blk-tint: rgba(255,255,255,0.72);
   --blk-line: rgba(255,255,255,0.62);
   --blk-solid: rgba(148,134,127,0.55);
 
-  /* 画布底色：全站统一 iOS 分组中性灰 #f2f2f7，纯白卡片无需外框即可呼吸。 */
-  background: var(--canvas, #f2f2f7);
-  color: var(--text, #1c1c1e);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  font-size: 15px;
-  line-height: 1.55;
+  /* 画布与正文默认：17px / 25px / 400（行高比 1.47） */
+  background: var(--canvas, #f5f5f7);
+  color: var(--text, #1d1d1f);
+  font-family: var(--font-text, "SF Pro Text", "SF Pro Icons", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 25px;
+  letter-spacing: -0.16px;
 }
 
-view,button { box-sizing:border-box; }
-button { margin:0; padding:0; font:inherit; color:inherit; background:transparent; }
-button::after { border:0; }
-.status-icon { width:52px; height:52px; display:flex; align-items:center; justify-content:center; margin-bottom:18px; background:var(--brand-soft, #fceef0); border-radius:14px; }
-.status-icon image { width:28px; height:28px; }
+view, button { box-sizing: border-box; }
+button { margin: 0; padding: 0; font: inherit; color: inherit; background: transparent; }
+button::after { border: 0; }
+.status-icon {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+  background: var(--brand-soft, #fceef0);
+  border-radius: var(--r-md, 8px);
+}
+.status-icon image { width: 28px; height: 28px; }
 
 /*
-  可信 AI 证据条（06 屏，三个 AI 页面共用）。
+  可信 AI 证据条（三个 AI 页面共用）。
   高对比棕金 #7a5600 落在 #fbf6e8 上实测 6.16:1，警告态 #8c4600 落在 #fdf2e6 上实测 6.36:1；
   取消外框堆叠，原文出处用发丝分隔线收进同一容器。
 */
@@ -90,12 +134,13 @@ button::after { border:0; }
   min-height: 44px;
   margin-top: 12px;
   padding: 10px 12px;
-  border-radius: 11px;
+  border-radius: var(--r-md, 8px);
   background: var(--ai-soft, #fbf6e8);
   color: var(--ai, #7a5600);
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.45;
+  line-height: 16px;
+  letter-spacing: -0.12px;
 }
 .trust-bar.warn {
   background: var(--warn-soft, #fdf2e6);
@@ -105,23 +150,38 @@ button::after { border:0; }
 .trust-icon { flex: none; margin-top: 1px; }
 .trust-toggle { flex: none; white-space: nowrap; font-weight: 600; }
 .trust-drawer {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider, #e8e8ed);
 }
 .source-item {
-  padding: 9px 0;
+  padding: 10px 0;
 }
 .source-item + .source-item {
-  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-top: 1px solid var(--divider, #e8e8ed);
 }
-.source-title { font-size: 13px; font-weight: 600; color: var(--text, #1c1c1e); line-height: 1.4; }
-.source-meta { margin-top: 2px; font-size: 12px; color: var(--text-3, #636366); line-height: 1.45; }
+.source-title { font-size: 14px; font-weight: 600; color: var(--text, #1d1d1f); line-height: 18px; letter-spacing: -0.08px; }
+.source-meta { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-2, #6e6e73); line-height: 16px; letter-spacing: -0.12px; }
 .source-quote {
   margin-top: 6px;
   padding-left: 10px;
-  border-left: 2px solid var(--line, rgba(60, 60, 67, 0.18));
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--text-2, #58585e);
+  border-left: 2px solid var(--divider, #e8e8ed);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+  color: var(--text-2, #6e6e73);
+}
+
+/* 尊重系统减少动态效果设置：关闭所有过渡与动画（不覆盖令牌定义，保证 wxss 回退值测试唯一来源） */
+@media (prefers-reduced-motion: reduce) {
+  page,
+  view,
+  button,
+  navigator,
+  input,
+  textarea {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
 }

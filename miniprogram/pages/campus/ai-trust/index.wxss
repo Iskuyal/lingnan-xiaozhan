@@ -1,20 +1,20 @@
-/* 06 屏状态 B · 校园 AI 服务透明度与用量（docs/design/apple-craft-2026-12）。
-   纯净白面储存条风格取代原深色仪表盘；数值来自 ai 云函数 transparency 动作，不写死金额与策略。 */
-.page-head { padding: 2px 4px 16px; }
+/* 校园 AI 服务透明度与用量（docs/design/apple-typography-motion-2026-12）：0px 纯白平面 + 400/600/700 排印。 */
+.page-head { padding: 0 4px 12px; }
 
 .hero-cost {
-  padding: 18px 16px 16px;
-  border-radius: var(--r-card, 32rpx);
+  padding: 16px;
+  border-radius: var(--r-card, 0px);
   background: var(--surface, #ffffff);
-  color: var(--text, #1c1c1e);
+  color: var(--text, #1d1d1f);
 }
 .hero-cost-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.hero-cost-title { font-size: 14px; font-weight: 500; color: var(--text-2, #58585e); }
+.hero-cost-title { font-size: 14px; font-weight: 600; line-height: 18px; color: var(--text-2, #6e6e73); }
 .cost-pill {
-  padding: 2px 9px;
-  border-radius: var(--r-pill, 999rpx);
-  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--r-sm, 5px);
+  font-size: 12px;
   font-weight: 600;
+  line-height: 16px;
   white-space: nowrap;
 }
 .cost-pill-ok { background: var(--success-soft, #ebf5f2); color: var(--success, #146b5e); }
@@ -23,21 +23,22 @@
 
 .hero-cost-num {
   margin-top: 8px;
+  font-family: var(--font-display, "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif);
   font-size: 32px;
   font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.8px;
-  color: var(--text, #1c1c1e);
+  line-height: 36px;
+  letter-spacing: -0.28px;
+  color: var(--text, #1d1d1f);
 }
-.hero-cost-cap { font-size: 14px; font-weight: 400; color: var(--text-2, #58585e); margin-left: 6px; letter-spacing: 0; }
+.hero-cost-cap { font-size: 14px; font-weight: 400; line-height: 18px; color: var(--text-2, #6e6e73); margin-left: 6px; letter-spacing: 0; }
 .meter {
-  margin-top: 14px;
+  margin-top: 12px;
   height: 8px;
-  border-radius: var(--r-pill, 999rpx);
-  background: var(--canvas-2, #e5e5ea);
+  border-radius: var(--r-pill, 980px);
+  background: var(--fill, #e8e8ed);
   overflow: hidden;
 }
-.meter-fill { display: block; height: 100%; min-width: 4px; background: var(--success, #146b5e); border-radius: var(--r-pill, 999rpx); }
+.meter-fill { display: block; height: 100%; min-width: 4px; background: var(--success, #146b5e); border-radius: var(--r-pill, 980px); }
 .hero-cost-legend {
   margin-top: 10px;
   display: flex;
@@ -45,13 +46,16 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
-  color: var(--text-2, #58585e);
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: -0.12px;
+  color: var(--text-2, #6e6e73);
   flex-wrap: wrap;
 }
 
-/* 本月汇总：iOS 分组键值列表 */
+/* 本月汇总：0px 纯白分组键值列表 */
 .kpi-grid {
-  border-radius: var(--r-card, 32rpx);
+  border-radius: var(--r-card, 0px);
   background: var(--surface, #ffffff);
   overflow: hidden;
 }
@@ -60,37 +64,38 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 16px;
+  padding: 12px 16px;
 }
 .kpi-box + .kpi-box {
-  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-top: 1px solid var(--divider, #e8e8ed);
 }
 .kpi-main { flex: 1; min-width: 0; }
-.kpi-label { font-size: 15px; font-weight: 500; color: var(--text, #1c1c1e); line-height: 1.4; }
-.kpi-sub { margin-top: 2px; font-size: 12px; color: var(--text-2, #58585e); line-height: 1.45; }
-.kpi-val { flex: none; font-size: 15px; font-weight: 600; color: var(--text, #1c1c1e); white-space: nowrap; }
+.kpi-label { font-size: 17px; font-weight: 400; color: var(--text, #1d1d1f); line-height: 25px; letter-spacing: -0.16px; }
+.kpi-sub { margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--text-2, #6e6e73); line-height: 18px; letter-spacing: -0.08px; }
+.kpi-val { flex: none; font-size: 17px; font-weight: 600; line-height: 21px; color: var(--text, #1d1d1f); white-space: nowrap; }
 .kpi-val-ok { color: var(--success, #146b5e); }
 
 /* 落点矩阵：分组列表项 */
-.ai-trust-row { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; }
-.ai-trust-row + .ai-trust-row { border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11)); }
-.ai-trust-row .key { font-size: 15px; font-weight: 500; color: var(--text, #1c1c1e); line-height: 1.4; }
-.ai-trust-row .val { font-size: 12px; line-height: 1.5; color: var(--text-2, #58585e); }
+.ai-trust-row { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; }
+.ai-trust-row + .ai-trust-row { border-top: 1px solid var(--divider, #e8e8ed); }
+.ai-trust-row .key { font-size: 17px; font-weight: 400; color: var(--text, #1d1d1f); line-height: 25px; letter-spacing: -0.16px; }
+.ai-trust-row .val { font-size: 14px; font-weight: 400; line-height: 18px; letter-spacing: -0.08px; color: var(--text-2, #6e6e73); }
 
 .ai-trust-button { margin-top: 12px; }
-.ai-trust-error { margin-top: 6px; font-size: 13px; line-height: 1.6; }
-.ai-trust-back-wrap { margin-top: 6px; }
+.ai-trust-error { margin-top: 6px; font-size: 14px; font-weight: 400; line-height: 18px; }
+.ai-trust-back-wrap { margin-top: 8px; }
 .ai-trust-back {
   width: 100%;
   min-height: 44px;
   color: var(--brand, #c41c23);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 @media (max-width: 340px) {
-  .hero-cost-num { font-size: 26px; }
+  .hero-cost-num { font-size: 28px; line-height: 32px; }
 }

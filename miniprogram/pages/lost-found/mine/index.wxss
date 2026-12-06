@@ -5,7 +5,7 @@
   margin: -20px -20px 0;
   padding: 0 20px;
   background: var(--surface, #ffffff);
-  border-bottom: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-bottom: 1px solid var(--line-soft, #e8e8ed);
 }
 .tab {
   display: flex;
@@ -18,7 +18,7 @@
   padding: 0 2px;
   border-bottom: 3px solid transparent;
   border-radius: 0;
-  color: var(--text-2, #58585e);
+  color: var(--text-2, #6e6e73);
   font-size: 14px;
 }
 .tab.on { border-bottom-color: var(--brand, #c41c23); color: var(--brand, #c41c23); font-weight: 700; }

@@ -5,9 +5,9 @@
 .dept-qa-icon { flex:none; width:44px; height:44px; display:flex; align-items:center; justify-content:center; border-radius:13px; background:var(--brand, #c41c23); }
 .dept-qa-icon image { width:22px; height:22px; }
 .dept-qa-copy { flex:1; min-width:0; }
-.dept-qa-arrow { flex:none; color:var(--text, #1c1c1e); font-size:18px; }
+.dept-qa-arrow { flex:none; color:var(--text, #1d1d1f); font-size:18px; }
 .department-mark { flex:none; width:44px; height:44px; display:flex; align-items:center; justify-content:center; border-radius:13px; background:var(--brand-soft, #fceef0); color:var(--brand, #c41c23); font-size:15px; font-weight:700; }
 .department-item { display:flex; align-items:center; gap:13px; min-height:78px; padding:14px 0; }
-.department-item + .department-item { border-top:1px solid var(--line-soft, rgba(60, 60, 67, 0.11)); }
+.department-item + .department-item { border-top:1px solid var(--line-soft, #e8e8ed); }
 .department-main { flex:1; min-width:0; }
 .dept-source-button { margin-top:12px; }

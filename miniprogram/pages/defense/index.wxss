@@ -13,14 +13,14 @@
 
 .df-row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
-.df-em { color: var(--text, #1c1c1e); font-weight: 650; }
+.df-em { color: var(--text, #1d1d1f); font-weight: 650; }
 
 /* Batch 2: top segment switch, local history book, custom outline drill */
 .df-seg {
   display: flex;
   padding: 4px;
   border-radius: 12px;
-  background: var(--canvas-2, #e5e5ea);
+  background: var(--canvas-2, #e8e8ed);
 }
 .df-seg-item {
   flex: 1;
@@ -31,11 +31,11 @@
   border-radius: 9px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--text-2, #58585e);
+  color: var(--text-2, #6e6e73);
 }
 .df-seg-on {
   background: var(--surface, #ffffff);
-  color: var(--text, #1c1c1e);
+  color: var(--text, #1d1d1f);
   box-shadow: 0 2px 6px rgba(43, 36, 34, 0.08);
 }
 .df-tag-ok {
@@ -56,16 +56,16 @@
   gap: 12px;
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-top: 1px solid var(--line-soft, #e8e8ed);
 }
 .df-hist-del { color: var(--brand, #c41c23); }
 .df-drill-block { margin-top: 12px; }
 .df-drill-q {
   padding: 12px 14px;
   border-radius: 12px;
-  background: var(--paper, #f2f2f7);
+  background: var(--paper, #f5f5f7);
   border-left: 3px solid var(--brand, #c41c23);
-  color: var(--text, #1c1c1e);
+  color: var(--text, #1d1d1f);
   font-size: 13px;
   line-height: 1.7;
 }
@@ -99,9 +99,9 @@
   font-weight: 650;
   line-height: 1.6;
 }
-.df-record-text { display: block; color: var(--text, #1c1c1e); font-size: 13px; line-height: 1.85; white-space: pre-wrap; word-break: break-word; }
-.df-record-line { display: block; padding: 14px 0 0; margin-top: 14px; border-top: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11)); }
-.df-record-line-head { display: block; color: var(--text, #1c1c1e); font-size: 13px; font-weight: 650; line-height: 1.7; }
+.df-record-text { display: block; color: var(--text, #1d1d1f); font-size: 13px; line-height: 1.85; white-space: pre-wrap; word-break: break-word; }
+.df-record-line { display: block; padding: 14px 0 0; margin-top: 14px; border-top: 1px solid var(--line-soft, #e8e8ed); }
+.df-record-line-head { display: block; color: var(--text, #1d1d1f); font-size: 13px; font-weight: 650; line-height: 1.7; }
 
 /* 31 material options */
 .df-options { margin-top: 4px; }
@@ -113,21 +113,21 @@
 .df-option-head { display: flex; align-items: flex-start; gap: 10px; }
 .df-option-pick { flex: none; color: var(--brand, #c41c23); font-size: 13px; line-height: 1.7; }
 .df-option-main { flex: 1; min-width: 0; }
-.df-option-name { display: block; color: var(--text, #1c1c1e); font-size: 16px; font-weight: 650; line-height: 1.55; }
+.df-option-name { display: block; color: var(--text, #1d1d1f); font-size: 16px; font-weight: 650; line-height: 1.55; }
 .df-option-kind { display: block; margin-top: 2px; }
 .df-option-fact {
   margin-top: 10px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--chip, #ebebf0);
-  color: var(--text, #1c1c1e);
+  background: var(--chip, #e8e8ed);
+  color: var(--text, #1d1d1f);
   font-size: 12px;
   line-height: 1.75;
 }
 .df-option-note { display: block; margin-top: 10px; line-height: 1.75; }
 .df-option-link { margin-top: 10px; }
 
-.df-bounds { margin-top: 18px; border-top: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11)); }
+.df-bounds { margin-top: 18px; border-top: 1px solid var(--line-soft, #e8e8ed); }
 .df-bounds-head {
   display: flex;
   align-items: center;
@@ -177,7 +177,7 @@
 .df-feedback-block:first-child { border-top: 0; padding-top: 0; }
 .df-feedback-text {
   margin-top: 8px;
-  color: var(--text, #1c1c1e);
+  color: var(--text, #1d1d1f);
   font-size: 13px;
   line-height: 1.85;
   white-space: pre-wrap;
@@ -207,7 +207,7 @@
   display: flex;
   flex-direction: column;
   border-radius: 16px 16px 0 0;
-  background: var(--paper, #f2f2f7);
+  background: var(--paper, #f5f5f7);
   overflow: hidden;
 }
 .df-reader-head {
@@ -216,7 +216,7 @@
   gap: 12px;
   padding: 18px 20px 12px;
   background: var(--surface, #ffffff);
-  border-bottom: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-bottom: 1px solid var(--line-soft, #e8e8ed);
 }
 .df-reader-head-main { flex: 1; min-width: 0; }
 .df-reader-close {
@@ -234,12 +234,12 @@
   font-size: 13px;
   line-height: 1.4;
 }
-.df-reader-lead { padding: 12px 20px; background: var(--surface, #ffffff); color: var(--text-2, #58585e); font-size: 12px; line-height: 1.8; }
+.df-reader-lead { padding: 12px 20px; background: var(--surface, #ffffff); color: var(--text-2, #6e6e73); font-size: 12px; line-height: 1.8; }
 .df-reader-index-toggle {
   min-height: 44px;
   padding: 10px 20px;
   border-radius: 0;
-  border-bottom: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-bottom: 1px solid var(--line-soft, #e8e8ed);
   background: var(--surface, #ffffff);
   color: var(--brand-deep, #9c141a);
   font-size: 12px;
@@ -262,14 +262,14 @@
   line-height: 1.4;
 }
 .df-reader-scroll { flex: 1; height: 0; min-height: 0; }
-.df-reader-entry { margin: 14px 20px; padding: 16px; border: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11)); border-radius: 12px; background: var(--surface, #ffffff); }
+.df-reader-entry { margin: 14px 20px; padding: 16px; border: 1px solid var(--line-soft, #e8e8ed); border-radius: 12px; background: var(--surface, #ffffff); }
 .df-reader-ref { display: block; color: var(--brand, #c41c23); font-size: 12px; font-weight: 650; line-height: 1.6; }
 .df-reader-body { margin-top: 8px; white-space: pre-wrap; word-break: break-word; }
 .df-reader-note { margin: 16px 20px; }
 .df-reader-foot {
   padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
   background: var(--surface, #ffffff);
-  border-top: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-top: 1px solid var(--line-soft, #e8e8ed);
 }
 
 /* u2-btn already carries the visual weight; these aliases keep the older

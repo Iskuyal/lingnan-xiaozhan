@@ -1,0 +1,81 @@
+/*
+ * 岭南小栈 · apple.com 排印与动效精密升级令牌（2026-12-06 待评审）
+ *
+ * 从 apple.com 规范中抽取可迁移至 390px 微信小程序的核心设计系统：
+ *   - 排印：SF Pro Display（≥21px）+ SF Pro Text（<21px），全站严格仅 400 / 600 / 700 三档字重；
+ *   - 字距与行高：大字收紧行高（1.09–1.19）配正字距，小字放松行高（1.29–1.47）配负字距；
+ *   - 色彩：apple.com 中性灰阶 #f5f5f7 / #ffffff / #fafafc / #e8e8ed + #1d1d1f / #6e6e73 / #86868b；
+ *     按确认（Q2 选项 1），保留 #86868b 与 #f56300 原值，但浅色关键小字与页脚一律用 #6e6e73（≥4.66:1 AA）；
+ *     品牌主色延续小程序既有岭南红 #c41c23（5.94:1 AA）；
+ *   - 间距与圆角：固定 12px 网格韵律；胶囊按钮唯一大圆角 980px，内容卡片 0px，微件 5px / 8px / 50%；
+ *   - 动效：仅三条实测曲线 .32s / .4s / .02s cubic-bezier(0.4, 0, 0.6, 1) 与 prefers-reduced-motion 降级。
+ */
+:root {
+  /* 字体栈 */
+  --sk-font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --sk-font-text: "SF Pro Text", "SF Pro Icons", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  /* 浅色中性面色（apple.com 珍珠灰与纯白） */
+  --sk-surface: #ffffff;
+  --sk-surface-alt: #fafafc;
+  --sk-canvas: #f5f5f7;
+  --sk-fill: #e8e8ed;
+
+  /* 浅色三档字色（按 Q2-1：关键小字与页脚优先用 #6e6e73 达标 AA，#86868b 仅作非关键辅助） */
+  --sk-text: #1d1d1f;         /* 16.83:1 on #fff / 15.46:1 on #f5f5f7 */
+  --sk-text-2: #6e6e73;       /* 5.07:1 on #fff / 4.66:1 on #f5f5f7 */
+  --sk-text-3: #86868b;       /* 保留原值：仅非关键图标/装饰，深色下为 5.80:1 */
+
+  /* 品牌岭南红（微信小程序既有品牌标识）与语义色 */
+  --sk-brand: #c41c23;        /* 5.94:1 on #fff / #fff on #c41c23 */
+  --sk-brand-hover: #a6151b;
+  --sk-brand-soft: #fceef0;   /* 5.26:1 with #c41c23 */
+  --sk-ai: #7a5600;           /* 6.16:1 on #fbf6e8 */
+  --sk-ai-soft: #fbf6e8;
+  --sk-success: #146b5e;      /* 6.37:1 on #fff */
+  --sk-success-soft: #ebf5f2;
+
+  /* apple.com 微面积状态点色（仅极小圆点，不作按钮底色/背景/关键小字） */
+  --sk-accent-orange: #f56300;
+  --sk-accent-green: #03a10e;
+  --sk-accent-red: #e30000;
+  --sk-accent-yellow: #ffe045;
+
+  /* 分隔线（零装饰描边，仅发丝分隔） */
+  --sk-divider: #e8e8ed;
+
+  /* 固定间距韵律：12px */
+  --sk-gap: 12px;
+
+  /* 严格圆角体系：内容卡片 0，按钮 980px，微件 5px / 8px / 50% */
+  --sk-r-card: 0px;
+  --sk-r-sm: 5px;
+  --sk-r-md: 8px;
+  --sk-r-pill: 980px;
+  --sk-r-circle: 50%;
+
+  /* 唯一允许的浮层阴影（卡片与按钮一律无阴影） */
+  --sk-shadow-float: 3px 5px 30px rgba(0, 0, 0, 0.22);
+
+  /* 实测三条动效曲线（绝不新增第四条） */
+  --sk-ease: cubic-bezier(0.4, 0, 0.6, 1);
+  --sk-t-color: 0.32s cubic-bezier(0.4, 0, 0.6, 1);
+  --sk-t-opacity: 0.4s cubic-bezier(0.4, 0, 0.6, 1);
+  --sk-t-press: 0.02s cubic-bezier(0.4, 0, 0.6, 1);
+
+  /* 深色模式预留映射 */
+  --sk-dark-bg: #000000;
+  --sk-dark-fill-2: #161617;
+  --sk-dark-fill-3: #1d1d1f;
+  --sk-dark-text: #f5f5f7;
+  --sk-dark-text-2: #86868b;
+  --sk-dark-link: #2997ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sk-t-color: 0s;
+    --sk-t-opacity: 0s;
+    --sk-t-press: 0s;
+  }
+}

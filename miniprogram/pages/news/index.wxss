@@ -1,25 +1,25 @@
 /* 校园资讯（设计图 23）：日期列 + 标题列表，来源与同步状态常驻可见。 */
 .news-title { font-size:30px; }
-.news-source-line { display:flex; flex-wrap:wrap; gap:4px 12px; margin:16px 0 4px; color:var(--text-2, #58585e); font-size:12px; line-height:1.8; }
+.news-source-line { display:flex; flex-wrap:wrap; gap:4px 12px; margin:16px 0 4px; color:var(--text-2, #6e6e73); font-size:12px; line-height:1.8; }
 .news-state { margin-top:16px; }
 .news-state-copy { margin-top:6px; }
 .news-state-button { margin-top:10px; }
 .news-list { margin-top:10px; }
 .news-filter-bar { margin-bottom:10px; }
 .news-search-row { display:flex; align-items:center; gap:8px; }
-.news-search-input { flex:1; min-width:0; height:40px; padding:0 12px; border:1px solid var(--line, rgba(60, 60, 67, 0.18)); border-radius:var(--r-control, 24rpx); background:var(--surface, #ffffff); color:var(--text, #1c1c1e); font-size:13px; }
-.news-search-clear { flex:none; min-height:36px; padding:0 12px; border-radius:var(--r-control, 24rpx); background:var(--chip, #ebebf0); color:var(--text-2, #58585e); font-size:12px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
+.news-search-input { flex:1; min-width:0; height:40px; padding:0 12px; border:1px solid var(--line, #e8e8ed); border-radius:var(--r-control, 8px); background:var(--surface, #ffffff); color:var(--text, #1d1d1f); font-size:13px; }
+.news-search-clear { flex:none; min-height:36px; padding:0 12px; border-radius:var(--r-control, 8px); background:var(--chip, #e8e8ed); color:var(--text-2, #6e6e73); font-size:12px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
 .news-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-.news-chip { min-height:32px; padding:0 12px; border-radius:var(--r-pill, 999rpx); border:1px solid var(--line, rgba(60, 60, 67, 0.18)); background:var(--surface, #ffffff); color:var(--text-2, #58585e); font-size:12px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
+.news-chip { min-height:32px; padding:0 12px; border-radius:var(--r-pill, 980px); border:1px solid var(--line, #e8e8ed); background:var(--surface, #ffffff); color:var(--text-2, #6e6e73); font-size:12px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
 .news-chip-on { border-color:var(--brand, #c41c23); background:var(--brand-soft, #fceef0); color:var(--brand, #c41c23); }
-.news-row { display:flex; gap:14px; padding:18px 0; border-bottom:1px solid var(--line-soft, rgba(60, 60, 67, 0.11)); }
-.news-date { flex:none; width:46px; color:var(--text-2, #58585e); font-size:10px; line-height:1.4; }
+.news-row { display:flex; gap:14px; padding:18px 0; border-bottom:1px solid var(--line-soft, #e8e8ed); }
+.news-date { flex:none; width:46px; color:var(--text-2, #6e6e73); font-size:10px; line-height:1.4; }
 .news-date-day { display:block; color:var(--brand, #c41c23); font-size:25px; font-weight:500; }
 .news-date-month { display:block; margin-top:2px; }
 .news-row-main { flex:1; min-width:0; }
-.news-row-title { color:var(--text, #1c1c1e); font-size:16px; line-height:1.55; font-weight:650; }
-.news-row-meta { margin-top:6px; color:var(--text-2, #58585e); font-size:11px; line-height:1.7; }
-.news-more { padding:16px 0; color:var(--text-2, #58585e); font-size:12px; text-align:center; }
+.news-row-title { color:var(--text, #1d1d1f); font-size:16px; line-height:1.55; font-weight:650; }
+.news-row-meta { margin-top:6px; color:var(--text-2, #6e6e73); font-size:11px; line-height:1.7; }
+.news-more { padding:16px 0; color:var(--text-2, #6e6e73); font-size:12px; text-align:center; }
 .news-more-error { text-align:left; }
 .news-more-button { margin-top:8px; }
 .news-more-tap { min-height:44px; line-height:2.2; }

@@ -1,4 +1,4 @@
-/* 首页（docs/design/apple-craft-2026-12 / 01 屏）：大标题工具栏、静默单行搜索栏、此刻课表卡、今日时间轴与单行目标。 */
+/* 首页（docs/design/apple-typography-motion-2026-12 / 01 屏）：12px 固定韵律、0px 平面与 980px 双档胶囊。 */
 .home-hero { margin-top: 0; text-align: left; }
 .home-hero-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
 .home-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand, #c41c23); flex: none; }
@@ -6,12 +6,13 @@
 .home-demo-banner {
   margin: 0 0 12px;
   padding: 10px 12px;
-  border-radius: var(--r-control, 24rpx);
+  border-radius: var(--r-card, 0px);
   background: var(--ai-soft, #fbf6e8);
   color: var(--ai, #7a5600);
   font-size: 12px;
-  font-weight: 500;
-  line-height: 1.5;
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: -0.12px;
 }
 
 .home-notice { margin-top: 0; text-align: left; }
@@ -19,57 +20,61 @@
 .home-notice-button { margin-top: 12px; }
 .home-empty { padding: 32px 16px 20px; }
 .home-empty .u2-actions { margin-bottom: 8px; }
-.home-empty-note { margin-top: 16px; text-align: left; }
+.home-empty-note { margin-top: 12px; text-align: left; }
 .home-loading { margin-top: 0; }
-.home-sec-link { min-height: 28px; min-width: 0; padding: 0; }
+.home-sec-link { min-height: 24px; min-width: 0; padding: 0; }
 
-/* 静默单行搜索直达栏（44px 高度，无金边无营销徽章） */
+/* 静默单行搜索直达栏（44px 高度，8px 微圆角，零描边，12px 固定下距） */
 .home-search {
   height: 44px;
-  margin-bottom: 16px;
-  padding: 0 6px 0 10px;
-  border-radius: var(--r-control, 24rpx);
-  background: var(--canvas-2, #e5e5ea);
+  margin-bottom: var(--gap, 12px);
+  padding: 0 6px 0 12px;
+  border-radius: var(--r-md, 8px);
+  background: var(--fill, #e8e8ed);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .home-search-ic {
-  width: 32px;
+  width: 24px;
   height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
-.home-search-img { width: 17px; height: 17px; display: block; }
+.home-search-img { width: 16px; height: 16px; display: block; }
 .home-search-input {
   flex: 1;
   min-width: 0;
   height: 44px;
   font-size: 14px;
-  color: var(--text, #1c1c1e);
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+  color: var(--text, #1d1d1f);
 }
-.home-search-placeholder { color: var(--text-2, #58585e); }
+.home-search-placeholder { color: var(--text-2, #6e6e73); }
 .home-search-go {
   flex: none;
-  min-width: 54px;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 9px;
+  padding: 8px 15px;
+  border: 1px solid var(--brand, #c41c23);
+  border-radius: var(--r-pill, 980px);
   background: var(--brand, #c41c23);
   color: var(--surface, #ffffff);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.08px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-/* 本周学习计划卡片（零外框，克制内联专注按钮） */
+/* 本周学习计划平面（0px 零圆角，行内小号描边胶囊按钮 8px 15px） */
 .home-plan-card {
   padding: 16px;
-  border-radius: var(--r-card, 32rpx);
+  border-radius: var(--r-card, 0px);
   background: var(--surface, #ffffff);
 }
 .home-plan-meta {
@@ -77,52 +82,56 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
-  color: var(--text-2, #58585e);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--text-2, #6e6e73);
 }
 .home-plan-strong { color: var(--success, #146b5e); font-weight: 600; white-space: nowrap; }
 .home-plan-track {
   margin-top: 8px;
   height: 6px;
-  border-radius: var(--r-pill, 999rpx);
-  background: var(--canvas-2, #e5e5ea);
+  border-radius: var(--r-pill, 980px);
+  background: var(--fill, #e8e8ed);
   overflow: hidden;
 }
-.home-plan-fill { height: 100%; border-radius: var(--r-pill, 999rpx); background: var(--success, #146b5e); }
+.home-plan-fill { height: 100%; border-radius: var(--r-pill, 980px); background: var(--success, #146b5e); }
 .home-plan-next {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1rpx solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-top: 1px solid var(--divider, #e8e8ed);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
 .home-plan-next-main { flex: 1; min-width: 0; }
-.home-plan-next-title { font-size: 15px; font-weight: 500; color: var(--text, #1c1c1e); line-height: 1.4; }
-.home-plan-next-sub { margin-top: 2px; font-size: 12px; color: var(--text-2, #58585e); line-height: 1.45; }
+.home-plan-next-title { font-size: 17px; font-weight: 400; color: var(--text, #1d1d1f); line-height: 25px; letter-spacing: -0.16px; }
+.home-plan-next-sub { margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--text-2, #6e6e73); line-height: 18px; letter-spacing: -0.08px; }
 .home-plan-btn {
   flex: none;
-  min-height: 36px;
-  min-width: 58px;
-  padding: 0 14px;
-  border-radius: var(--r-pill, 999rpx);
-  background: var(--brand-soft, #fceef0);
+  padding: 8px 15px;
+  border: 1px solid var(--brand, #c41c23);
+  border-radius: var(--r-pill, 980px);
+  background: transparent;
   color: var(--brand, #c41c23);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.08px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
 }
-.home-plan-btn-ok { background: var(--success-soft, #ebf5f2); color: var(--success, #146b5e); }
+.home-plan-btn-ok { border-color: var(--success, #146b5e); color: var(--success, #146b5e); }
 
 /* 近期目标右侧倒计时数字 */
 .home-goal-days {
   flex: none;
   font-size: 14px;
   font-weight: 600;
+  line-height: 18px;
   color: var(--brand, #c41c23);
   white-space: nowrap;
 }

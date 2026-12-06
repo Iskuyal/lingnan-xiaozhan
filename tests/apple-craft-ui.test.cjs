@@ -1,13 +1,27 @@
 /**
- * Apple HIG 去 AI 味重设计回归测试（docs/design/apple-craft-2026-12，2026-12-06 定稿并实施）：
- * 1) 核心语义令牌 WCAG 2.1 AA 对比度全部 ≥ 4.5:1（尤其守住 --ai 不回退到 3.37:1）；
- * 2) 重构后的核心样式表零 < 11px 字号；
- * 3) 四个主入口、专注页与 AI 透明页去除模板化营销口号、工程黑话与多余装饰。
+ * Apple HIG 去 AI 味与 apple.com 精密排印动效重设计回归测试
+ * （Round 1: docs/design/apple-craft-2026-12；Round 2: docs/design/apple-typography-motion-2026-12）：
+ * 1) 核心语义令牌 WCAG 2.1 AA 对比度全部 >= 4.5:1（含 --text-3 守住 #6e6e73，不退化到 3.62:1）；
+ * 2) 重构后的核心样式表零 < 12px 字号，仅使用 400 / 600 / 700 三档字重；
+ * 3) 全局令牌、零圆角平面、980px 胶囊、唯一浮层阴影与三条实测动效曲线 + prefers-reduced-motion 生效；
+ * 4) 四个主入口、专注页与 AI 透明页去除模板化营销口号、工程黑话与多余装饰。
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+
+const CORE_WXSS_FILES = [
+  'miniprogram/app.wxss',
+  'miniprogram/styles/ui.wxss',
+  'miniprogram/pages/home/index.wxss',
+  'miniprogram/pages/study/index.wxss',
+  'miniprogram/pages/campus/index.wxss',
+  'miniprogram/pages/timetable/index.wxss',
+  'miniprogram/ui/timetable/page.wxss',
+  'miniprogram/pages/study/focus/index.wxss',
+  'miniprogram/pages/campus/ai-trust/index.wxss',
+];
 
 function relativeLuminance(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -60,23 +74,74 @@ test('核心语义令牌对比度全部达到 WCAG AA（≥ 4.5:1）', () => {
   }
 });
 
-test('重构后的核心样式表不含低于 11px 的字号', () => {
-  const files = [
-    'miniprogram/app.wxss',
-    'miniprogram/styles/ui.wxss',
-    'miniprogram/pages/home/index.wxss',
-    'miniprogram/pages/study/index.wxss',
-    'miniprogram/pages/campus/index.wxss',
-    'miniprogram/pages/timetable/index.wxss',
-    'miniprogram/ui/timetable/page.wxss',
-    'miniprogram/pages/study/focus/index.wxss',
-    'miniprogram/pages/campus/ai-trust/index.wxss',
-  ];
-  for (const rel of files) {
+test('精密排印、零圆角平面、980px 胶囊与三条动效曲线全局令牌生效', () => {
+  const appJson = JSON.parse(fs.readFileSync(path.resolve('miniprogram/app.json'), 'utf8'));
+  assert.equal(appJson.window.navigationBarBackgroundColor, '#f5f5f7');
+  assert.equal(appJson.window.backgroundColor, '#f5f5f7');
+
+  const tokens = readAppTokens();
+  const expected = {
+    '--canvas': '#f5f5f7',
+    '--surface': '#ffffff',
+    '--surface-alt': '#fafafc',
+    '--fill': '#e8e8ed',
+    '--divider': '#e8e8ed',
+    '--text': '#1d1d1f',
+    '--text-2': '#6e6e73',
+    '--text-3': '#6e6e73',
+    '--icon-muted': '#86868b',
+    '--accent-orange': '#f56300',
+    '--brand': '#c41c23',
+    '--gap': '12px',
+    '--r-card': '0px',
+    '--r-hero': '0px',
+    '--r-sm': '5px',
+    '--r-md': '8px',
+    '--r-pill': '980px',
+    '--shadow-float': '3px 5px 30px rgba(0, 0, 0, 0.22)',
+    '--t-color': '0.32s cubic-bezier(0.4, 0, 0.6, 1)',
+    '--t-opacity': '0.4s cubic-bezier(0.4, 0, 0.6, 1)',
+    '--t-press': '0.02s cubic-bezier(0.4, 0, 0.6, 1)',
+  };
+  for (const [name, value] of Object.entries(expected)) {
+    assert.equal(tokens.get(name), value, `app.wxss 中令牌 ${name} 应为 ${value}`);
+  }
+
+  const appWxss = fs.readFileSync(path.resolve('miniprogram/app.wxss'), 'utf8');
+  assert.match(
+    appWxss,
+    /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{[\s\S]*?transition-duration\s*:\s*0s/u,
+    'app.wxss 必须包含 prefers-reduced-motion 降级分支',
+  );
+});
+
+test('核心样式表不含低于 12px 的字号，且仅使用 400 / 600 / 700 字重、零卡片投影与三条过渡曲线', () => {
+  const allowedWeights = new Set(['400', '600', '700']);
+  const allowedShadow = 'var(--shadow-float, 3px 5px 30px rgba(0, 0, 0, 0.22))';
+  for (const rel of CORE_WXSS_FILES) {
     const css = fs.readFileSync(path.resolve(rel), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const match of css.matchAll(/font-size\s*:\s*([0-9.]+)px/gi)) {
       const px = Number(match[1]);
-      assert.ok(px >= 11, `${rel} 出现低于 11px 的字号：${match[0]}`);
+      assert.ok(px >= 12, `${rel} 出现低于 12px 的字号：${match[0]}`);
+    }
+    for (const match of css.matchAll(/font-weight\s*:\s*([^;}\n]+)/gi)) {
+      const weight = match[1].trim();
+      assert.ok(allowedWeights.has(weight), `${rel} 出现允许列表外的字重：font-weight: ${weight}`);
+    }
+    for (const match of css.matchAll(/box-shadow\s*:\s*([^;}\n]+)/gi)) {
+      const value = match[1].trim();
+      assert.ok(
+        value === 'none' || value === allowedShadow,
+        `${rel} 出现禁止的装饰阴影：box-shadow: ${value}`,
+      );
+    }
+    for (const match of css.matchAll(/transition\s*:\s*([^;}\n]+)/gi)) {
+      const value = match[1].trim();
+      assert.match(
+        value,
+        /var\(--t-(?:color|opacity|press),/u,
+        `${rel} 出现三条标准曲线之外的过渡：transition: ${value}`,
+      );
     }
   }
 });

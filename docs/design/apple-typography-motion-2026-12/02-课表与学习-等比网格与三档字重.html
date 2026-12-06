@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 课表与学习 · 等比网格与三档字重</title>
+  <link rel="stylesheet" href="./_mockup.css">
+  <style>
+    .study-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .study-count-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .ring-sm {
+      width: 58px;
+      height: 58px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+    .ring-sm-text { position: absolute; color: var(--sk-text); }
+    .study-next {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--sk-divider);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .study-next-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="draft-bar">待评审 · 02 课表与学习 · 0px 网格 · 双档 980px 胶囊</div>
+
+  <div class="state-sep">
+    <span>画面 A · 课表周视图</span>
+    <small>pages/timetable/index</small>
+  </div>
+  <section class="screen">
+    <div class="page">
+      <section class="page-head">
+        <div class="page-head-main">
+          <div class="page-kicker num">2026–2027 第一学期</div>
+          <div style="display:flex; align-items:center; gap:4px;">
+            <h1 class="t-display-title num">第 14 周</h1>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--sk-text-2)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="margin-top:4px;"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+          <div class="page-kicker num" style="margin-top:2px; margin-bottom:0;">11 月 30 日 – 12 月 6 日 · 周末 1 门选修课</div>
+        </div>
+        <div class="head-actions">
+          <div class="head-ic-btn" aria-label="设置">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          </div>
+          <div class="head-ic-btn brand" aria-label="导入课程">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+        </div>
+      </section>
+
+      <div class="seg" role="tablist">
+        <div class="seg-item on t-label">周课表</div>
+        <div class="seg-item t-label-reg">日安排</div>
+      </div>
+
+      <!-- 0px 平面建筑周课表 + 零外阴影 + 1px #e8e8ed 发丝格 -->
+      <section class="plane-flush">
+        <div class="tt-grid-head">
+          <div class="t-footer" style="color:var(--sk-text-2); text-align:center; align-self:center;">节次</div>
+          <div class="tt-day"><span class="tt-day-w t-footer" style="color:var(--sk-text-2);">一</span><span class="tt-day-num t-label num">30</span></div>
+          <div class="tt-day"><span class="tt-day-w t-footer" style="color:var(--sk-text-2);">二</span><span class="tt-day-num t-label num">1</span></div>
+          <div class="tt-day"><span class="tt-day-w t-footer" style="color:var(--sk-text-2);">三</span><span class="tt-day-num t-label num">2</span></div>
+          <div class="tt-day today"><span class="tt-day-w t-footer">四</span><span class="tt-day-num t-label num">3</span></div>
+          <div class="tt-day"><span class="tt-day-w t-footer" style="color:var(--sk-text-2);">五</span><span class="tt-day-num t-label num">4</span></div>
+        </div>
+        <div class="tt-grid-body">
+          <div class="tt-axis">
+            <div class="tt-axis-cell t-footer num">1–2</div>
+            <div class="tt-axis-cell t-footer num">3–4</div>
+            <div class="tt-axis-cell t-footer num">5–6</div>
+            <div class="tt-axis-cell t-footer num">7–8</div>
+          </div>
+          <div class="tt-col">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:3px; height:70px; --c:#2f5f9e; --bg:rgba(47,95,158,0.10);">
+              <div class="tt-blk-name">高等数学</div>
+              <div class="tt-blk-room">C203</div>
+            </div>
+            <div class="tt-blk" style="top:155px; height:70px; --c:#6a5aa8; --bg:rgba(106,90,168,0.10);">
+              <div class="tt-blk-name">数据结构</div>
+              <div class="tt-blk-room">B305</div>
+            </div>
+          </div>
+          <div class="tt-col">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:79px; height:70px; --c:#147a70; --bg:rgba(20,122,112,0.10);">
+              <div class="tt-blk-name">大学英语</div>
+              <div class="tt-blk-room">A108</div>
+            </div>
+            <div class="tt-blk" style="top:231px; height:70px; --c:#2e8b57; --bg:rgba(46,139,87,0.10);">
+              <div class="tt-blk-name">专业实践</div>
+              <div class="tt-blk-room">实训楼</div>
+            </div>
+          </div>
+          <div class="tt-col">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:155px; height:70px; --c:#a8478f; --bg:rgba(168,71,143,0.10);">
+              <div class="tt-blk-name">大学体育</div>
+              <div class="tt-blk-room">体育馆</div>
+            </div>
+          </div>
+          <div class="tt-col today">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:3px; height:70px; --c:#2f5f9e; --bg:rgba(47,95,158,0.10);">
+              <div class="tt-blk-name">高等数学</div>
+              <div class="tt-blk-room">C203</div>
+            </div>
+            <div class="tt-blk" style="top:79px; height:70px; --c:#1f7fa8; --bg:rgba(31,127,168,0.10);">
+              <div class="tt-blk-name">移动应用开发实训</div>
+              <div class="tt-blk-room">402</div>
+            </div>
+            <div class="tt-blk" style="top:231px; height:70px; --c:#4f8a2b; --bg:rgba(79,138,43,0.11);">
+              <div class="tt-blk-name">数据库系统原理</div>
+              <div class="tt-blk-room">A302</div>
+            </div>
+          </div>
+          <div class="tt-col">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:79px; height:70px; --c:#1f7fa8; --bg:rgba(31,127,168,0.10);">
+              <div class="tt-blk-name">移动应用开发实训</div>
+              <div class="tt-blk-room">402</div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-top:1px solid var(--sk-divider);">
+          <span class="t-footer" style="color:var(--sk-text-2);">左滑查看周六、周日</span>
+          <span class="t-label link-brand">展开 1–12 节</span>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <div class="state-sep">
+    <span>画面 B · 学习聚合页</span>
+    <small>pages/study/index</small>
+  </div>
+  <section class="screen">
+    <div class="page">
+      <section class="page-head">
+        <div class="page-head-main"><h1 class="t-display-title">学习</h1></div>
+        <div class="head-actions">
+          <div class="head-ic-btn brand" aria-label="新增目标日">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- 0px 纯白平面 + 44px/600 倒计时 + 980px 实心与描边双胶囊 -->
+      <section class="plane">
+        <div class="study-top">
+          <div>
+            <div class="t-label-reg" style="color:var(--sk-text-2);">英语四级 · 12 月 13 日</div>
+            <div class="study-count-row">
+              <span class="t-display-hero num">10</span>
+              <span class="t-body" style="color:var(--sk-text-2);">天后</span>
+            </div>
+            <div class="t-label-reg num" style="margin-top:4px; color:var(--sk-text-2);">本周已完成 2/3 段 · 累计专注 135 分钟</div>
+          </div>
+          <div class="ring-sm" aria-label="本周完成三分之二">
+            <svg width="58" height="58" viewBox="0 0 58 58">
+              <circle cx="29" cy="29" r="24" fill="none" stroke="var(--sk-fill)" stroke-width="4"/>
+              <circle cx="29" cy="29" r="24" fill="none" stroke="var(--sk-brand)" stroke-width="4" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="50.3" transform="rotate(-90 29 29)"/>
+            </svg>
+            <span class="ring-sm-text t-label num">2/3</span>
+          </div>
+        </div>
+
+        <div class="study-next">
+          <div class="study-next-row">
+            <div>
+              <div class="t-nav">下一段：整套模拟与错题</div>
+              <div class="t-label-reg" style="color:var(--sk-text-2); margin-top:2px;">周五 第 3–4 节空档 · 45 分钟</div>
+            </div>
+          </div>
+          <div class="btn-pair">
+            <div class="btn-solid">开始专注</div>
+            <div class="btn-outline">调整计划</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="sec-head"><h2 class="sec-title t-label">备考与练习</h2></div>
+      <section class="plane-flush">
+        <div class="row with-ic">
+          <div class="row-ic brand">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16"/><path d="M5 5h11l-2.5 4.5L16 14H5"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title t-body">目标日与每周安排</div>
+            <div class="row-sub t-label-reg">结合空课排段，确认后仅存本机</div>
+          </div>
+          <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div class="row with-ic">
+          <div class="row-ic">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title t-body">项目讲解与答辩练习</div>
+            <div class="row-sub t-label-reg">三轮提问与复盘记录</div>
+          </div>
+          <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div class="row with-ic">
+          <div class="row-ic ai">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2V5.5z"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title t-body">升学与实习问答</div>
+            <div class="row-sub t-label-reg">基于收录官方原文作答并附出处</div>
+          </div>
+          <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+      </section>
+    </div>
+  </section>
+</body>
+</html>

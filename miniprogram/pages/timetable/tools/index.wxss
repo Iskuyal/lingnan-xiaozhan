@@ -6,7 +6,7 @@
   display: flex;
   padding: 4px;
   border-radius: 12px;
-  background: var(--canvas-2, #e5e5ea);
+  background: var(--canvas-2, #e8e8ed);
 }
 .tt-seg-item {
   flex: 1;
@@ -17,11 +17,11 @@
   border-radius: 9px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-2, #58585e);
+  color: var(--text-2, #6e6e73);
 }
 .tt-seg-on {
   background: var(--surface, #ffffff);
-  color: var(--text, #1c1c1e);
+  color: var(--text, #1d1d1f);
   box-shadow: 0 2px 6px rgba(43, 36, 34, 0.08);
 }
 
@@ -52,8 +52,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: var(--chip, #ebebf0);
-  color: var(--text, #1c1c1e);
+  background: var(--chip, #e8e8ed);
+  color: var(--text, #1d1d1f);
   font-size: 12px;
   font-weight: 600;
 }
@@ -63,16 +63,16 @@
 .tt-week-label {
   font-size: 13px;
   font-weight: 650;
-  color: var(--text, #1c1c1e);
+  color: var(--text, #1d1d1f);
 }
 
 .tt-code-box {
   margin-top: 10px;
   padding: 12px 14px;
-  border: 1px dashed var(--control-line, rgba(60, 60, 67, 0.26));
+  border: 1px dashed var(--control-line, #86868b);
   border-radius: 12px;
-  background: var(--canvas, #f2f2f7);
-  color: var(--text, #1c1c1e);
+  background: var(--canvas, #f5f5f7);
+  color: var(--text, #1d1d1f);
   font-family: ui-monospace, monospace;
   font-size: 14px;
   letter-spacing: 0.5px;
@@ -92,7 +92,7 @@
 .tt-btn { margin-top: 12px; }
 .tt-warn-note {
   padding: 10px 12px;
-  border-radius: var(--r-control, 24rpx);
+  border-radius: var(--r-control, 8px);
   background: var(--warn-soft, #fdf2e6);
   border: 1px solid var(--warn-line, rgba(140, 70, 0, 0.22));
   color: var(--warn, #8c4600);
@@ -102,7 +102,7 @@
 .tt-focus-btn {
   width: 100%;
   min-height: 44px;
-  border-radius: var(--r-control, 24rpx);
+  border-radius: var(--r-control, 8px);
   background: var(--success-soft, #ebf5f2);
   border: 1px solid #b6dcd5;
   color: var(--success, #146b5e);
@@ -124,10 +124,10 @@
   min-width: 0;
   height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--line, rgba(60, 60, 67, 0.18));
+  border: 1px solid var(--line, #e8e8ed);
   border-radius: 10px;
   background: var(--surface, #ffffff);
-  color: var(--text, #1c1c1e);
+  color: var(--text, #1d1d1f);
   font-size: 13px;
 }
 .tt-add-btn {
@@ -165,8 +165,8 @@
   font-weight: 600;
 }
 .tt-peer-self {
-  background: var(--chip, #ebebf0);
-  color: var(--text, #1c1c1e);
+  background: var(--chip, #e8e8ed);
+  color: var(--text, #1d1d1f);
 }
 
 .tt-grid-head { margin-top: 14px; }
@@ -187,14 +187,14 @@
   flex: none;
   text-align: center;
   font-size: 10px;
-  color: var(--text-3, #636366);
+  color: var(--text-3, #6e6e73);
 }
 .tt-grid-day {
   flex: 1;
   text-align: center;
   font-size: 11px;
   font-weight: 650;
-  color: var(--text-2, #58585e);
+  color: var(--text-2, #6e6e73);
 }
 .tt-cell {
   flex: 1;
@@ -212,8 +212,8 @@
   border: 1px solid #b6dcd5;
 }
 .tt-cell-busy {
-  background: var(--chip, #ebebf0);
-  color: var(--text-3, #636366);
+  background: var(--chip, #e8e8ed);
+  color: var(--text-3, #6e6e73);
 }
 
 .tt-gpa-hero {
@@ -253,22 +253,22 @@
   justify-content: space-between;
   gap: 10px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-bottom: 1px solid var(--line-soft, #e8e8ed);
 }
 .tt-gpa-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .tt-gpa-main { flex: 1; min-width: 0; }
-.tt-gpa-name { font-size: 14px; font-weight: 650; color: var(--text, #1c1c1e); }
-.tt-gpa-meta { margin-top: 2px; font-size: 12px; color: var(--text-2, #58585e); }
+.tt-gpa-name { font-size: 14px; font-weight: 650; color: var(--text, #1d1d1f); }
+.tt-gpa-meta { margin-top: 2px; font-size: 12px; color: var(--text-2, #6e6e73); }
 .tt-gpa-invalid { color: var(--brand, #c41c23); }
 .tt-score-input {
   width: 68px;
   flex: none;
   height: 36px;
   text-align: center;
-  border: 1px solid var(--line, rgba(60, 60, 67, 0.18));
+  border: 1px solid var(--line, #e8e8ed);
   border-radius: 10px;
-  background: var(--canvas, #f2f2f7);
-  color: var(--text, #1c1c1e);
+  background: var(--canvas, #f5f5f7);
+  color: var(--text, #1d1d1f);
   font-size: 14px;
   font-weight: 700;
 }

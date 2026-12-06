@@ -58,8 +58,8 @@
 }
 .cal-tag-plain {
   flex: none;
-  background: var(--chip, #ebebf0);
-  color: var(--text-2, #58585e);
+  background: var(--chip, #e8e8ed);
+  color: var(--text-2, #6e6e73);
 }
 .cal-tag-ok {
   flex: none;
@@ -75,13 +75,13 @@
   font-weight: 650;
 }
 .cal-date-live {
-  color: var(--text, #1c1c1e);
+  color: var(--text, #1d1d1f);
 }
 .cal-date-warn {
   color: #865e17;
 }
 .cal-date-plain {
-  color: var(--text-2, #58585e);
+  color: var(--text-2, #6e6e73);
 }
 .cal-kv {
   margin-top: 10px;
@@ -92,10 +92,10 @@
 .cal-guard {
   margin-top: 12px;
   padding: 12px 14px;
-  border-left: 3px solid var(--control-line, rgba(60, 60, 67, 0.26));
+  border-left: 3px solid var(--control-line, #86868b);
   border-radius: 0 10px 10px 0;
-  background: var(--canvas, #f2f2f7);
-  color: var(--text-2, #58585e);
+  background: var(--canvas, #f5f5f7);
+  color: var(--text-2, #6e6e73);
   font-size: 12px;
   line-height: 1.8;
 }
@@ -107,7 +107,7 @@
   gap: 10px;
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid var(--line-soft, rgba(60, 60, 67, 0.11));
+  border-top: 1px solid var(--line-soft, #e8e8ed);
 }
 .cal-copy {
   margin-top: 0;

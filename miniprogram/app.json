@@ -31,9 +31,9 @@
   ],
   "window": {
     "navigationBarTitleText": "岭南小栈",
-    "navigationBarBackgroundColor": "#f2f2f7",
+    "navigationBarBackgroundColor": "#f5f5f7",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f2f2f7"
+    "backgroundColor": "#f5f5f7"
   },
   "tabBar": {
     "color": "#6b5d57",
