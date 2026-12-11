@@ -92,7 +92,7 @@
 .tt-btn { margin-top: 12px; }
 .tt-warn-note {
   padding: 10px 12px;
-  border-radius: var(--r-control, 8px);
+  border-radius: var(--r-control, 12px);
   background: var(--warn-soft, #fdf2e6);
   border: 1px solid var(--warn-line, rgba(140, 70, 0, 0.22));
   color: var(--warn, #8c4600);
@@ -102,7 +102,7 @@
 .tt-focus-btn {
   width: 100%;
   min-height: 44px;
-  border-radius: var(--r-control, 8px);
+  border-radius: var(--r-control, 12px);
   background: var(--success-soft, #ebf5f2);
   border: 1px solid #b6dcd5;
   color: var(--success, #146b5e);

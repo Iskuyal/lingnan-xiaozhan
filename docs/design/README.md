@@ -61,6 +61,8 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
+- [Liquid Glass 控件层与交互动词重设计（双层秩序、40/48px 同高控件组与透镜分段、Share/Find/Travel/Merge/Arrive/Rise 动词交互、三档渐进降级与 AA 护栏，01–05 屏已于 2026-12-11 确认并完成第一批浅色纯客户端实现）](liquid-glass-2026-12/README.md)
+
 - [apple.com 精密排印与动效升级（八档移动字阶、400/600/700 三档字重、固定 12px 韵律、0px 纯白平面、980px 双档胶囊、三条实测过渡曲线与 AA 护栏，01–04 屏已于 2026-12-06 定稿并实现）](apple-typography-motion-2026-12/README.md)
 
 - [Apple HIG 去 AI 味全站视觉与无障碍重构（静默单行搜索栏、此刻课表卡、零 10px 字号、AA 对比度修色，01–07 屏已于 2026-12-06 定稿并实现浅色模式）](apple-craft-2026-12/README.md)

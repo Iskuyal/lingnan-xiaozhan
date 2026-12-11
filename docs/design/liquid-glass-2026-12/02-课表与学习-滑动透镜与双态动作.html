@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 课表与学习 · 滑动透镜与双态动作</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">待评审 · 02 课表与学习 · Travel 透镜分段 + Share 玻璃工具组 + 48px 行动行</div>
+
+  <!-- 画面 A：课表周视图 -->
+  <div class="state-sep">
+    <span>画面 A · 课表周视图（Share + Travel + 素白网格）</span>
+    <small>pages/timetable/index</small>
+  </div>
+  <section class="screen">
+    <div class="page">
+      <!-- 顶部单行 40px 工具组：左侧周次步进玻璃胶囊 + 右侧设置/导入玻璃组 -->
+      <div>
+        <div class="page-kicker t-label-reg num" style="padding: 0 4px;">2026–2027 第一学期 · 11 月 30 日 – 12 月 6 日</div>
+        <div style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <div class="glass-group" role="group" aria-label="周次切换">
+            <div class="glass-group-item" aria-label="上一周">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+            </div>
+            <span class="glass-group-sep" aria-hidden="true"></span>
+            <div class="glass-group-label num">
+              第 14 周
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <span class="glass-group-sep" aria-hidden="true"></span>
+            <div class="glass-group-item" aria-label="下一周">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </div>
+          </div>
+
+          <div class="glass-group" role="toolbar" aria-label="课表操作">
+            <div class="glass-group-item" aria-label="作息与学期设置">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+            </div>
+            <span class="glass-group-sep" aria-hidden="true"></span>
+            <div class="glass-group-item brand" aria-label="导入课表">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Travel (GlassTabs 40px)：滑动液态玻璃透镜切换周视图/日安排 -->
+      <div class="glass-tabs" role="radiogroup" aria-label="课表视图">
+        <div class="glass-tab on">周课表</div>
+        <div class="glass-tab">每日安排</div>
+      </div>
+
+      <!-- 素白 20px 同心周课表矩阵（数据网格不叠玻璃，确保高密度读字零干扰） -->
+      <section class="panel-flush">
+        <div class="tt-grid-head">
+          <div class="tt-day"><span class="t-foot" style="color: var(--lg-text-2);">节次</span></div>
+          <div class="tt-day"><span class="t-foot" style="color: var(--lg-text-2);">一</span><span class="tt-day-num t-foot-b num">30</span></div>
+          <div class="tt-day"><span class="t-foot" style="color: var(--lg-text-2);">二</span><span class="tt-day-num t-foot-b num">1</span></div>
+          <div class="tt-day"><span class="t-foot" style="color: var(--lg-text-2);">三</span><span class="tt-day-num t-foot-b num">2</span></div>
+          <div class="tt-day today"><span class="tt-day-w t-foot">四</span><span class="tt-day-num t-foot-b num">3</span></div>
+          <div class="tt-day"><span class="t-foot" style="color: var(--lg-text-2);">五</span><span class="tt-day-num t-foot-b num">4</span></div>
+        </div>
+        <div class="tt-grid-body">
+          <div class="tt-axis">
+            <div class="tt-axis-cell t-foot num">1–2</div>
+            <div class="tt-axis-cell t-foot num">3–4</div>
+            <div class="tt-axis-cell t-foot num">5–6</div>
+            <div class="tt-axis-cell t-foot num">7–8</div>
+          </div>
+          <div class="tt-col">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:3px; height:68px; --c:#2f5f9e; --bg:rgba(47,95,158,0.12);"><div class="tt-blk-name">高等数学</div><div class="tt-blk-room">C203</div></div>
+            <div class="tt-blk" style="top:151px; height:68px; --c:#6a5aa8; --bg:rgba(106,90,168,0.12);"><div class="tt-blk-name">数据结构</div><div class="tt-blk-room">B305</div></div>
+          </div>
+          <div class="tt-col">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:77px; height:68px; --c:#147a70; --bg:rgba(20,122,112,0.12);"><div class="tt-blk-name">大学英语</div><div class="tt-blk-room">A108</div></div>
+            <div class="tt-blk" style="top:225px; height:68px; --c:#2d7a4f; --bg:rgba(45,122,79,0.12);"><div class="tt-blk-name">专业实践</div><div class="tt-blk-room">实训楼</div></div>
+          </div>
+          <div class="tt-col">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:151px; height:68px; --c:#a8478f; --bg:rgba(168,71,143,0.11);"><div class="tt-blk-name">大学体育</div><div class="tt-blk-room">体育馆</div></div>
+          </div>
+          <div class="tt-col today">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:3px; height:68px; --c:#2f5f9e; --bg:rgba(47,95,158,0.12);"><div class="tt-blk-name">高等数学</div><div class="tt-blk-room">C203</div></div>
+            <div class="tt-blk" style="top:77px; height:68px; --c:#1f7fa8; --bg:rgba(31,127,168,0.13);"><div class="tt-blk-name">移动应用开发实训</div><div class="tt-blk-room">402</div></div>
+            <div class="tt-blk" style="top:225px; height:68px; --c:#4f7a28; --bg:rgba(79,122,40,0.12);"><div class="tt-blk-name">数据库系统原理</div><div class="tt-blk-room">A302</div></div>
+          </div>
+          <div class="tt-col">
+            <div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div><div class="tt-slot"></div>
+            <div class="tt-blk" style="top:77px; height:68px; --c:#1f7fa8; --bg:rgba(31,127,168,0.13);"><div class="tt-blk-name">移动应用开发实训</div><div class="tt-blk-room">402</div></div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-top:1px solid var(--lg-divider);">
+          <span class="t-foot" style="color: var(--lg-text-2);">左滑查看周六、周日（周末 1 门选修课）</span>
+          <span class="t-foot-b" style="color: var(--lg-brand);">展开 1–12 节</span>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- 画面 B：学习聚合页 -->
+  <div class="state-sep">
+    <span>画面 B · 学习聚合页（唯一红染主按钮 + 透明次钮）</span>
+    <small>pages/study/index</small>
+  </div>
+  <section class="screen">
+    <div class="page">
+      <div class="page-head">
+        <div class="page-head-main"><h1 class="t-title">学习</h1></div>
+        <div class="glass-ic-btn brand" role="button" aria-label="新增目标日">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </div>
+      </div>
+
+      <!-- 素白 20px 目标概览面板 + 48px 同高双玻璃按钮行（gap: 12px） -->
+      <section class="panel" style="display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div style="flex:1; min-width:0;">
+            <div class="t-label-reg num" style="color: var(--lg-text-2);">英语四级 · 12 月 13 日</div>
+            <div style="display:flex; align-items:baseline; gap:6px; margin-top:4px;">
+              <span class="t-hero num">10</span>
+              <span class="t-label-reg" style="color: var(--lg-text-2);">天后</span>
+            </div>
+            <div class="t-label-reg num" style="margin-top:4px; color: var(--lg-text-2);">本周已完成 2/3 段 · 累计专注 135 分钟</div>
+          </div>
+          <div style="width:60px; height:60px; border-radius:50%; padding:4px; background:conic-gradient(#c41c23 0deg 240deg, #e8e8ed 240deg 360deg); flex:none;">
+            <div style="width:100%; height:100%; border-radius:50%; background:#ffffff; display:flex; align-items:center; justify-content:center;">
+              <span class="t-label num">2/3</span>
+            </div>
+          </div>
+        </div>
+        <div style="padding-top:12px; border-top:1px solid var(--lg-divider);">
+          <div class="t-nav">下一段：整套模拟与错题</div>
+          <div class="t-label-reg num" style="margin-top:2px; color: var(--lg-text-2);">周五 第 3–4 节空档 · 45 分钟</div>
+        </div>
+        <!-- 48px 统一行高：单屏唯一岭南红染色玻璃主钮 + 透明磨砂玻璃次钮，间距 12px -->
+        <div class="glass-btn-row">
+          <div class="glass-btn glass-btn-tinted">开始专注</div>
+          <div class="glass-btn glass-btn-clear brand">调整计划</div>
+        </div>
+      </section>
+
+      <div class="sec-head"><h2 class="sec-title t-label">备考与练习</h2></div>
+      <section class="panel-flush">
+        <div class="row with-ic">
+          <div class="row-ic brand">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16"/><path d="M5 5h12l-2.5 4.5L17 14H5"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title t-body">目标日与每周安排</div>
+            <div class="row-sub t-label-reg">结合空课排段，确认后仅存本机</div>
+          </div>
+          <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div class="row with-ic">
+          <div class="row-ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title t-body">项目讲解与答辩练习</div>
+            <div class="row-sub t-label-reg">三轮提问与复盘记录</div>
+          </div>
+          <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div class="row with-ic">
+          <div class="row-ic ai">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5A2.5 2.5 0 0 1 20 22V5.5z"/></svg>
+          </div>
+          <div class="row-main">
+            <div class="row-title t-body">升学与实习问答</div>
+            <div class="row-sub t-label-reg">基于收录官方原文作答并附出处</div>
+          </div>
+          <svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+      </section>
+    </div>
+  </section>
+</body>
+</html>

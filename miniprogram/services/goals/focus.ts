@@ -124,6 +124,21 @@ export function recordFocusSession(input: {
   return next;
 }
 
+/** 撤销指定 id 的本机专注记录（配合 Arrive 悬浮撤销提示使用，0 云调用）。 */
+export function removeFocusSession(id: string): FocusSessionRecord[] {
+  const target = typeof id === 'string' ? id.trim() : '';
+  const current = loadFocusHistory();
+  if (target === '' || !storageAvailable()) return current;
+  const next = current.filter((item) => item.id !== target);
+  if (next.length === current.length) return current;
+  try {
+    wx.setStorageSync(FOCUS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    throw new Error('撤销专注记录失败：本机存储不可写');
+  }
+  return next;
+}
+
 /** 汇总今天与当前自然周（周一至周日）的本机专注分钟数。 */
 export function focusStatsOf(history: FocusSessionRecord[], today: string): FocusStats {
   const wd = weekdayOf(today);

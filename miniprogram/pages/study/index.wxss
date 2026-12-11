@@ -1,9 +1,10 @@
-/* 学习聚合页（docs/design/apple-typography-motion-2026-12 / 02 屏 B）：0px 纯白平面 + 44/48 大数 + 980px 双胶囊。 */
+/* 学习聚合页（docs/design/liquid-glass-2026-12 / 02 屏 B）：素白 20px 同心面板 + 48px 唯一红染主钮与磨砂次钮。 */
 .study-head { padding-bottom: 12px; }
 
 .study-summary {
   padding: 16px;
-  border-radius: var(--r-card, 0px);
+  border: 1px solid var(--panel-edge, rgba(29, 29, 31, 0.06));
+  border-radius: var(--r-card, 20px);
   background: var(--surface, #ffffff);
 }
 .study-top {
@@ -35,10 +36,10 @@
 }
 .study-sub { margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--text-2, #6e6e73); line-height: 18px; letter-spacing: -0.08px; }
 
-/* 单色细进度环（58px，50% 圆） */
+/* 单色细进度环（60px，50% 圆） */
 .study-ring-outer {
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -46,8 +47,8 @@
   flex: none;
 }
 .study-ring-inner {
-  width: 50px;
-  height: 50px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   background: var(--surface, #ffffff);
   display: flex;

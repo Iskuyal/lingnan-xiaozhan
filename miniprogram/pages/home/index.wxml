@@ -4,11 +4,13 @@
       <view class="u2-kicker">{{brief.dateLine}}</view>
       <view class="u2-home-greet">今天</view>
     </view>
-    <view class="u2-toolbar">
-      <button id="poster-entry" class="u2-icon-btn" hover-class="pressed" bindtap="openPoster" aria-label="生成课表壁纸">
+    <!-- Share · 40px 液态玻璃工具组：壁纸与导入共享单枚玻璃机身，图标表动作 -->
+    <view class="u2-toolbar lg-group" role="toolbar" aria-label="快捷工具">
+      <button id="poster-entry" class="lg-group-item" hover-class="pressed" bindtap="openPoster" aria-label="生成课表壁纸">
         <image class="u2-icon-btn-img" src="/assets/ui-v2/v2-poster.svg" />
       </button>
-      <button id="import-entry" class="u2-icon-btn" hover-class="pressed" bindtap="openImport" aria-label="导入课表">
+      <view class="lg-group-sep" aria-hidden="true"></view>
+      <button id="import-entry" class="lg-group-item" hover-class="pressed" bindtap="openImport" aria-label="导入课表">
         <image class="u2-icon-btn-img" src="/assets/ui-v2/v2-plus.svg" />
       </button>
     </view>
@@ -18,27 +20,55 @@
     <text>当前展示本机演示课表（未写入云端）· 点此前往课表管理或退出</text>
   </view>
 
-  <!-- 静默单行搜索直达栏：按 Apple Spotlight 风格收敛，输入回车或点右侧直达即可匹配校园模块 -->
-  <view id="ai-triage-card" class="home-search">
-    <view id="ask-entry" class="home-search-ic" hover-class="pressed" bindtap="askTimetable" aria-label="问课表，打开课表助手">
-      <image class="home-search-img" src="/assets/ui-v2/v2-search.svg" />
+  <!-- Find · 48px 液态玻璃搜索栏：静息单行，聚焦或输入后向下生长图层芽点与实时本机分诊命中 -->
+  <view class="home-search-wrap {{triageFocused || triageText !== '' ? 'is-focused' : ''}}">
+    <view id="ai-triage-card" class="home-search">
+      <view id="ask-entry" class="home-search-ic" hover-class="pressed" bindtap="askTimetable" aria-label="问课表，打开课表助手">
+        <image class="home-search-img" src="/assets/ui-v2/v2-search.svg" />
+      </view>
+      <input
+        id="triage-input"
+        class="home-search-input"
+        value="{{triageText}}"
+        maxlength="120"
+        cursor-spacing="24"
+        confirm-type="search"
+        bindfocus="onTriageFocus"
+        bindblur="onTriageBlur"
+        bindinput="onTriageInput"
+        bindconfirm="onTriageSubmit"
+        placeholder="搜课表、问部门政策或贴调课通知"
+        placeholder-class="home-search-placeholder"
+      />
+      <view wx:if="{{triageText !== ''}}" id="triage-clear" class="home-search-clear" hover-class="pressed" bindtap="onTriageClear" aria-label="清空搜索">×</view>
+      <button wx:if="{{triageText !== ''}}" id="triage-go" class="home-search-go" hover-class="pressed" bindtap="onTriageSubmit">直达</button>
     </view>
-    <input
-      id="triage-input"
-      class="home-search-input"
-      value="{{triageText}}"
-      maxlength="120"
-      cursor-spacing="24"
-      confirm-type="search"
-      bindinput="onTriageInput"
-      bindconfirm="onTriageSubmit"
-      placeholder="搜课表、问部门政策或贴调课通知"
-      placeholder-class="home-search-placeholder"
-    />
-    <button wx:if="{{triageText !== ''}}" id="triage-go" class="home-search-go" hover-class="pressed" bindtap="onTriageSubmit">直达</button>
+
+    <view wx:if="{{triageFocused || triageText !== ''}}" id="home-search-layers" class="home-search-expand">
+      <view class="home-layers" aria-label="快捷图层">
+        <view
+          wx:for="{{searchLayers}}"
+          wx:key="key"
+          class="lg-layer-pill {{triagePreview !== null && triagePreview.layerKey === item.key ? 'on' : ''}}"
+          hover-class="pressed"
+          data-target="{{item.target}}"
+          bindtap="onTriageScenario"
+        >{{item.label}}</view>
+      </view>
+      <view wx:if="{{triagePreview !== null}}" id="home-search-preview" class="u2-list home-search-preview">
+        <view class="u2-row" hover-class="pressed" bindtap="onTriageSubmit">
+          <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-search.svg" /></view>
+          <view class="u2-row-main">
+            <view class="u2-row-title">{{triagePreview.title}}</view>
+            <view class="u2-row-sub">{{triagePreview.reason}}</view>
+          </view>
+          <text class="u2-chev">›</text>
+        </view>
+      </view>
+    </view>
   </view>
 
-  <!-- 标志性元素：「此刻课表卡」（纯净白面 + 左侧 4px 岭南红时间标尺） -->
+  <!-- 内容层：素白 20px 同心「此刻课表卡」+ 左侧内嵌 4px 岭南红胶囊时间标尺 -->
   <view wx:if="{{hero.mode === 'class'}}" id="hero-card" class="u2-hero home-hero" hover-class="pressed" data-id="{{hero.key}}" bindtap="openCourse" aria-label="{{hero.label}}{{hero.title}}">
     <view class="u2-hero-top">
       <view class="home-hero-eyebrow">

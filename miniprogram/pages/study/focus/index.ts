@@ -13,6 +13,7 @@ import {
   loadFocusHistory,
   progressPercent,
   recordFocusSession,
+  removeFocusSession,
 } from '../../../services/goals/focus';
 import { focusShare } from '../../../services/share';
 
@@ -24,6 +25,15 @@ interface Query {
 
 interface TapEvent {
   currentTarget: { dataset: { minutes?: number } };
+}
+
+interface FocusToast {
+  recordId: string;
+  minutes: number;
+  checkedPlanNow: boolean;
+  blockId: string;
+  title: string;
+  sub: string;
 }
 
 Page({
@@ -43,6 +53,7 @@ Page({
     todayMinutes: 0,
     weekMinutes: 0,
     planProgressText: '未排计划',
+    focusToast: null as FocusToast | null,
   },
   fixedToday: '',
   customTopic: '',
@@ -195,7 +206,7 @@ Page({
     }
     this.endAtMs = Date.now() + this.data.remainingSeconds * 1000;
     this.keepScreen(true);
-    this.setData({ running: true, finished: false });
+    this.setData({ running: true, finished: false, focusToast: null });
     this.timerId = setInterval(() => {
       this.syncFromWallClock();
     }, 1000);
@@ -203,6 +214,7 @@ Page({
 
   onReset() {
     this.stopTimer();
+    this.setData({ focusToast: null });
     this.applyDuration(this.data.durationMinutes);
   },
 
@@ -215,14 +227,16 @@ Page({
     this.stopTimer();
 
     const nowMs = Date.now();
+    let recordId = '';
     try {
-      recordFocusSession({
+      const saved = recordFocusSession({
         date: this.todayText(),
         minutes,
         blockId: this.data.boundBlockId,
         topic: this.data.boundLabel || '自由专注',
         finishedAt: nowMs,
       });
+      recordId = saved[0]?.id ?? '';
     } catch (error) {
       wx.showModal({ title: '保存失败', content: error instanceof Error ? error.message : String(error), showCancel: false });
       return;
@@ -250,12 +264,44 @@ Page({
       clockText: '00:00',
       ringDeg: 360,
       finished: true,
+      focusToast: {
+        recordId,
+        minutes,
+        checkedPlanNow,
+        blockId: this.data.boundBlockId,
+        title: checkedPlanNow ? `已记录本次专注 ${minutes} 分钟并打卡` : `已记录本次专注 ${minutes} 分钟`,
+        sub: '仅存本机，可立即撤销',
+      },
     });
     this.refreshStats();
     wx.showToast({
       title: checkedPlanNow ? `已记 ${minutes} 分钟并打卡` : `已记录 ${minutes} 分钟专注`,
       icon: 'success',
     });
+  },
+
+  /** Arrive 悬浮撤销：移除刚写入的专注记录并还原本次顺带勾选的计划段。 */
+  onUndoFocusToast() {
+    const toast = this.data.focusToast;
+    if (toast === null) return;
+    try {
+      if (toast.recordId !== '') {
+        removeFocusSession(toast.recordId);
+      }
+      if (toast.checkedPlanNow && toast.blockId !== '') {
+        const plan = loadPlan();
+        if (plan !== null && plan.checkIns && plan.checkIns[toast.blockId]) {
+          savePlan(toggleBlockCheckIn(plan, toast.blockId, Date.now()));
+        }
+      }
+    } catch (error) {
+      wx.showToast({ title: error instanceof Error ? error.message : '撤销失败', icon: 'none' });
+      return;
+    }
+    this.setData({ focusToast: null });
+    this.applyDuration(this.data.durationMinutes);
+    this.refreshStats();
+    wx.showToast({ title: '已撤销本次记录', icon: 'none' });
   },
 
   openPlan() {

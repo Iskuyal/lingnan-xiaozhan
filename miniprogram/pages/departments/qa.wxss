@@ -6,7 +6,7 @@
 .qa-entry-title { font-size:15px; font-weight:600; }
 .qa-entry-note { margin-top:5px; font-size:12px; line-height:1.7; }
 .qa-entry-arrow { float:right; font-size:23px; }
-.qa-panel { margin-top:22px; padding:16px; border-radius:var(--r-hub, 0px); background:var(--surface, #ffffff); }
+.qa-panel { margin-top:22px; padding:16px; border-radius:var(--r-hub, 20px); background:var(--surface, #ffffff); }
 .qa-head { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
 .qa-badge { flex:none; white-space:nowrap; color:var(--brand, #c41c23); font-size:13px; font-weight:650; }
 .qa-head-note { flex:1; min-width:0; color:var(--text-2, #6e6e73); font-size:11px; line-height:1.7; }

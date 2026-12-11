@@ -86,15 +86,15 @@
 .gp-progress { margin-top: 14px; }
 .gp-progress-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-2, #6e6e73); font-size: 12px; }
 .gp-progress-strong { color: var(--success, #146b5e); font-weight: 700; }
-.gp-progress-track { margin-top: 6px; height: 8px; border-radius: var(--r-pill, 980px); background: var(--canvas-2, #e8e8ed); overflow: hidden; }
-.gp-progress-fill { height: 100%; border-radius: var(--r-pill, 980px); background: var(--success, #146b5e); }
+.gp-progress-track { margin-top: 6px; height: 8px; border-radius: var(--r-pill, 999px); background: var(--canvas-2, #e8e8ed); overflow: hidden; }
+.gp-progress-fill { height: 100%; border-radius: var(--r-pill, 999px); background: var(--success, #146b5e); }
 .gp-plan-date-done { background: var(--success-soft, #ebf5f2); color: var(--success, #146b5e); }
 .gp-plan-date-done .st-plan-day { color: var(--success, #146b5e); }
 .gp-plan-title-done { color: var(--text-2, #6e6e73); text-decoration: line-through; }
 .gp-plan-stamp { margin-top: 3px; color: var(--success, #146b5e); font-size: 11px; line-height: 1.5; }
-.gp-check-btn { flex: none; min-width: 72px; min-height: 44px; padding: 0 10px; border-radius: var(--r-control, 8px); border: 1px solid var(--control-line, #86868b); background: var(--surface, #ffffff); color: var(--text, #1d1d1f); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.gp-check-btn { flex: none; min-width: 72px; min-height: 44px; padding: 0 10px; border-radius: var(--r-control, 12px); border: 1px solid var(--control-line, #86868b); background: var(--surface, #ffffff); color: var(--text, #1d1d1f); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
 .gp-check-btn-on { border-color: var(--success, #146b5e); background: var(--success-soft, #ebf5f2); color: var(--success, #146b5e); }
-.gp-notice-ok { padding: 11px 12px; border-radius: var(--r-control, 8px); border: 1px solid rgba(20, 122, 112, 0.25); background: var(--success-soft, #ebf5f2); color: var(--success, #146b5e); font-size: 12px; font-weight: 600; line-height: 1.65; }
+.gp-notice-ok { padding: 11px 12px; border-radius: var(--r-control, 12px); border: 1px solid rgba(20, 122, 112, 0.25); background: var(--success-soft, #ebf5f2); color: var(--success, #146b5e); font-size: 12px; font-weight: 600; line-height: 1.65; }
 
 /* 页尾说明。 */
 .gp-page-foot { margin: 20px 0 8px; color: var(--text-3, #6e6e73); font-size: 11px; line-height: 1.8; }

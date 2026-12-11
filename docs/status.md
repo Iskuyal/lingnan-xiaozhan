@@ -1,5 +1,22 @@
 # 项目当前状态
 
+## 2026年12月11日 Liquid Glass 控件层与交互动词第一批重构落地（纯客户端浅色模式）
+
+按新安装 `bilalgursen/liquid-glass` 技能与负责人确认的六项推荐结论，产出 [Liquid Glass 控件层与交互动词重设计提案](design/liquid-glass-2026-12/README.md)（01–05 屏，320px 与 390px 双宽渲染 **5/5 零横向溢出**），完成第一批纯客户端浅色模式重构并通过微信开发者工具模拟器 7 屏实拍确认（**未改动云函数、未触发付费 AI 云调用、保持原生底栏**）：
+
+1. **双层令牌与三档降级（`miniprogram/app.wxss`、`styles/ui.wxss` 及 8 份次级 WXSS 71 处回退值同步）**：
+   - 严守「内容层素白同心实体（`20px / 16px / 8px`）+ 控件层液态玻璃（`999px / 28px`）」双层秩序，保持 WCAG 2.1 AA 对比度（正文白底 `16.83:1`、次级灰底 `4.66:1`、岭南红白字 `5.94:1`、AI 棕金 `6.16:1`）、最低 `12px` 字号与 `400 / 600 / 700` 三档字重。
+   - 新增液态玻璃控件族令牌（`22px / 30px` 磨砂、镜面顶边、红染主钮与滑槽透镜）、三条液态阻尼曲线（`0.38s` / `0.25s` / `0.08s`），提供 `@media (prefers-reduced-transparency: reduce)` 纯白实体回退与 `@media (prefers-reduced-motion: reduce)` 0s 直切分支，并补齐 `button.<class>:not([size='mini'])` 高优先级覆盖与 `minmax(0, 1fr)` 栅格轨道，修复微信基础库 `style: "v2"` 默认注入 `184px` 按钮宽度导致的溢出问题。
+2. **七个核心界面与六个动词交互落地**：
+   - **首页（`pages/home`）**：顶栏壁纸与导入图标合并为 `40px` `GlassButtonGroup`（Share）；搜索栏升级为 `48px` `GlassSearch`（Find），静息单行、聚焦或输入后展开 4 枚单选高亮图层芽点（按 `layerKey` 唯一匹配）与实时本机分诊命中卡（0 云调用）；「此刻课表卡」改为 `20px` 同心白面配内嵌圆头 `4px` 岭南红标尺。
+   - **课表页与助手浮层（`pages/timetable` 与 `ui/timetable/page.wxss`）**：顶栏周次步进与设置/导入升级为双 `40px` 玻璃工具组；视图切换升级为 `40px` `GlassTabs` 透镜分段；调课提交落地单屏唯一 `Merge` 液滴融合按钮与 `Arrive` 磨砂撤销浮条；课程详情底抽屉升级为 `28px` 磨砂浮层，详情删课接入 `Rise` 28px Apple Alert 确认弹窗（取消在左、删除课程在右）。
+   - **学习页（`pages/study`）、校园页（`pages/campus`）、AI 透明页（`pages/campus/ai-trust`）与专注计时页（`pages/study/focus`、`services/goals/focus.ts`）**：学习页右上角单图标改为 `40px` 正圆玻璃钮、主次按钮统一 `48px` 同高 `12px` 间距；校园 2×2 保持素白 `16px` 同心瓦片；专注计时页落地柔光表盘舞台、`40px` 透镜预设、`48px` 双玻璃控制与新增 `Arrive` 悬浮撤销浮条（`removeFocusSession` 支持本机撤销刚写入的专注记录与关联打卡）。
+3. **验证结果与未验边界**：
+   - `npm run typecheck`、`npm run build`、`npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 警告）、`npm run docs:check` 与 `git diff --check` 全部通过。
+   - 微信开发者工具模拟器（`351×760`，0 付费云调用）完成 7 屏实拍核验（首页静息、首页搜索展开、课表周视图、课表磨砂删课弹窗、学习页、校园页、专注计时页），实拍暴露的微信 v2 `184px` 按钮宽度溢出与首页搜索双高亮已修复并重拍确认无溢出。
+   - 定向 UI、样式、课表与底栏回归测试 **36/36 通过**（`tests/apple-craft-ui.test.cjs` 扩充至 5 项，新增覆盖专注撤销、首页搜索聚焦预览、课表磨砂删课弹窗与 v2 按钮宽度防回归）；全量 `npm test` **1743/1744 通过**，唯一 1 项失败为既有无关测试 `tests/lost-found-real-device-fixes.test.cjs:234` 中硬编码帖子日期 `2026-12-03` 在 `2026-12-11` 自然滑出 `recent` 七天筛选窗口（本轮未改失物招领云函数与该测试）。
+   - 真机 iOS / Android 磨砂渲染性能验证与深色模式 `theme.json` 适配尚未执行。
+
 ## 2026年12月6日 apple.com 精密排印、零圆角平面与三条动效曲线升级落地（纯客户端）
 
 按负责人定稿的 [apple.com 精密排印与动效升级提案](design/apple-typography-motion-2026-12/README.md)（01–04 屏，320px 与 390px 双宽渲染 4/4 零横向溢出），在第一轮去 AI 味重构基础上完成排印、间距、色彩、构件与动效五项精密升级（**纯客户端改动，未改动云函数、未触发付费 AI 云调用、未修改后端契约**）：

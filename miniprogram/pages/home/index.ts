@@ -64,6 +64,26 @@ interface UpcomingGoalStrip {
   linkedPlan: boolean;
 }
 
+interface SearchLayer {
+  key: string;
+  label: string;
+  target: TriageTarget;
+}
+
+interface TriagePreview {
+  target: TriageTarget;
+  layerKey: string;
+  title: string;
+  reason: string;
+}
+
+const SEARCH_LAYERS: SearchLayer[] = [
+  { key: 'timetable', label: '课表与空档', target: 'timetable' },
+  { key: 'notice', label: '贴调课通知', target: 'timetable' },
+  { key: 'departments', label: '学生部门', target: 'departments' },
+  { key: 'tools', label: '校历与绩点', target: 'timetable-tools' },
+];
+
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 /**
@@ -170,6 +190,9 @@ Page({
     dateTile: { month: 'JAN', day: '1' },
     greetLine: '把今天安排好。',
     triageText: '',
+    triageFocused: false,
+    triagePreview: null as TriagePreview | null,
+    searchLayers: SEARCH_LAYERS,
     triageScenarios: TRIAGE_SCENARIOS,
     upcomingGoal: { hasGoal: false, name: '', date: '', badge: '', linkedPlan: false } as UpcomingGoalStrip,
     planStrip: {
@@ -317,12 +340,36 @@ Page({
       },
     });
   },
+  onTriageFocus() {
+    this.setData({ triageFocused: true });
+  },
+  onTriageBlur() {
+    if (this.data.triageText.trim() === '') {
+      this.setData({ triageFocused: false });
+    }
+  },
+  onTriageClear() {
+    this.setData({ triageText: '', triageFocused: false, triagePreview: null });
+  },
   onTriageInput(event: InputEvent) {
-    this.setData({ triageText: event.detail.value.slice(0, 120) });
+    const value = event.detail.value.slice(0, 120);
+    const trimmed = value.trim();
+    const preview = trimmed === ''
+      ? null
+      : (() => {
+        const decision = classifyTriage(trimmed);
+        const layerKey = decision.target === 'timetable'
+          ? (/调课|停课|补课|改到|通知/u.test(trimmed) ? 'notice' : 'timetable')
+          : decision.target === 'departments'
+            ? 'departments'
+            : (decision.target === 'timetable-tools' || decision.target === 'calendar' ? 'tools' : '');
+        return { target: decision.target, layerKey, title: decision.label, reason: decision.hint };
+      })();
+    this.setData({ triageText: value, triagePreview: preview });
   },
   onTriageSubmit() {
     const decision = classifyTriage(this.data.triageText);
-    this.setData({ triageText: '' });
+    this.setData({ triageText: '', triageFocused: false, triagePreview: null });
     if (decision.target === 'timetable') {
       return openTimetable(decision.prefill === '' ? { kind: 'assistant' } : { kind: 'assistant', text: decision.prefill }).catch(() => {
         wx.showToast({ title: '课表页暂时打不开，稍后再试', icon: 'none' });
@@ -334,6 +381,7 @@ Page({
   onTriageScenario(event: TapEvent) {
     const target = event.currentTarget.dataset.target as TriageTarget | undefined;
     if (!target) return;
+    this.setData({ triageFocused: false, triagePreview: null });
     if (target === 'timetable') {
       return this.askTimetable();
     }

@@ -22,7 +22,7 @@
 .ai-draft-card {
   margin-top: 12px;
   padding: 16px;
-  border-radius: var(--r-card, 0px);
+  border-radius: var(--r-card, 20px);
   background: #fffdf8;
   border: 1px solid var(--ai-line, rgba(122, 86, 0, 0.20));
 }
@@ -58,7 +58,7 @@
 .trace-card {
   margin-top: 12px;
   padding: 14px 15px;
-  border-radius: var(--r-control, 8px);
+  border-radius: var(--r-control, 12px);
   background: #f8f9fb;
   border: 1px solid #e1e4ec;
 }

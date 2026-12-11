@@ -1,12 +1,12 @@
-/* 首页（docs/design/apple-typography-motion-2026-12 / 01 屏）：12px 固定韵律、0px 平面与 980px 双档胶囊。 */
+/* 首页（docs/design/liquid-glass-2026-12 / 01 屏）：双层秩序 + Share 工具组 + Find 48px 液态玻璃搜索栏。 */
 .home-hero { margin-top: 0; text-align: left; }
 .home-hero-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
 .home-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand, #c41c23); flex: none; }
 
 .home-demo-banner {
   margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: var(--r-card, 0px);
+  padding: 10px 14px;
+  border-radius: var(--r-md, 12px);
   background: var(--ai-soft, #fbf6e8);
   color: var(--ai, #7a5600);
   font-size: 12px;
@@ -24,16 +24,25 @@
 .home-loading { margin-top: 0; }
 .home-sec-link { min-height: 24px; min-width: 0; padding: 0; }
 
-/* 静默单行搜索直达栏（44px 高度，8px 微圆角，零描边，12px 固定下距） */
+/* Find · 48px 满宽液态玻璃搜索栏（静息单行，聚焦后展开图层芽点） */
+.home-search-wrap { margin-bottom: var(--gap, 12px); }
 .home-search {
-  height: 44px;
-  margin-bottom: var(--gap, 12px);
-  padding: 0 6px 0 12px;
-  border-radius: var(--r-md, 8px);
-  background: var(--fill, #e8e8ed);
+  height: 48px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--glass-bg, linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 100%));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 22px)) saturate(1.45);
+  backdrop-filter: blur(var(--glass-blur, 22px)) saturate(1.45);
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.92));
+  box-shadow: var(--glass-shadow, inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -0.5px 0 rgba(29, 29, 31, 0.08), 0 3px 12px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.06));
   display: flex;
   align-items: center;
   gap: 8px;
+  transition: background-color var(--t-color, 0.38s cubic-bezier(0.2, 0.8, 0.2, 1)), opacity var(--t-opacity, 0.25s cubic-bezier(0.23, 1, 0.32, 1));
+}
+.home-search-wrap.is-focused .home-search {
+  background: var(--glass-bg-strong, linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.80) 100%));
+  border-color: var(--brand-line, rgba(196, 28, 35, 0.22));
 }
 .home-search-ic {
   width: 24px;
@@ -47,7 +56,7 @@
 .home-search-input {
   flex: 1;
   min-width: 0;
-  height: 44px;
+  height: 46px;
   font-size: 14px;
   font-weight: 400;
   line-height: 18px;
@@ -55,15 +64,33 @@
   color: var(--text, #1d1d1f);
 }
 .home-search-placeholder { color: var(--text-2, #6e6e73); }
-.home-search-go {
+.home-search-clear {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--fill, #e8e8ed);
+  color: var(--text-2, #6e6e73);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  padding: 8px 15px;
-  border: 1px solid var(--brand, #c41c23);
-  border-radius: var(--r-pill, 980px);
-  background: var(--brand, #c41c23);
+}
+.home-search-go,
+button.home-search-go:not([size='mini']) {
+  flex: none;
+  width: auto;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--glass-tinted-rim, rgba(255, 210, 212, 0.44));
+  border-radius: var(--r-pill, 999px);
+  background: var(--glass-tinted-bg, linear-gradient(180deg, rgba(214, 42, 49, 0.92) 0%, rgba(186, 22, 29, 0.96) 100%));
   color: var(--surface, #ffffff);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 18px;
   letter-spacing: -0.08px;
   display: inline-flex;
@@ -71,10 +98,47 @@
   justify-content: center;
 }
 
-/* 本周学习计划平面（0px 零圆角，行内小号描边胶囊按钮 8px 15px） */
+/* Find 聚焦态图层芽点（8px 间距，仅聚焦或有输入时展开） */
+.home-search-expand {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.home-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lg-layer-pill {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--glass-bg, linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 100%));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 22px)) saturate(1.45);
+  backdrop-filter: blur(var(--glass-blur, 22px)) saturate(1.45);
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.92));
+  box-shadow: var(--glass-shadow, inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -0.5px 0 rgba(29, 29, 31, 0.08), 0 3px 12px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.06));
+  color: var(--text, #1d1d1f);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  display: inline-flex;
+  align-items: center;
+}
+.lg-layer-pill.on {
+  background: var(--brand-soft, #fceef0);
+  border-color: var(--brand-line, rgba(196, 28, 35, 0.22));
+  color: var(--brand, #c41c23);
+  font-weight: 600;
+}
+.home-search-preview { margin-top: 0; }
+
+/* 本周学习计划素白 20px 平面 + 40px 磨砂透明行内动作按钮 */
 .home-plan-card {
   padding: 16px;
-  border-radius: var(--r-card, 0px);
+  border: 1px solid var(--panel-edge, rgba(29, 29, 31, 0.06));
+  border-radius: var(--r-card, 20px);
   background: var(--surface, #ffffff);
 }
 .home-plan-meta {
@@ -91,11 +155,11 @@
 .home-plan-track {
   margin-top: 8px;
   height: 6px;
-  border-radius: var(--r-pill, 980px);
+  border-radius: var(--r-pill, 999px);
   background: var(--fill, #e8e8ed);
   overflow: hidden;
 }
-.home-plan-fill { height: 100%; border-radius: var(--r-pill, 980px); background: var(--success, #146b5e); }
+.home-plan-fill { height: 100%; border-radius: var(--r-pill, 999px); background: var(--success, #146b5e); }
 .home-plan-next {
   margin-top: 12px;
   padding-top: 12px;
@@ -108,15 +172,22 @@
 .home-plan-next-main { flex: 1; min-width: 0; }
 .home-plan-next-title { font-size: 17px; font-weight: 400; color: var(--text, #1d1d1f); line-height: 25px; letter-spacing: -0.16px; }
 .home-plan-next-sub { margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--text-2, #6e6e73); line-height: 18px; letter-spacing: -0.08px; }
-.home-plan-btn {
+.home-plan-btn,
+button.home-plan-btn:not([size='mini']) {
   flex: none;
-  padding: 8px 15px;
-  border: 1px solid var(--brand, #c41c23);
-  border-radius: var(--r-pill, 980px);
-  background: transparent;
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.92));
+  border-radius: var(--r-pill, 999px);
+  background: var(--glass-bg, linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 100%));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 22px)) saturate(1.45);
+  backdrop-filter: blur(var(--glass-blur, 22px)) saturate(1.45);
+  box-shadow: var(--glass-shadow, inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -0.5px 0 rgba(29, 29, 31, 0.08), 0 3px 12px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.06));
   color: var(--brand, #c41c23);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 18px;
   letter-spacing: -0.08px;
   display: inline-flex;
@@ -124,7 +195,7 @@
   justify-content: center;
   white-space: nowrap;
 }
-.home-plan-btn-ok { border-color: var(--success, #146b5e); color: var(--success, #146b5e); }
+.home-plan-btn-ok { color: var(--success, #146b5e); }
 
 /* 近期目标右侧倒计时数字 */
 .home-goal-days {

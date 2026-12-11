@@ -1,19 +1,22 @@
 <view class="tt2-page">
-  <!-- 头部：精简为学期副标、大标题周次切换与右侧单色工具图标（02 屏定稿） -->
+  <!-- 头部：Share 动词双 40px 液态玻璃工具组（左侧周次步进胶囊 + 右侧设置与导入工具组） -->
   <view wx:if="{{status === 'ready'}}" class="tt2-head">
     <view class="tt2-kicker tt-meta">{{semesterText}}</view>
     <view class="tt2-week-control">
-      <view class="tt2-week-nav">
+      <view class="tt2-week-nav lg-group" role="group" aria-label="周次切换">
         <view id="week-prev" class="tt2-nav-step" hover-class="pressed" bindtap="previousWeek" aria-label="上一周">‹</view>
+        <view class="lg-group-sep" aria-hidden="true"></view>
         <picker id="week-picker" mode="selector" range="{{weekOptions}}" value="{{weekIndex}}" bindchange="selectWeek">
           <view class="tt2-week-title week-now">{{view.weekLabel}} <text class="tt2-caret">▾</text></view>
         </picker>
+        <view class="lg-group-sep" aria-hidden="true"></view>
         <view id="week-next" class="tt2-nav-step" hover-class="pressed" bindtap="nextWeek" aria-label="下一周">›</view>
       </view>
-      <view class="tt2-week-actions">
+      <view class="tt2-week-actions lg-group" role="toolbar" aria-label="课表操作">
         <view id="timetable-settings-entry" class="tt2-circle-btn" hover-class="pressed" bindtap="openSettings" aria-label="学期与作息设置">
           <image class="tt2-circle-img" src="/assets/ui-v2/v2-settings.svg" />
         </view>
+        <view class="lg-group-sep" aria-hidden="true"></view>
         <view id="import-entry" class="tt2-circle-btn" hover-class="pressed" bindtap="openImport" aria-label="导入课表">
           <image class="tt2-circle-img" src="/assets/ui-v2/v2-plus.svg" />
         </view>
@@ -427,10 +430,12 @@
                 <view class="tt2-status">{{item.statusLabel}}</view>
               </view>
             </view>
-            <view class="tt2-actions-row">
-              <button id="notice-expand" class="tt2-btn tt2-btn-secondary btn-secondary" hover-class="pressed" bindtap="toggleNoticeDetail">{{noticeDetailOpen ? '收起逐条说明' : '逐条修改'}}</button>
-              <button id="notice-apply" class="tt2-btn tt2-btn-primary btn-primary" hover-class="pressed" disabled="{{noticeProposal.checkedCount === 0 || noticeReading}}" bindtap="applyNotice">应用 {{noticeProposal.checkedCount}} 处变更</button>
+            <!-- Merge 动词：单屏唯一异步融合确认按钮（待机态右侧伴随箭头圆滴，提交时融为一体） -->
+            <view class="tt2-merge-wrap">
+              <button id="notice-apply" class="tt2-btn tt2-btn-primary btn-primary tt2-merge-body" hover-class="pressed" disabled="{{noticeProposal.checkedCount === 0 || noticeReading}}" bindtap="applyNotice">{{noticeApplying ? '正在写入变更…' : ('应用 ' + noticeProposal.checkedCount + ' 处变更')}}</button>
+              <view wx:if="{{!noticeApplying}}" class="tt2-merge-orb {{noticeProposal.checkedCount === 0 || noticeReading ? 'disabled' : ''}}" hover-class="pressed" bindtap="applyNotice" aria-hidden="true">→</view>
             </view>
+            <button id="notice-expand" class="tt2-btn tt2-btn-secondary btn-secondary tt2-notice-secondary" hover-class="pressed" bindtap="toggleNoticeDetail">{{noticeDetailOpen ? '收起逐条说明' : '逐条修改'}}</button>
             <view class="tt2-muted">{{noticeDetailOpen ? '展开后可逐条核对将写入的内容；不想改的那条取消勾选即可，取消的不会写入。' : noticeFooter}}</view>
           </view>
 
@@ -485,6 +490,18 @@
       <button class="tt2-btn tt2-btn-secondary tt2-sheet-btn" hover-class="pressed" bindtap="editSheetCourse">编辑这门课</button>
       <button class="tt2-btn tt2-btn-danger tt2-sheet-btn" hover-class="pressed" bindtap="removeSheetCourse">删除</button>
       <view class="sheet-close tt2-sheet-close" hover-class="pressed" bindtap="closeSheet">关闭</view>
+    </view>
+  </view>
+
+  <!-- Rise · 28px 磨砂删除确认弹窗（遵循 Apple Alert 规范：取消在左，明确动词在右） -->
+  <view wx:if="{{deleteDialog !== null}}" id="course-delete-dialog" class="lg-dialog-mask" catchtap="cancelDeleteDialog">
+    <view class="lg-dialog" role="alertdialog" aria-label="删除课程确认" catchtap="">
+      <view class="lg-dialog-title">删除「{{deleteDialog.name}}」？</view>
+      <view class="lg-dialog-desc">删除后将从本学期课表移除，不再参与今日提醒与空档计算，且无法自动恢复。</view>
+      <view class="lg-dialog-foot">
+        <button id="course-delete-cancel" class="lg-dialog-btn lg-dialog-cancel" hover-class="pressed" bindtap="cancelDeleteDialog">取消</button>
+        <button id="course-delete-confirm" class="lg-dialog-btn lg-dialog-confirm" hover-class="pressed" bindtap="confirmDeleteDialog">删除课程</button>
+      </view>
     </view>
   </view>
 </view>

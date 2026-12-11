@@ -1,4 +1,4 @@
-/* 校园聚合页（docs/design/apple-typography-motion-2026-12 / 03 屏 A）：严格 1fr 1fr 12px 等比 0px 矩阵。 */
+/* 校园聚合页（docs/design/liquid-glass-2026-12 / 03 屏 A）：素白 16px 同心 2×2 等比矩阵，严禁在内容卡片叠玻璃。 */
 .campus-head { padding: 0 4px 12px; }
 .campus-tools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap, 12px); }
 .campus-tile {
@@ -9,17 +9,18 @@
   gap: 12px;
   min-height: 112px;
   padding: 16px;
-  border-radius: var(--r-card, 0px);
+  border: 1px solid var(--panel-edge, rgba(29, 29, 31, 0.06));
+  border-radius: var(--r-tile, 16px);
   background: var(--surface, #ffffff);
-  transition: background-color var(--t-press, 0.02s cubic-bezier(0.4, 0, 0.6, 1));
+  transition: background-color var(--t-press, 0.08s cubic-bezier(0.23, 1, 0.32, 1));
 }
 .campus-tile-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-md, 8px);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm, 8px);
   background: var(--brand-soft, #fceef0);
 }
 .campus-tile-icon-neutral { background: var(--canvas, #f5f5f7); }

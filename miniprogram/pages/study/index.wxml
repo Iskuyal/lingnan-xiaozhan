@@ -4,7 +4,7 @@
       <view class="u2-h1">学习</view>
     </view>
     <view class="u2-toolbar">
-      <button class="u2-icon-btn" hover-class="pressed" bindtap="openGoals" aria-label="新增目标日">
+      <button class="lg-ic-btn" hover-class="pressed" bindtap="openGoals" aria-label="新增目标日">
         <image class="u2-icon-btn-img" src="/assets/ui-v2/v2-plus.svg" />
       </button>
     </view>

@@ -1,12 +1,11 @@
 @import "styles/ui.wxss";
 /**
- * 全局样式与设计令牌（2026-12-06 apple.com 精密排印与动效升级定稿，docs/design/apple-typography-motion-2026-12）。
- * 取舍顺序：排版 > 间距 > 留白 > 色彩 > 其他。
- * 规则要点：
- *   - 仅使用 400 / 600 / 700 三档字重；Display（>=21px）与 Text（<21px）分栈；
- *   - 固定 12px 间距韵律；内容卡片一律 0px 零阴影，按钮唯一大圆角 980px，微件 5px / 8px / 50%；
- *   - 浅色可读次级文字与页脚统一用 #6e6e73 守住 WCAG AA（>=4.66:1），#86868b 仅作 --icon-muted 图标与深色映射，#f56300 仅作 6px 状态点；
- *   - 仅三条实测过渡曲线 .32s / .4s / .02s cubic-bezier(0.4, 0, 0.6, 1) 与 prefers-reduced-motion 降级。
+ * 全局样式与设计令牌（2026-12-11 Liquid Glass 控件层与双层秩序定稿，docs/design/liquid-glass-2026-12）。
+ * 核心纪律：
+ *   - 双层隔离：内容阅读面板一律素白实体与同心圆角（20px / 16px），液态玻璃仅落控件层与浮层；
+ *   - 控件行高与间距：工具组与分段器 40px（md），搜索栏与主行动行 48px（lg），独立按钮间距 12px（>=8px）；
+ *   - 色彩与无障碍：仅 400 / 600 / 700 三档字重、最低 12px 字号，全部可读文字守住 WCAG 2.1 AA（>=4.5:1）；
+ *   - 三档渐进降级：iOS 磨砂高光、低端机/减少透明度实体回退、prefers-reduced-motion 置 0s 直切。
  * 令牌引用必须带相同字面回退值，见 tests/wxss.test.cjs。
  */
 page {
@@ -21,13 +20,14 @@ page {
   --paper: #f5f5f7;
   --paper-shade: #e8e8ed;
 
-  /* 浅色中性面色与三档字色（按 Q2-1：--text-3 保持 #6e6e73 守住 AA 门禁，#86868b 存入 --icon-muted 仅作非文本图标） */
+  /* 内容层素面中性色与 AA 字阶（--text-3 保持 #6e6e73 守住 4.66:1 门禁，#86868b 仅作非文本图标） */
   --canvas: #f5f5f7;
   --canvas-2: #e8e8ed;
   --surface: #ffffff;
   --surface-alt: #fafafc;
   --fill: #e8e8ed;
   --divider: #e8e8ed;
+  --panel-edge: rgba(29, 29, 31, 0.06);
 
   --text: #1d1d1f;
   --text-2: #6e6e73;
@@ -60,36 +60,48 @@ page {
   --accent-red: #e30000;
   --accent-yellow: #ffe045;
 
-  /* Legacy tokens retained for archived pages; active pages do not use glass. */
-  --glass: rgba(255,255,255,0.52);
-  --glass-strong: rgba(255,255,255,0.72);
-  --glass-edge: rgba(255,255,255,0.92);
-  --glass-line: rgba(255,255,255,0.62);
-  --glass-divide: rgba(255,255,255,0.70);
-  --glass-drop: rgba(92,28,26,0.13);
-  --glass-drop-strong: rgba(140,22,20,0.26);
-  --glass-blur: 16px;
+  /* Liquid Glass 控件层材质令牌（严格仅用于工具组、搜索栏、透镜分段、按钮、浮条与弹窗） */
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.88);
+  --glass-edge: rgba(255, 255, 255, 0.92);
+  --glass-line: rgba(29, 29, 31, 0.08);
+  --glass-divide: rgba(29, 29, 31, 0.10);
+  --glass-drop: rgba(15, 23, 42, 0.07);
+  --glass-drop-strong: rgba(196, 28, 35, 0.24);
+  --glass-blur: 22px;
+  --glass-blur-sheet: 30px;
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 100%);
+  --glass-bg-strong: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.80) 100%);
+  --glass-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -0.5px 0 rgba(29, 29, 31, 0.08), 0 3px 12px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.06);
+  --glass-lens-shadow: inset 0 1px 0 #ffffff, inset 0 -0.5px 0 rgba(29, 29, 31, 0.06), 0 2px 8px rgba(15, 23, 42, 0.11), 0 0.5px 1.5px rgba(15, 23, 42, 0.08);
+  --glass-sheet-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 18px 44px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+  --glass-tinted-bg: linear-gradient(180deg, rgba(214, 42, 49, 0.92) 0%, rgba(186, 22, 29, 0.96) 100%);
+  --glass-tinted-rim: rgba(255, 210, 212, 0.44);
+  --glass-tinted-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.48), inset 0 -1px 1px rgba(105, 10, 14, 0.24), 0 6px 18px rgba(196, 28, 35, 0.24), 0 1px 3px rgba(140, 22, 20, 0.18);
+  --glass-track: rgba(118, 118, 128, 0.12);
+  --glass-track-shadow: inset 0 1px 2px rgba(29, 29, 31, 0.07), inset 0 -0.5px 0 rgba(255, 255, 255, 0.72);
 
-  /* 固定 12px 间距与严格圆角体系：内容卡片 0px，按钮 980px，微件 5px / 8px / 50% */
+  /* 同心圆角与固定 12px 间距：内容面板 20px、四格瓦片 16px、微件 8px、玻璃控件 999px、弹窗 28px */
   --gap: 12px;
-  --r-sm: 5px;
-  --r-md: 8px;
-  --r-chip: 5px;
-  --r-control: 8px;
-  --r-card: 0px;
-  --r-panel: 0px;
-  --r-hub: 0px;
-  --r-tile: 0px;
-  --r-hero: 0px;
-  --r-pill: 980px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-chip: 6px;
+  --r-control: 12px;
+  --r-tile: 16px;
+  --r-card: 20px;
+  --r-panel: 20px;
+  --r-hub: 20px;
+  --r-hero: 20px;
+  --r-dialog: 28px;
+  --r-pill: 999px;
 
-  /* 全站唯一允许的浮层阴影（卡片与按钮一律无阴影） */
-  --shadow-float: 3px 5px 30px rgba(0, 0, 0, 0.22);
+  /* 浮层阴影令牌 */
+  --shadow-float: 0 18px 44px rgba(15, 23, 42, 0.18);
 
-  /* 实测三条过渡曲线（绝不新增第四条） */
-  --t-color: 0.32s cubic-bezier(0.4, 0, 0.6, 1);
-  --t-opacity: 0.4s cubic-bezier(0.4, 0, 0.6, 1);
-  --t-press: 0.02s cubic-bezier(0.4, 0, 0.6, 1);
+  /* 三条液态玻璃动效曲线（默认阻尼 / 快速切换 / 轻按反馈） */
+  --t-color: 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-opacity: 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+  --t-press: 0.08s cubic-bezier(0.23, 1, 0.32, 1);
 
   /* 课程颜色由 services/timetable/palette.ts 提供，以下仅为内联槽失效时的兜底。 */
   --blk-tint: rgba(255,255,255,0.72);
@@ -117,7 +129,7 @@ button::after { border: 0; }
   justify-content: center;
   margin-bottom: 12px;
   background: var(--brand-soft, #fceef0);
-  border-radius: var(--r-md, 8px);
+  border-radius: var(--r-md, 12px);
 }
 .status-icon image { width: 28px; height: 28px; }
 
@@ -134,7 +146,7 @@ button::after { border: 0; }
   min-height: 44px;
   margin-top: 12px;
   padding: 10px 12px;
-  border-radius: var(--r-md, 8px);
+  border-radius: var(--r-md, 12px);
   background: var(--ai-soft, #fbf6e8);
   color: var(--ai, #7a5600);
   font-size: 12px;
@@ -183,5 +195,29 @@ button::after { border: 0; }
   textarea {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
+  }
+}
+
+/* 尊重系统减少透明度设置：液态玻璃控件与浮层回退为高对比纯白实体面，关闭 backdrop-filter */
+@media (prefers-reduced-transparency: reduce) {
+  .lg-group,
+  .lg-ic-btn,
+  .lg-toast,
+  .lg-dialog,
+  .lg-layer-pill,
+  .u2-btn-secondary,
+  .u2-btn-soft,
+  .home-search,
+  .home-plan-btn,
+  .tt2-sheet,
+  .tt2-toast,
+  .tt2-btn-secondary,
+  .tt2-btn-danger,
+  .tt2-seg-item.on,
+  .focus-seg-on {
+    background: var(--surface, #ffffff) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-color: var(--glass-line, rgba(29, 29, 31, 0.08)) !important;
   }
 }

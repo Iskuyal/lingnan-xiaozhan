@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>05 液态玻璃系统规范与小程序降级对照</title>
+  <link rel="stylesheet" href="./_mockup.css">
+  <style>
+    .spec-grid { display: flex; flex-direction: column; gap: 10px; }
+    .spec-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 0;
+      border-top: 1px solid var(--lg-divider);
+    }
+    .spec-row:first-child { border-top: 0; padding-top: 0; }
+    .swatch { width: 28px; height: 28px; border-radius: 8px; flex: none; border: 1px solid rgba(29,29,31,0.10); }
+    .pill-mini {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 16px;
+      white-space: nowrap;
+      flex: none;
+    }
+    .pill-ok { background: var(--lg-success-soft); color: var(--lg-success); }
+    .pill-warn { background: var(--lg-ai-soft); color: var(--lg-ai); }
+    .tier-box {
+      padding: 12px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .dark-stage {
+      border-radius: 18px;
+      padding: 14px;
+      background:
+        radial-gradient(200px 120px at 85% 20%, rgba(255, 90, 96, 0.22), rgba(255, 90, 96, 0) 70%),
+        radial-gradient(180px 120px at 15% 80%, rgba(56, 184, 163, 0.16), rgba(56, 184, 163, 0) 70%),
+        var(--lg-dark-canvas);
+      color: var(--lg-dark-text);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .dark-glass-bar {
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+      -webkit-backdrop-filter: blur(20px) saturate(1.4);
+      backdrop-filter: blur(20px) saturate(1.4);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 6px 18px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .dark-panel {
+      background: var(--lg-dark-surface);
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="draft-bar">待评审 · 05 系统规范 · 双层纪律 / 动词映射 / 三档降级 / WCAG AA 护栏</div>
+
+  <main class="screen plain-bg">
+    <div class="page">
+      <section class="page-head">
+        <div class="page-head-main">
+          <div class="page-kicker t-label-reg">Liquid Glass 技能转译至原生微信小程序</div>
+          <h1 class="t-title">规范与降级对照</h1>
+        </div>
+      </section>
+
+      <!-- 一、双层纪律与技术边界说明 -->
+      <div class="sec-head"><h2 class="sec-title t-label">一、技术边界与双层纪律</h2></div>
+      <section class="panel spec-grid">
+        <div class="spec-row" style="align-items:flex-start;">
+          <div style="flex:1; min-width:0;">
+            <div class="t-label">功能控件层（Liquid Glass）</div>
+            <div class="t-foot" style="margin-top:3px; color:var(--lg-text-2);">仅用于顶栏工具组、搜索栏、滑动分段、主次行动钮、悬浮提示与确认弹窗。行高锁死 40px / 48px，独立按钮间距 ≥ 12px。</div>
+          </div>
+          <span class="pill-mini pill-ok">WXSS 实现</span>
+        </div>
+        <div class="spec-row" style="align-items:flex-start;">
+          <div style="flex:1; min-width:0;">
+            <div class="t-label">内容阅读层（素白实体面板）</div>
+            <div class="t-foot" style="margin-top:3px; color:var(--lg-text-2);">此刻课表卡、今日时间轴、周课表网格、校园四格与资讯列表严禁叠玻璃；以 20px / 16px 同心圆角承托高频读字。</div>
+          </div>
+          <span class="pill-mini pill-ok">纯白实体</span>
+        </div>
+        <div class="spec-row" style="align-items:flex-start;">
+          <div style="flex:1; min-width:0;">
+            <div class="t-label">不强行照搬 WebGL2 着色器</div>
+            <div class="t-foot" style="margin-top:3px; color:var(--lg-text-2);">原技能组件面向 React 19 + Tailwind v4 + WebGL2 DOM 实时抓帧；小程序无此运行环境，本案按苹果跨平台准则用 WXSS 磨砂 + 镜面高光 + 实体回退落地。</div>
+          </div>
+          <span class="pill-mini pill-warn">平台转译</span>
+        </div>
+      </section>
+
+      <!-- 二、动词到小程序构件映射 -->
+      <div class="sec-head"><h2 class="sec-title t-label">二、交互动词映射（一动词一构件）</h2></div>
+      <section class="panel spec-grid">
+        <div class="spec-row">
+          <div><div class="t-label">Share · 工具组</div><div class="t-foot" style="color:var(--lg-text-2);">首页壁纸/导入、课表周次步进与设置</div></div>
+          <span class="t-foot-b num" style="color:var(--lg-text-2);">40px 胶囊</span>
+        </div>
+        <div class="spec-row">
+          <div><div class="t-label">Find · 搜索直达</div><div class="t-foot" style="color:var(--lg-text-2);">首页搜索栏，聚焦才展开 4 枚图层芽点</div></div>
+          <span class="t-foot-b num" style="color:var(--lg-text-2);">48px 胶囊</span>
+        </div>
+        <div class="spec-row">
+          <div><div class="t-label">Travel · 透镜分段</div><div class="t-foot" style="color:var(--lg-text-2);">周课表/每日安排、专注 25/45/60 分钟</div></div>
+          <span class="t-foot-b num" style="color:var(--lg-text-2);">40px 滑轨</span>
+        </div>
+        <div class="spec-row">
+          <div><div class="t-label">Press / Merge · 主次动作</div><div class="t-foot" style="color:var(--lg-text-2);">单屏至多 1 枚红染主钮，调课提交支持液滴融合</div></div>
+          <span class="t-foot-b num" style="color:var(--lg-text-2);">48px / 40px</span>
+        </div>
+        <div class="spec-row">
+          <div><div class="t-label">Arrive / Rise · 反馈与弹窗</div><div class="t-foot" style="color:var(--lg-text-2);">可撤销走磨砂浮条，不可撤销走 Apple Alert</div></div>
+          <span class="t-foot-b num" style="color:var(--lg-text-2);">浮条 / 28px</span>
+        </div>
+      </section>
+
+      <!-- 三、微信小程序三档运行降级 -->
+      <div class="sec-head"><h2 class="sec-title t-label">三、三档渐进降级效果</h2></div>
+      <section class="panel spec-grid">
+        <div class="tier-box" style="background:linear-gradient(120deg, rgba(196,28,35,0.10), rgba(47,95,158,0.10));">
+          <div>
+            <div class="t-label">1. iOS 微信默认态</div>
+            <div class="t-foot" style="color:var(--lg-text-2);">22px 磨砂 + 1.45 饱和 + 镜面顶边</div>
+          </div>
+          <div class="glass-btn glass-btn-md glass-btn-clear">磨砂玻璃</div>
+        </div>
+        <div class="tier-box" style="background:var(--lg-canvas);">
+          <div>
+            <div class="t-label">2. 低端 Android / 减少透明度</div>
+            <div class="t-foot" style="color:var(--lg-text-2);">纯白实体面 + 清晰细边，零模糊开销</div>
+          </div>
+          <div style="height:40px; padding:0 16px; border-radius:999px; background:#ffffff; border:1px solid rgba(29,29,31,0.14); color:var(--lg-text); font-size:14px; font-weight:600; display:inline-flex; align-items:center;">实体回退</div>
+        </div>
+        <div class="tier-box" style="background:var(--lg-canvas);">
+          <div>
+            <div class="t-label">3. 减少动态效果</div>
+            <div class="t-foot" style="color:var(--lg-text-2);">prefers-reduced-motion 置 0s 直切</div>
+          </div>
+          <span class="pill-mini pill-ok">0s 直切</span>
+        </div>
+      </section>
+
+      <!-- 四、WCAG 2.1 AA 对比度实测护栏 -->
+      <div class="sec-head"><h2 class="sec-title t-label">四、色彩对比度实测（全项 ≥ 4.5:1 AA）</h2></div>
+      <section class="panel spec-grid">
+        <div class="spec-row">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <span class="swatch" style="background:#1d1d1f;"></span>
+            <div><div class="t-label">主正文 #1d1d1f</div><div class="t-foot num" style="color:var(--lg-text-2);">白底 16.83:1 · 灰底 15.46:1</div></div>
+          </div>
+          <span class="pill-mini pill-ok">AAA</span>
+        </div>
+        <div class="spec-row">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <span class="swatch" style="background:#6e6e73;"></span>
+            <div><div class="t-label">次级与页脚 #6e6e73</div><div class="t-foot num" style="color:var(--lg-text-2);">白底 5.07:1 · 灰底 4.66:1</div></div>
+          </div>
+          <span class="pill-mini pill-ok">AA</span>
+        </div>
+        <div class="spec-row">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <span class="swatch" style="background:#c41c23;"></span>
+            <div><div class="t-label">岭南红染色玻璃 #c41c23</div><div class="t-foot num" style="color:var(--lg-text-2);">白字 5.94:1 · 浅红底 5.27:1</div></div>
+          </div>
+          <span class="pill-mini pill-ok">AA</span>
+        </div>
+        <div class="spec-row">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <span class="swatch" style="background:#7a5600;"></span>
+            <div><div class="t-label">AI 核验棕金 #7a5600</div><div class="t-foot num" style="color:var(--lg-text-2);">浅金底 6.16:1 · 白底 6.65:1</div></div>
+          </div>
+          <span class="pill-mini pill-ok">AA</span>
+        </div>
+      </section>
+
+      <!-- 五、深色模式预留预览（供决策） -->
+      <div class="sec-head"><h2 class="sec-title t-label">五、深色模式玻璃预览（可选第二批）</h2></div>
+      <section class="dark-stage">
+        <div class="dark-glass-bar">
+          <span class="t-label-reg" style="color:var(--lg-dark-text-2);">搜课表、问部门或贴调课通知</span>
+          <span class="t-foot-b" style="color:var(--lg-dark-brand);">直达</span>
+        </div>
+        <div class="dark-panel">
+          <div>
+            <div class="t-label" style="color:var(--lg-dark-text);">移动应用开发实训</div>
+            <div class="t-foot num" style="margin-top:2px; color:var(--lg-dark-text-2);">10:10 – 11:45 · 博雅楼 402</div>
+          </div>
+          <span class="t-foot-b num" style="color:var(--lg-dark-brand);">下一节</span>
+        </div>
+      </section>
+
+      <p class="footer-note t-foot">注：本设计图与既有 apple.com 0px 平面方案（36ca4f1）存在圆角、投影与动效差异，须经负责人拍板后再同步更新 miniprogram 与 tests/apple-craft-ui.test.cjs。</p>
+    </div>
+  </main>
+</body>
+</html>

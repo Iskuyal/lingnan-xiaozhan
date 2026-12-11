@@ -1,11 +1,15 @@
-/* 专注计时页（docs/design/apple-typography-motion-2026-12 / 03 屏 B）：0px 纯白平面 + 44/48 读数 + 980px 双胶囊 + 零阴影。 */
+/* 专注计时页（docs/design/liquid-glass-2026-12 / 03 屏 B）：柔光表盘舞台 + 40px 玻璃透镜 + 48px 双玻璃控制 + Arrive 撤销浮条。 */
 .focus-page { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
 .focus-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--gap, 12px); }
 .focus-plane {
   width: 100%;
-  padding: 16px;
-  border-radius: var(--r-card, 0px);
-  background: var(--surface, #ffffff);
+  padding: 20px 16px 16px;
+  border: 1px solid var(--panel-edge, rgba(29, 29, 31, 0.06));
+  border-radius: var(--r-card, 20px);
+  background:
+    radial-gradient(240px 180px at 50% 28%, rgba(196, 28, 35, 0.08), rgba(196, 28, 35, 0) 70%),
+    radial-gradient(240px 160px at 50% 82%, rgba(20, 107, 94, 0.06), rgba(20, 107, 94, 0) 72%),
+    var(--surface, #ffffff);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -15,21 +19,21 @@
 .focus-topic { font-size: 17px; font-weight: 600; color: var(--text, #1d1d1f); line-height: 21px; letter-spacing: -0.16px; }
 .focus-topic-sub { margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--text-2, #6e6e73); line-height: 18px; letter-spacing: -0.08px; }
 
-/* 4px 精密细环表盘，零投影，44/48 Regular 400 读数 */
+/* 5px 精密细环表盘 + 44/48 Regular 400 读数 */
 .focus-ring-outer {
-  margin: 14px 0;
-  width: 224px;
-  height: 224px;
+  margin: 16px 0;
+  width: 216px;
+  height: 216px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .focus-ring-inner {
-  width: 216px;
-  height: 216px;
+  width: 206px;
+  height: 206px;
   border-radius: 50%;
-  background: var(--surface-alt, #fafafc);
+  background: var(--surface, #ffffff);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -47,18 +51,22 @@
 }
 .focus-ring-sub { margin-top: 6px; font-size: 12px; font-weight: 400; line-height: 16px; letter-spacing: -0.12px; color: var(--text-2, #6e6e73); }
 
-/* 原生分段预设器：8px 槽 + 5px 滑块，零投影 */
+/* Travel · 40px 全圆角玻璃滑槽 + 高光透镜滑块 */
 .focus-seg {
   width: 100%;
+  height: 40px;
   display: flex;
+  align-items: center;
   padding: 3px;
-  border-radius: var(--r-md, 8px);
-  background: var(--fill, #e8e8ed);
+  border-radius: var(--r-pill, 999px);
+  background: var(--glass-track, rgba(118, 118, 128, 0.12));
+  box-shadow: var(--glass-track-shadow, inset 0 1px 2px rgba(29, 29, 31, 0.07), inset 0 -0.5px 0 rgba(255, 255, 255, 0.72));
 }
 .focus-seg-item {
   flex: 1;
-  min-height: 34px;
-  border-radius: var(--r-sm, 5px);
+  height: 34px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid transparent;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -66,25 +74,31 @@
   font-weight: 400;
   line-height: 18px;
   color: var(--text-2, #6e6e73);
-  transition: background-color var(--t-color, 0.32s cubic-bezier(0.4, 0, 0.6, 1)), color var(--t-color, 0.32s cubic-bezier(0.4, 0, 0.6, 1));
+  transition: background-color var(--t-color, 0.38s cubic-bezier(0.2, 0.8, 0.2, 1)), color var(--t-color, 0.38s cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 .focus-seg-on {
-  background: var(--surface, #ffffff);
+  background: var(--glass-bg-strong, linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.80) 100%));
+  border-color: var(--glass-edge, rgba(255, 255, 255, 0.92));
+  box-shadow: var(--glass-lens-shadow, inset 0 1px 0 #ffffff, inset 0 -0.5px 0 rgba(29, 29, 31, 0.06), 0 2px 8px rgba(15, 23, 42, 0.11), 0 0.5px 1.5px rgba(15, 23, 42, 0.08));
   color: var(--text, #1d1d1f);
   font-weight: 600;
 }
 
-/* 等比 1fr 1fr 双胶囊控制行 */
+/* 等比 1fr 1fr 48px 双玻璃控制行（间距 12px） */
 .focus-ctrl-pair {
   margin-top: 12px;
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--gap, 12px);
 }
-.focus-btn-half, .focus-btn-main { width: 100%; }
-.focus-btn-text {
-  margin-top: 12px;
+.focus-btn-half,
+.focus-btn-main,
+button.focus-btn-half:not([size='mini']),
+button.focus-btn-main:not([size='mini']) { width: 100%; margin: 0; }
+.focus-btn-text,
+button.focus-btn-text:not([size='mini']) {
+  margin: 12px 0 0;
   width: 100%;
   min-height: 36px;
   color: var(--brand, #c41c23);
@@ -97,11 +111,12 @@
   justify-content: center;
 }
 
-/* 单行三列 0px 统计条 */
+/* 素白 20px 三栏统计条 */
 .focus-stats {
   width: 100%;
   padding: 14px 4px;
-  border-radius: var(--r-card, 0px);
+  border: 1px solid var(--panel-edge, rgba(29, 29, 31, 0.06));
+  border-radius: var(--r-card, 20px);
   background: var(--surface, #ffffff);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -128,7 +143,7 @@
 .focus-links { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; }
 
 @media (max-width: 340px) {
-  .focus-ring-outer { width: 200px; height: 200px; }
-  .focus-ring-inner { width: 192px; height: 192px; }
+  .focus-ring-outer { width: 196px; height: 196px; }
+  .focus-ring-inner { width: 186px; height: 186px; }
   .focus-ring-clock { font-size: 36px; line-height: 40px; }
 }

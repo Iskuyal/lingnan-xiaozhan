@@ -6,7 +6,7 @@
         <view class="focus-topic-sub">{{boundLabel !== '' ? ('已关联本周计划段 · ' + durationMinutes + ' 分钟') : '纯本机计时，结束后可记录专注时长'}}</view>
       </view>
 
-      <!-- 精密细环表盘：4px 窄弧 + 零投影 + Regular 400 清晰读数 -->
+      <!-- 精密细环表盘：5px 窄弧 + Regular 400 清晰读数 -->
       <view class="focus-ring-outer" style="background: conic-gradient(#c41c23 0deg {{ringDeg}}deg, #e8e8ed {{ringDeg}}deg 360deg);">
         <view class="focus-ring-inner">
           <text class="focus-ring-state">{{finished ? '已完成' : (running ? '专注中' : '准备开始')}}</text>
@@ -15,7 +15,7 @@
         </view>
       </view>
 
-      <!-- 原生分段器预设时长 -->
+      <!-- Travel · 40px 液态玻璃透镜时长预设 -->
       <view class="focus-seg" role="radiogroup" aria-label="时长预设">
         <view
           wx:for="{{presets}}"
@@ -27,7 +27,7 @@
         >{{item}} 分钟</view>
       </view>
 
-      <!-- 980px 实心与描边双胶囊控制行 -->
+      <!-- Press · 48px 同高双玻璃控制行（间距 12px） -->
       <view class="focus-ctrl-pair">
         <button id="focus-reset" class="u2-btn u2-btn-secondary focus-btn-half" hover-class="pressed" bindtap="onReset">重置</button>
         <button id="focus-toggle" class="u2-btn u2-btn-primary focus-btn-main" hover-class="pressed" bindtap="onToggleRun">
@@ -40,7 +40,7 @@
       </button>
     </view>
 
-    <!-- 单张发丝线分组统计条，取代三枚孤立 KPI 块 -->
+    <!-- 素白 20px 三栏统计条 -->
     <view class="focus-stats">
       <view class="focus-stat-cell">
         <view class="focus-stat-num u2-num">{{todayMinutes}}</view>
@@ -54,6 +54,16 @@
         <view class="focus-stat-num u2-num">{{planProgressText}}</view>
         <view class="focus-stat-cap">计划已打卡</view>
       </view>
+    </view>
+
+    <!-- Arrive · 非阻断悬浮磨砂撤销提示胶囊 -->
+    <view wx:if="{{focusToast !== null}}" id="focus-toast" class="lg-toast" role="status" aria-label="专注记录完成提示">
+      <view class="lg-toast-ic">✓</view>
+      <view class="lg-toast-main">
+        <view class="lg-toast-title">{{focusToast.title}}</view>
+        <view class="lg-toast-sub">{{focusToast.sub}}</view>
+      </view>
+      <view id="focus-toast-undo" class="lg-toast-action" hover-class="pressed" bindtap="onUndoFocusToast">撤销</view>
     </view>
 
     <view class="focus-links">

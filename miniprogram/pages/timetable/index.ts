@@ -469,6 +469,7 @@ Page({
     noticeResult: null as NoticeResult | null,
     noticeRetried: false,
     noticeApplying: false,
+    deleteDialog: null as { id: string; name: string } | null,
   },
   today: '',
   clockMinutes: 0,
@@ -883,7 +884,22 @@ Page({
   removeSheetCourse() {
     const course = this.data.sheetCourse;
     if (course === null) return;
-    this.confirmRemove(course.id, course.name);
+    this.setData({ deleteDialog: { id: course.id, name: course.name } });
+  },
+  cancelDeleteDialog() {
+    this.setData({ deleteDialog: null });
+  },
+  confirmDeleteDialog() {
+    const dialog = this.data.deleteDialog;
+    if (dialog === null) return;
+    this.setData({ deleteDialog: null });
+    return deleteCourse(dialog.id)
+      .then(() => {
+        wx.showToast({ title: '已删除', icon: 'success' });
+        this.setData({ sheetOpen: false, sheetCourse: null, sheetMembers: [] });
+        return this.load();
+      })
+      .catch((error) => wx.showToast({ title: messageOf(error), icon: 'none' }));
   },
   removeCourse(event: DatasetEvent) {
     const id = event.currentTarget.dataset.id;

@@ -849,6 +849,7 @@ test('贴通知：模板按设计图 09 摆出粘贴框、金色提案卡、勾�
   }
   assert.match(wxss, /\.tt2-proposal \{[^}]*border:\s*1px solid #e7d3a0[^}]*border-radius:\s*14px/u);
   assert.match(wxss, /\.tt2-quote \{[^}]*border-left:\s*2px solid #e7d3a0/u);
-  assert.match(wxss, /\.tt2-toast \{[^}]*background:\s*#2b2422/u);
-  assert.match(wxss, /\.tt2-toast-undo \{[^}]*color:\s*#f2c96b/u);
+  // Arrive 液态玻璃磨砂撤销浮条 + 岭南红「撤销」胶囊（docs/design/liquid-glass-2026-12 / 04 屏定稿）
+  assert.match(wxss, /\.tt2-toast \{[^}]*border-radius:\s*var\(--r-pill,\s*999px\)[^}]*backdrop-filter:\s*blur\(var\(--glass-blur-sheet,\s*30px\)\)/u);
+  assert.match(wxss, /\.tt2-toast-undo \{[^}]*color:\s*var\(--brand,\s*#c41c23\)/u);
 });

@@ -1,36 +1,38 @@
 @import "../../ui/timetable/page.wxss";
 
-/* 课表主入口升级（docs/design/apple-typography-motion-2026-12 / 02 屏 A）：0px 平面网格、12px 韵律与三档字重。 */
+/* 课表主入口（docs/design/liquid-glass-2026-12 / 02 屏 A + 04 屏）：双 40px 玻璃组 + 素白 20px 网格 + Merge 融合按钮。 */
 .tt2-nav-step {
-  width: 34px;
-  height: 40px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-2, #6e6e73);
-  font-size: 21px;
-  font-weight: 400;
-  line-height: 25px;
+  color: var(--text, #1d1d1f);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 21px;
   flex: none;
 }
 .tt2-circle-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--surface, #ffffff);
+  min-width: 38px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: var(--r-pill, 999px);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  transition: background-color var(--t-color, 0.32s cubic-bezier(0.4, 0, 0.6, 1)), opacity var(--t-opacity, 0.4s cubic-bezier(0.4, 0, 0.6, 1));
+  transition: background-color var(--t-color, 0.38s cubic-bezier(0.2, 0.8, 0.2, 1)), opacity var(--t-opacity, 0.25s cubic-bezier(0.23, 1, 0.32, 1));
 }
 .tt2-circle-img { width: 18px; height: 18px; display: block; }
 .tt2-expand-link { min-height: 36px; font-weight: 600; }
 
 .tt2-demo-banner {
   margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: var(--r-card, 0px);
+  padding: 10px 14px;
+  border-radius: var(--r-md, 12px);
   background: var(--ai-soft, #fbf6e8);
   color: var(--ai, #7a5600);
   font-size: 12px;
@@ -44,22 +46,51 @@
 }
 .tt2-demo-exit {
   flex: none;
-  padding: 8px 15px;
-  border: 1px solid var(--brand, #c41c23);
-  border-radius: var(--r-pill, 980px);
-  background: transparent;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.92));
+  border-radius: var(--r-pill, 999px);
+  background: var(--glass-bg, linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 100%));
   color: var(--brand, #c41c23);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 18px;
   display: inline-flex;
   align-items: center;
 }
 .tt2-btn-demo {
-  border: 1px solid var(--success, #146b5e);
-  background: transparent;
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.92));
+  background: var(--glass-bg, linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 100%));
+  box-shadow: var(--glass-shadow, inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -0.5px 0 rgba(29, 29, 31, 0.08), 0 3px 12px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.06));
   color: var(--success, #146b5e);
 }
+
+/* Merge · 调课提交液滴融合按钮（待机态主胶囊 + 右侧 8px 独立箭头圆滴） */
+.tt2-merge-wrap {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tt2-merge-body { flex: 1; }
+.tt2-merge-orb {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--glass-tinted-bg, linear-gradient(180deg, rgba(214, 42, 49, 0.92) 0%, rgba(186, 22, 29, 0.96) 100%));
+  border: 1px solid var(--glass-tinted-rim, rgba(255, 210, 212, 0.44));
+  box-shadow: var(--glass-tinted-shadow, inset 0 1px 0.5px rgba(255, 255, 255, 0.48), inset 0 -1px 1px rgba(105, 10, 14, 0.24), 0 6px 18px rgba(196, 28, 35, 0.24), 0 1px 3px rgba(140, 22, 20, 0.18));
+  color: var(--surface, #ffffff);
+  font-size: 17px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  transition: opacity var(--t-opacity, 0.25s cubic-bezier(0.23, 1, 0.32, 1));
+}
+.tt2-merge-orb.disabled { opacity: 0.48; }
+.tt2-notice-secondary { margin-top: 10px; }
 
 .tt2-tools-sec {
   margin: 12px 4px 8px;
@@ -70,7 +101,8 @@
   color: var(--text-2, #6e6e73);
 }
 .tt2-tools-group {
-  border-radius: var(--r-card, 0px);
+  border: 1px solid var(--panel-edge, rgba(29, 29, 31, 0.06));
+  border-radius: var(--r-card, 20px);
   background: var(--surface, #ffffff);
   overflow: hidden;
 }
@@ -84,15 +116,15 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  transition: background-color var(--t-press, 0.02s cubic-bezier(0.4, 0, 0.6, 1));
+  transition: background-color var(--t-press, 0.08s cubic-bezier(0.23, 1, 0.32, 1));
 }
 .tt2-tool-row + .tt2-tool-row {
   border-top: 1px solid var(--divider, #e8e8ed);
 }
 .tt2-tool-ic {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-md, 8px);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm, 8px);
   background: var(--canvas, #f5f5f7);
   display: flex;
   align-items: center;

@@ -1,0 +1,104 @@
+/*
+ * 岭南小栈 · Liquid Glass 控件层与交互动词重设计令牌（2026-12-11 待评审）
+ *
+ * 依据：
+ *   1. bilalgursen/liquid-glass 技能（双层纪律：素面面板承托内容，液态玻璃仅落控件层；
+ *      同行控件严格统一 40px / 48px；独立玻璃按钮间距 >= 8px；关联工具归入 GlassButtonGroup；
+ *      动作动词一对一映射 Press / Merge / Travel / Share / Find / Rise / Arrive / Drag）。
+ *   2. Apple HIG Liquid Glass（Regular 常规磨砂用于高频读字控件，Clear 仅用于视觉丰富底面，
+ *      单屏最多 1 枚主色染色玻璃主按钮，严格响应减少透明度与减少动态效果）。
+ *   3. 微信小程序原生落地与 WCAG 2.1 AA 无障碍护栏（全部可读文字对比度 >= 4.5:1，零 < 12px 字号，
+ *      保留岭南红 #c41c23 品牌色与原生微信顶栏胶囊/底栏，Android/低端机提供纯白高对比实体降级）。
+ */
+:root {
+  /* 字体栈：延续 SF Pro Display（>=21px）与 SF Pro Text（<21px）+ PingFang SC */
+  --lg-font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --lg-font-text: "SF Pro Text", "SF Pro Icons", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  /* 内容层：素面画布与实体白面板（严禁在内容卡片上叠玻璃） */
+  --lg-canvas: #f5f5f7;
+  --lg-surface: #ffffff;
+  --lg-surface-alt: #fafafc;
+  --lg-fill: #e8e8ed;
+  --lg-divider: rgba(29, 29, 31, 0.08);
+  --lg-panel-edge: rgba(29, 29, 31, 0.06);
+
+  /* 浅色字阶（全部经脚本实测通过 WCAG 2.1 AA >= 4.5:1） */
+  --lg-text: #1d1d1f;         /* 16.83:1 on #fff / 15.46:1 on #f5f5f7 */
+  --lg-text-2: #6e6e73;       /* 5.07:1 on #fff / 4.66:1 on #f5f5f7 */
+  --lg-text-3: #6e6e73;       /* 浅色可读小字守住 AA 4.66:1 门禁 */
+  --lg-icon-muted: #86868b;   /* 仅作非关键右箭头与装饰线 */
+
+  /* 品牌岭南红与语义色（单屏仅 1 处染色玻璃主按钮，棕金严格仅用于 AI 核验与待确认） */
+  --lg-brand: #c41c23;        /* 5.94:1 on #fff / #fff on #c41c23 */
+  --lg-brand-deep: #9c141a;
+  --lg-brand-soft: #fceef0;   /* 5.27:1 with #c41c23 */
+  --lg-ai: #7a5600;           /* 6.16:1 on #fbf6e8 / 6.65:1 on #fff */
+  --lg-ai-soft: #fbf6e8;
+  --lg-success: #146b5e;      /* 6.37:1 on #fff / 5.73:1 on #ebf5f2 */
+  --lg-success-soft: #ebf5f2;
+  --lg-warn: #8c4600;         /* 6.36:1 on #fdf2e6 */
+  --lg-warn-soft: #fdf2e6;
+  --lg-accent-orange: #f56300; /* 仅作 6px 微面积状态点 */
+  --lg-accent-green: #03a10e;  /* 仅作 6px 微面积状态点 */
+
+  /* 控件层：液态玻璃材质令牌（WXSS 使用 backdrop-filter + 高光描边 + 低端机实体回退） */
+  --lg-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 100%);
+  --lg-glass-bg-strong: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.80) 100%);
+  --lg-glass-bg-solid: #ffffff;
+  --lg-glass-rim: rgba(255, 255, 255, 0.92);
+  --lg-glass-outer-stroke: rgba(29, 29, 31, 0.08);
+  --lg-glass-blur: 22px;
+  --lg-glass-blur-sheet: 30px;
+  --lg-glass-sat: 1.45;
+  --lg-glass-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -0.5px 0 rgba(29, 29, 31, 0.08), 0 3px 12px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.06);
+  --lg-glass-lens-shadow: inset 0 1px 0 #ffffff, inset 0 -0.5px 0 rgba(29, 29, 31, 0.06), 0 2px 8px rgba(15, 23, 42, 0.11), 0 0.5px 1.5px rgba(15, 23, 42, 0.08);
+  --lg-glass-sheet-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 18px 44px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+
+  /* 染色玻璃主按钮（岭南红 tinted glass：唯一主强调） */
+  --lg-tinted-brand-bg: linear-gradient(180deg, rgba(214, 42, 49, 0.92) 0%, rgba(186, 22, 29, 0.96) 100%);
+  --lg-tinted-brand-rim: rgba(255, 210, 212, 0.44);
+  --lg-tinted-brand-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.48), inset 0 -1px 1px rgba(105, 10, 14, 0.24), 0 6px 18px rgba(196, 28, 35, 0.24), 0 1px 3px rgba(140, 22, 20, 0.18);
+
+  /* 同心圆角体系：内容面 20px / 16px，微件 8px，玻璃控件 999px，浮层弹窗 28px */
+  --lg-r-panel: 20px;
+  --lg-r-tile: 16px;
+  --lg-r-sm: 8px;
+  --lg-r-pill: 999px;
+  --lg-r-dialog: 28px;
+
+  /* 间距与严格控件行高（liquid-glass layout 规则：同行同高 40px / 48px，独立按钮间距 >= 8px） */
+  --lg-gap: 12px;
+  --lg-ctrl-gap: 12px;
+  --lg-row-md: 40px;
+  --lg-row-lg: 48px;
+
+  /* 动效曲线：默认柔和液态阻尼 + quick 迅速切换 + 减少动态降级 */
+  --lg-t-glass: 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lg-t-quick: 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+  --lg-t-press: 0.08s cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* 深色模式预览映射（供拍板参考） */
+  --lg-dark-canvas: #0b0b0e;
+  --lg-dark-surface: #161618;
+  --lg-dark-text: #f5f5f7;    /* 16.60:1 on #161618 */
+  --lg-dark-text-2: #a1a1a8;  /* 7.04:1 on #161618 */
+  --lg-dark-brand: #ff5a60;   /* 5.92:1 on #161618 */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --lg-t-glass: 0s;
+    --lg-t-quick: 0s;
+    --lg-t-press: 0s;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --lg-glass-bg: #ffffff;
+    --lg-glass-bg-strong: #ffffff;
+    --lg-glass-blur: 0px;
+    --lg-glass-blur-sheet: 0px;
+  }
+}

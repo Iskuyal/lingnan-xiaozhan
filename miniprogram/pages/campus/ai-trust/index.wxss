@@ -1,9 +1,10 @@
-/* 校园 AI 服务透明度与用量（docs/design/apple-typography-motion-2026-12）：0px 纯白平面 + 400/600/700 排印。 */
+/* 校园 AI 服务透明度与用量（docs/design/liquid-glass-2026-12）：素白 20px 同心面板 + 400/600/700 排印。 */
 .page-head { padding: 0 4px 12px; }
 
 .hero-cost {
   padding: 16px;
-  border-radius: var(--r-card, 0px);
+  border: 1px solid var(--panel-edge, rgba(29, 29, 31, 0.06));
+  border-radius: var(--r-card, 20px);
   background: var(--surface, #ffffff);
   color: var(--text, #1d1d1f);
 }
@@ -11,7 +12,7 @@
 .hero-cost-title { font-size: 14px; font-weight: 600; line-height: 18px; color: var(--text-2, #6e6e73); }
 .cost-pill {
   padding: 2px 8px;
-  border-radius: var(--r-sm, 5px);
+  border-radius: var(--r-sm, 8px);
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
@@ -34,11 +35,11 @@
 .meter {
   margin-top: 12px;
   height: 8px;
-  border-radius: var(--r-pill, 980px);
+  border-radius: var(--r-pill, 999px);
   background: var(--fill, #e8e8ed);
   overflow: hidden;
 }
-.meter-fill { display: block; height: 100%; min-width: 4px; background: var(--success, #146b5e); border-radius: var(--r-pill, 980px); }
+.meter-fill { display: block; height: 100%; min-width: 4px; background: var(--success, #146b5e); border-radius: var(--r-pill, 999px); }
 .hero-cost-legend {
   margin-top: 10px;
   display: flex;
@@ -53,9 +54,10 @@
   flex-wrap: wrap;
 }
 
-/* 本月汇总：0px 纯白分组键值列表 */
+/* 本月汇总：20px 同心素白分组键值列表 */
 .kpi-grid {
-  border-radius: var(--r-card, 0px);
+  border: 1px solid var(--panel-edge, rgba(29, 29, 31, 0.06));
+  border-radius: var(--r-card, 20px);
   background: var(--surface, #ffffff);
   overflow: hidden;
 }
@@ -84,8 +86,10 @@
 .ai-trust-button { margin-top: 12px; }
 .ai-trust-error { margin-top: 6px; font-size: 14px; font-weight: 400; line-height: 18px; }
 .ai-trust-back-wrap { margin-top: 8px; }
-.ai-trust-back {
+.ai-trust-back,
+button.ai-trust-back:not([size='mini']) {
   width: 100%;
+  margin: 0;
   min-height: 44px;
   color: var(--brand, #c41c23);
   font-size: 14px;

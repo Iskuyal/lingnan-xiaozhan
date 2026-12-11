@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>04 交互动词与浮层 · 调课核对与弹窗规范</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">待评审 · 04 交互动词 · Merge 异步融合 / Arrive 撤销浮条 / Rise 弹窗 / Drag 滑块</div>
+
+  <!-- 模块 1：Merge (GlassActionButton) + Arrive (GlassToaster) -->
+  <div class="state-sep">
+    <span>动词 1 · Merge 与 Arrive（调课提案确认写入）</span>
+    <small>pages/timetable/index 助手浮层</small>
+  </div>
+  <section class="screen">
+    <div class="page">
+      <!-- 素白 AI 提案核对卡：棕金标签仅用于 AI 核验与待确认，正文不叠玻璃 -->
+      <section class="panel" style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="t-nav">识别到 2 处调课变更</span>
+          <span class="tag-ai"><span class="dot" style="background:var(--lg-ai);"></span>AI 提案 · 待确认</span>
+        </div>
+
+        <div style="padding:12px; border-radius:14px; background:var(--lg-canvas); display:flex; align-items:flex-start; gap:10px;">
+          <div style="width:22px; height:22px; margin-top:1px; border-radius:50%; background:var(--lg-brand); color:#fff; display:flex; align-items:center; justify-content:center; flex:none;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div class="t-label">移动应用开发实训</div>
+            <div class="t-foot num" style="margin-top:3px; color:var(--lg-text-2);">仅第 14 周生效 · 其他周次保持原样</div>
+            <div class="t-foot num" style="margin-top:4px; color:var(--lg-text);">周四 3–4 节 → 周五 5–6 节 · 博雅楼 A302</div>
+          </div>
+        </div>
+
+        <!-- 待机态：Merge 动词（主按钮 + 右侧 8px 独立玻璃箭头液滴，单屏仅 1 枚） -->
+        <div>
+          <div class="t-foot" style="margin-bottom:6px; color:var(--lg-text-2);">待机态（箭头液滴分离，按下后向主胶囊靠拢融合）</div>
+          <div class="action-droplet-wrap">
+            <div class="action-droplet-body">应用 2 处变更</div>
+            <div class="action-droplet-orb" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- 完成态：液滴融为一体显示结果，不再二次弹窗打断 -->
+        <div>
+          <div class="t-foot" style="margin-bottom:6px; color:var(--lg-text-2);">写入完成态（液滴融合为单一体并切为完成绿）</div>
+          <div class="action-droplet-merged">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+            <span>已保存 2 处变更</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Arrive 动词：可撤销操作改用磨砂浮条，10 秒内随时一键还原 -->
+      <div class="glass-toast" role="status">
+        <div class="glass-toast-ic">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+        </div>
+        <div class="glass-toast-main">
+          <div class="t-label">已更新第 14 周课表</div>
+          <div class="t-foot" style="color:var(--lg-text-2);">10 秒内可一键撤销并恢复原安排</div>
+        </div>
+        <div class="glass-toast-action">撤销</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 模块 2：Rise (GlassDialog) —— 严格按 Apple Alert 规范 -->
+  <div class="state-sep">
+    <span>动词 2 · Rise 磨砂弹窗（仅用于不可撤销动作）</span>
+    <small>Cancel 在前 · 主动词在后</small>
+  </div>
+  <section class="screen plain-bg">
+    <div class="page">
+      <div class="dialog-stage">
+        <div class="dialog-backdrop-cards" aria-hidden="true">
+          <div class="dialog-bg-chip" style="--c:#2f5f9e;"><strong>高等数学</strong><br>博雅楼 C203</div>
+          <div class="dialog-bg-chip" style="--c:#1f7fa8;"><strong>移动应用开发</strong><br>博雅楼 402</div>
+          <div class="dialog-bg-chip" style="--c:#6a5aa8;"><strong>数据结构</strong><br>实训楼 B305</div>
+          <div class="dialog-bg-chip" style="--c:#147a70;"><strong>大学英语</strong><br>思源楼 A108</div>
+        </div>
+        <div class="dialog-dim" aria-hidden="true"></div>
+
+        <!-- 严格遵守 liquid-glass SKILL.md 弹窗纪律：标题 <= 2 行、不写「确定/取消」以外模糊词、用户主动删课主按钮用 solid -->
+        <div class="glass-dialog" role="alertdialog" aria-labelledby="dlg-title">
+          <h2 id="dlg-title" class="glass-dialog-title t-nav">删除「移动应用开发实训」？</h2>
+          <p class="glass-dialog-desc t-label-reg">删除后将从本学期课表移除，不再参与今日提醒与空档计算，且无法自动恢复。</p>
+          <div class="glass-dialog-foot">
+            <div class="glass-btn glass-btn-clear">取消</div>
+            <div class="glass-btn glass-btn-tinted">删除课程</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 模块 3：Drag (GlassSlideToConfirm) —— 高风险整表覆盖待拍板提案 -->
+  <div class="state-sep">
+    <span>动词 3 · Drag 滑动确认（待拍板提案）</span>
+    <small>整表替换 / 结案交接防误触</small>
+  </div>
+  <section class="screen plain-bg">
+    <div class="page">
+      <section class="panel" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <div class="t-nav">即将替换当前 9 门已有课程</div>
+          <div class="t-label-reg" style="margin-top:4px; color:var(--lg-text-2);">已核对 12 门新导入课程。整表替换不可撤销，如需防误触可改用 48px 滑动确认条：</div>
+        </div>
+        <div class="glass-slide" aria-label="右滑确认整表替换导入">
+          <div class="glass-slide-thumb" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+          </div>
+          <div class="glass-slide-label">右滑确认整表替换导入</div>
+        </div>
+        <div class="t-foot" style="color:var(--lg-text-2);">备选方案：若担心微信单手滑动误判，可继续沿用上方 Rise 磨砂确认弹窗。</div>
+      </section>
+    </div>
+  </section>
+</body>
+</html>
