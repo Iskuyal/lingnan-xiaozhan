@@ -14,6 +14,7 @@ export type UiTab = 'today' | 'timetable' | 'study' | 'campus';
 
 export type TimetableIntent =
   | { kind: 'assistant'; text?: string }
+  | { kind: 'notice' }
   | { kind: 'week'; week: number }
   | { kind: 'plan-week'; planDate: string };
 
@@ -75,6 +76,9 @@ export function normalizeIntent(raw: unknown): TimetableIntent | null {
     if (typeof value.text !== 'string') return null;
     const text = value.text.trim().slice(0, INTENT_TEXT_MAX_CHARS);
     return text === '' ? { kind: 'assistant' } : { kind: 'assistant', text };
+  }
+  if (value.kind === 'notice') {
+    return { kind: 'notice' };
   }
   if (value.kind === 'week') {
     const week = value.week;

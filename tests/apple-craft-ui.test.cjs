@@ -278,3 +278,189 @@ test('Liquid Glass 新增交互闭环：专注 Arrive 撤销、首页 Find 聚�
   delete globalThis.Page;
   delete globalThis.wx;
 });
+
+function createMiniProgramHarness() {
+  const store = new Map();
+  const calls = { toast: [], navigateTo: [], switchTab: [], cloud: [] };
+  globalThis.wx = {
+    getStorageSync: (k) => (store.has(k) ? store.get(k) : ''),
+    setStorageSync: (k, v) => { store.set(k, v); },
+    removeStorageSync: (k) => { store.delete(k); },
+    setKeepScreenOn: () => {},
+    showToast: (opts) => { calls.toast.push(opts.title); },
+    showModal: () => {},
+    navigateTo: (opts) => { calls.navigateTo.push(opts.url); },
+    switchTab: (opts) => { calls.switchTab.push(opts.url); if (opts.success) opts.success(); },
+    cloud: {
+      callFunction: (req) => {
+        calls.cloud.push(req);
+        return Promise.resolve({ result: { ok: true, courses: [] } });
+      },
+    },
+  };
+  let captured = null;
+  globalThis.Page = (def) => {
+    captured = {
+      ...def,
+      data: JSON.parse(JSON.stringify(def.data)),
+      setData(patch) { Object.assign(this.data, patch); },
+    };
+  };
+  return {
+    calls,
+    loadFresh(relPath) {
+      const full = path.resolve(relPath);
+      delete require.cache[full];
+      return require(full);
+    },
+    loadPage(relPath) {
+      const full = path.resolve(relPath);
+      delete require.cache[full];
+      captured = null;
+      require(full);
+      return captured;
+    },
+    cleanup() {
+      delete globalThis.Page;
+      delete globalThis.wx;
+    },
+  };
+}
+
+test('专注页回归：完成只出 Arrive 悬浮条不叠原生 toast，防重复入账，切预设清旧浮条', () => {
+  const h = createMiniProgramHarness();
+  try {
+    const focusWxml = fs.readFileSync(path.resolve('miniprogram/pages/study/focus/index.wxml'), 'utf8');
+    assert.match(focusWxml, /id="focus-complete"[^>]*disabled="\{\{finished\}\}"/, '完成后必须禁用 #focus-complete 防止重复点击');
+
+    const focusSvc = h.loadFresh('dist/services/goals/focus.js');
+    const focusPage = h.loadPage('dist/pages/study/focus/index.js');
+    focusPage.onLoad({ today: '2026-12-17' });
+
+    // 0 秒提前完成，仅记 1 分钟
+    focusPage.onCompleteAndCheckIn();
+    assert.equal(h.calls.toast.length, 0, '完成专注已展示 Arrive 悬浮撤销条，不得再叠原生 wx.showToast');
+    const firstToast = focusPage.data.focusToast;
+    assert.ok(firstToast !== null && firstToast.recordId !== '');
+    assert.equal(focusPage.data.todayMinutes, 1);
+
+    // 完成后再次点击必须被忽略，不能因 remainingSeconds=0 补记 45 分钟或覆写 recordId
+    focusPage.onCompleteAndCheckIn();
+    assert.equal(focusSvc.loadFocusHistory().length, 1, '已完成态重复点击不得重复入账');
+    assert.equal(focusPage.data.todayMinutes, 1, '已完成态重复点击不得按满时长追加分钟');
+    assert.equal(focusPage.data.focusToast.recordId, firstToast.recordId, '已完成态重复点击不得覆写撤销目标 recordId');
+
+    // 切换时长预设应清除旧悬浮条并恢复可计时态
+    focusPage.onPickPreset({ currentTarget: { dataset: { minutes: 25 } } });
+    assert.equal(focusPage.data.focusToast, null, '切换预设后应清除旧 Arrive 撤销浮条');
+    assert.equal(focusPage.data.finished, false);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('首页回归：Find 搜索芽点失焦不立即卸载，贴调课通知直达 notice 意图，点选后清空输入', async () => {
+  const h = createMiniProgramHarness();
+  try {
+    const homeWxml = fs.readFileSync(path.resolve('miniprogram/pages/home/index.wxml'), 'utf8');
+    assert.match(homeWxml, /class="lg-layer-pill[\s\S]*?data-layer="\{\{item\.key\}\}"/, '搜索芽点必须透传 data-layer 以区分通知与查课');
+
+    const nav = h.loadFresh('dist/ui/navigation.js');
+    const homePage = h.loadPage('dist/pages/home/index.js');
+
+    homePage.onTriageFocus();
+    homePage.onTriageBlur();
+    assert.equal(homePage.data.triageFocused, true, '空输入失焦后不得同步卸载芽点，须留出 bindtap 触发窗口');
+
+    homePage.setData({ triageText: '周五调课通知' });
+    await homePage.onTriageScenario({ currentTarget: { dataset: { layer: 'notice', target: 'timetable' } } });
+    assert.equal(homePage.data.triageText, '', '点选芽点后必须清空 triageText，避免展开面板残留');
+    assert.equal(homePage.data.triageFocused, false);
+    assert.deepEqual(nav.consumeTimetableIntent(), { kind: 'notice' }, '点「贴调课通知」应写入 notice 意图而非普通 assistant');
+
+    await homePage.onTriageScenario({ currentTarget: { dataset: { layer: 'timetable', target: 'timetable' } } });
+    assert.deepEqual(nav.consumeTimetableIntent(), { kind: 'assistant' });
+
+    // 无点击时失焦延时后应自动收起
+    homePage.onTriageFocus();
+    homePage.onTriageBlur();
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    assert.equal(homePage.data.triageFocused, false, '失焦后未点击芽点应自动收起展开面板');
+    if (typeof homePage.onUnload === 'function') homePage.onUnload();
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('课表页回归：Rise 删除弹窗主体阻断冒泡，且消费 notice 意图直达贴调课通知入口', async () => {
+  const h = createMiniProgramHarness();
+  try {
+    const ttWxml = fs.readFileSync(path.resolve('miniprogram/pages/timetable/index.wxml'), 'utf8');
+    const dialogMatch = ttWxml.match(/<view class="lg-dialog"[^>]*catchtap="([^"]*)"/);
+    assert.ok(dialogMatch !== null && dialogMatch[1].trim() !== '', 'Rise 删除弹窗主体必须绑定非空 catchtap 方法以阻断冒泡');
+
+    const nav = h.loadFresh('dist/ui/navigation.js');
+    const ttPage = h.loadPage('dist/pages/timetable/index.js');
+    assert.equal(typeof ttPage[dialogMatch[1]], 'function', `课表页必须实现 ${dialogMatch[1]} 空方法`);
+
+    await nav.openTimetable({ kind: 'notice' });
+    await ttPage.load();
+    assert.equal(ttPage.data.assistantOpen, true, '消费 notice 意图应打开课表助手层');
+    assert.equal(ttPage.data.noticeOpen, true, '消费 notice 意图应直接展开贴调课通知入口');
+    if (typeof ttPage.onUnload === 'function') ttPage.onUnload();
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('样式回归：禁止非文本色 --icon-muted 用于 .edit2-wk.outside 周次文字', () => {
+  const ttPageWxss = fs.readFileSync(path.resolve('miniprogram/ui/timetable/page.wxss'), 'utf8');
+  const outsideMatch = ttPageWxss.match(/\.edit2-wk\.outside\s*\{([^}]+)\}/);
+  assert.ok(outsideMatch !== null, '应存在 .edit2-wk.outside 规则');
+  assert.equal(outsideMatch[1].includes('--icon-muted'), false, '.edit2-wk.outside 不得将非文本色 --icon-muted 用于文字');
+  assert.equal(outsideMatch[1].includes('#86868b'), false, '.edit2-wk.outside 不得使用低于 AA 对比度的 #86868b');
+});
+
+test('样式回归：全站玻璃样式类均纳入 app.wxss prefers-reduced-transparency 降级', () => {
+
+  const appWxss = fs.readFileSync(path.resolve('miniprogram/app.wxss'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const reduceMatch = appWxss.match(/@media\s*\(\s*prefers-reduced-transparency\s*:\s*reduce\s*\)\s*\{([\s\S]*?\})\s*\}/);
+  assert.ok(reduceMatch !== null, 'app.wxss 必须包含 prefers-reduced-transparency 降级块');
+  const reduceHeader = reduceMatch[1].split('{')[0];
+  const coveredSelectors = new Set(
+    reduceHeader
+      .split(',')
+      .map((s) => s.trim().replace(/\s+/g, ' '))
+      .filter(Boolean),
+  );
+
+  const missing = new Set();
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!entry.name.endsWith('.wxss')) continue;
+      if (path.resolve(full) === path.resolve('miniprogram/app.wxss')) continue;
+      const css = fs.readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const m of css.matchAll(/([^{}@]+)\{([^{}]+)\}/g)) {
+        const body = m[2];
+        if (!/--glass-bg|backdrop-filter/.test(body)) continue;
+        if (/backdrop-filter\s*:\s*none/.test(body)) continue;
+        for (const rawSel of m[1].split(',')) {
+          const sel = rawSel.trim().replace(/\s+/g, ' ');
+          if (!sel) continue;
+          const base = sel.replace(/^button(?=\.)/, '').replace(/:not\(\[size='mini'\]\)/g, '');
+          if (!coveredSelectors.has(sel) && !coveredSelectors.has(base)) {
+            missing.add(`${path.relative(process.cwd(), full)} -> ${base}`);
+          }
+        }
+      }
+    }
+  }
+  walk(path.resolve('miniprogram'));
+  const missingList = [...missing];
+  assert.deepEqual(missingList, [], `以下玻璃样式类未纳入 app.wxss prefers-reduced-transparency 降级：${missingList.join('; ')}`);
+});

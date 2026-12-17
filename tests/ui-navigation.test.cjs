@@ -112,11 +112,15 @@ test('助手意图：先写一次性纸条再切 tab，消费后立刻删除', a
   assert.equal(nav.consumeTimetableIntent(), null, '同一张纸条不能读第二次');
 });
 
-test('助手意图允许只打开不预填', async () => {
+test('助手意图允许只打开不预填，通知意图原样往返', async () => {
   const { nav, storage } = load();
   await nav.openTimetable({ kind: 'assistant' });
   assert.deepEqual(plain(stored(storage).intent), { kind: 'assistant' });
   assert.deepEqual(plain(nav.consumeTimetableIntent()), { kind: 'assistant' });
+
+  await nav.openTimetable({ kind: 'notice' });
+  assert.deepEqual(plain(stored(storage).intent), { kind: 'notice' });
+  assert.deepEqual(plain(nav.consumeTimetableIntent()), { kind: 'notice' });
 });
 
 test('周次与计划日期意图：合法值原样返回，不夹紧', async () => {

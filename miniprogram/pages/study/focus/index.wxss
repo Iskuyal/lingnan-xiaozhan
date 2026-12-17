@@ -110,6 +110,11 @@ button.focus-btn-text:not([size='mini']) {
   align-items: center;
   justify-content: center;
 }
+.focus-btn-text.is-disabled,
+button.focus-btn-text[disabled]:not([size='mini']) {
+  color: var(--text-2, #6e6e73);
+  background: transparent;
+}
 
 /* 素白 20px 三栏统计条 */
 .focus-stats {

@@ -35,8 +35,8 @@
         </button>
       </view>
 
-      <button id="focus-complete" class="focus-btn-text" hover-class="pressed" bindtap="onCompleteAndCheckIn">
-        {{boundBlockId !== '' && !boundAlreadyChecked ? '提前结束并按实际分钟打卡' : '记录本次实际专注时长'}}
+      <button id="focus-complete" class="focus-btn-text {{finished ? 'is-disabled' : ''}}" hover-class="{{finished ? 'none' : 'pressed'}}" disabled="{{finished}}" bindtap="onCompleteAndCheckIn">
+        {{finished ? '本次专注已记录' : (boundBlockId !== '' && !boundAlreadyChecked ? '提前结束并按实际分钟打卡' : '记录本次实际专注时长')}}
       </button>
     </view>
 

@@ -586,6 +586,9 @@ Page({
             this.openAssistant();
             if (intent.text !== undefined && intent.text !== '') this.setData({ assistantInput: intent.text });
             intentNotice = '';
+          } else if (intent.kind === 'notice') {
+            this.openNoticeEntry();
+            intentNotice = '';
           } else if (intent.kind === 'week') {
             if (intent.week >= 1 && intent.week <= options.length) {
               week = intent.week;
@@ -889,6 +892,7 @@ Page({
   cancelDeleteDialog() {
     this.setData({ deleteDialog: null });
   },
+  stopDeleteDialogTap() {},
   confirmDeleteDialog() {
     const dialog = this.data.deleteDialog;
     if (dialog === null) return;

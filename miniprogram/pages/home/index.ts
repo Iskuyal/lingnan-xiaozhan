@@ -13,7 +13,7 @@ import { buildDemoTimetable, clearDemoTimetable, isDemoTimetableActive } from '.
 
 /** 只声明页面用到的事件字段，避免依赖 typings 内部结构。 */
 interface TapEvent {
-  currentTarget: { dataset: { id?: string; route?: string; target?: string } };
+  currentTarget: { dataset: { id?: string; route?: string; target?: string; layer?: string } };
 }
 
 interface InputEvent {
@@ -211,6 +211,7 @@ Page({
   /** 测试可注入固定时刻，避免「今天」随真实时钟漂移。 */
   fixedToday: '',
   fixedClock: -1,
+  triageBlurTimer: 0 as ReturnType<typeof setTimeout> | 0,
   onLoad(query: { today?: string; clock?: string } = {}) {
     this.fixedToday = typeof query.today === 'string' ? query.today : '';
     const clock = Number(query.clock);
@@ -340,20 +341,41 @@ Page({
       },
     });
   },
+  clearTriageBlurTimer() {
+    if (this.triageBlurTimer) {
+      clearTimeout(this.triageBlurTimer);
+      this.triageBlurTimer = 0;
+    }
+  },
+  onHide() {
+    this.clearTriageBlurTimer();
+  },
+  onUnload() {
+    this.clearTriageBlurTimer();
+  },
   onTriageFocus() {
+    this.clearTriageBlurTimer();
     this.setData({ triageFocused: true });
   },
   onTriageBlur() {
-    if (this.data.triageText.trim() === '') {
-      this.setData({ triageFocused: false });
-    }
+    this.clearTriageBlurTimer();
+    if (this.data.triageText.trim() !== '') return;
+    // 延后收起，避免空输入点选芽点时 bindblur 先于 bindtap 触发导致节点被卸载。
+    this.triageBlurTimer = setTimeout(() => {
+      this.triageBlurTimer = 0;
+      if (this.data.triageText.trim() === '') {
+        this.setData({ triageFocused: false });
+      }
+    }, 180);
   },
   onTriageClear() {
+    this.clearTriageBlurTimer();
     this.setData({ triageText: '', triageFocused: false, triagePreview: null });
   },
   onTriageInput(event: InputEvent) {
     const value = event.detail.value.slice(0, 120);
     const trimmed = value.trim();
+    if (trimmed !== '') this.clearTriageBlurTimer();
     const preview = trimmed === ''
       ? null
       : (() => {
@@ -368,6 +390,7 @@ Page({
     this.setData({ triageText: value, triagePreview: preview });
   },
   onTriageSubmit() {
+    this.clearTriageBlurTimer();
     const decision = classifyTriage(this.data.triageText);
     this.setData({ triageText: '', triageFocused: false, triagePreview: null });
     if (decision.target === 'timetable') {
@@ -380,8 +403,15 @@ Page({
   },
   onTriageScenario(event: TapEvent) {
     const target = event.currentTarget.dataset.target as TriageTarget | undefined;
-    if (!target) return;
-    this.setData({ triageFocused: false, triagePreview: null });
+    const layer = event.currentTarget.dataset.layer;
+    if (!target) return Promise.resolve();
+    this.clearTriageBlurTimer();
+    this.setData({ triageText: '', triageFocused: false, triagePreview: null });
+    if (layer === 'notice') {
+      return openTimetable({ kind: 'notice' }).catch(() => {
+        wx.showToast({ title: '课表页暂时打不开，稍后再试', icon: 'none' });
+      });
+    }
     if (target === 'timetable') {
       return this.askTimetable();
     }

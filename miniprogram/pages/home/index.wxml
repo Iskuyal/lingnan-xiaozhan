@@ -51,6 +51,7 @@
           wx:key="key"
           class="lg-layer-pill {{triagePreview !== null && triagePreview.layerKey === item.key ? 'on' : ''}}"
           hover-class="pressed"
+          data-layer="{{item.key}}"
           data-target="{{item.target}}"
           bindtap="onTriageScenario"
         >{{item.label}}</view>

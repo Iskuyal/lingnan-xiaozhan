@@ -495,7 +495,7 @@
 
   <!-- Rise · 28px 磨砂删除确认弹窗（遵循 Apple Alert 规范：取消在左，明确动词在右） -->
   <view wx:if="{{deleteDialog !== null}}" id="course-delete-dialog" class="lg-dialog-mask" catchtap="cancelDeleteDialog">
-    <view class="lg-dialog" role="alertdialog" aria-label="删除课程确认" catchtap="">
+    <view class="lg-dialog" role="alertdialog" aria-label="删除课程确认" catchtap="stopDeleteDialogTap">
       <view class="lg-dialog-title">删除「{{deleteDialog.name}}」？</view>
       <view class="lg-dialog-desc">删除后将从本学期课表移除，不再参与今日提醒与空档计算，且无法自动恢复。</view>
       <view class="lg-dialog-foot">

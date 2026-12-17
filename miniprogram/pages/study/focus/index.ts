@@ -158,6 +158,7 @@ Page({
     const minutes = Number(event.currentTarget.dataset.minutes);
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) return;
     this.stopTimer();
+    this.setData({ focusToast: null });
     this.applyDuration(minutes);
   },
 
@@ -220,6 +221,7 @@ Page({
 
   /** 完成本次专注：按实际经过分钟写入本机记录（不足 1 分钟按 1 分钟计，绝不虚记全额），若绑定计划则同步打卡。 */
   onCompleteAndCheckIn() {
+    if (this.data.finished) return;
     const elapsedSeconds = Math.max(0, this.data.totalSeconds - this.data.remainingSeconds);
     const minutes = elapsedSeconds >= 60
       ? Math.min(180, Math.round(elapsedSeconds / 60))
@@ -274,10 +276,6 @@ Page({
       },
     });
     this.refreshStats();
-    wx.showToast({
-      title: checkedPlanNow ? `已记 ${minutes} 分钟并打卡` : `已记录 ${minutes} 分钟专注`,
-      icon: 'success',
-    });
   },
 
   /** Arrive 悬浮撤销：移除刚写入的专注记录并还原本次顺带勾选的计划段。 */
