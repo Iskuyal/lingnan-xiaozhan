@@ -231,8 +231,21 @@ test('匹配候选返回公开摘要 candidateBrief 且绝不含私密核验特�
   assert.match(detailWxml, /wx:if="\{\{item\.candidateBrief !== ''\}\}"[^>]*>公开描述：\{\{item\.candidateBrief\}\}/);
 });
 
+function localDayOffset(nowMs, offsetDays) {
+  const date = new Date(nowMs);
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 test('云数据库分批读取：超过 100 条活跃帖时 listPosts 不静默截断', async () => {
   // 构造支持 CloudBase 100 条上限的集合桩：不带 skip/limit 直接 get() 只返前 100 条。
+  // listPosts 按当前本地日期筛选 recent（近 7 天），用相对当天日期避免跨周漂移。
+  const runNow = Date.now();
+  const recentStart = localDayOffset(runNow, -2);
+  const recentEnd = localDayOffset(runNow, 0);
   const all = [];
   for (let i = 0; i < 125; i += 1) {
     all.push({
@@ -244,15 +257,15 @@ test('云数据库分批读取：超过 100 条活跃帖时 listPosts 不静默�
       title: `物品 ${i}`,
       description: '公开描述',
       images: [],
-      timeRange: { start: '2026-12-01', end: '2026-12-03' },
+      timeRange: { start: recentStart, end: recentEnd },
       timeSlot: 'all',
       locationArea: '博雅楼',
       status: 'open',
       closeReason: '',
       version: 1,
       deleted: false,
-      createdAt: NOW + i,
-      updatedAt: NOW + i,
+      createdAt: runNow + i,
+      updatedAt: runNow + i,
       closedAt: null,
     });
   }
