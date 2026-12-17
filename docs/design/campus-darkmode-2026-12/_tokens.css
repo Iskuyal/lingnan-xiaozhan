@@ -1,0 +1,118 @@
+/*
+ * 岭南小栈 · 深色模式、本机备份与双校区/考试周设计令牌（2026-12-17 待评审）
+ *
+ * 约定：浅色令牌与 miniprogram/app.wxss 保持逐条同名同值；
+ * 深色令牌通过 .theme-dark（运行时为 @media (prefers-color-scheme: dark)）覆盖；
+ * 所有深色可读文字均经 scripts 核算通过 WCAG 2.1 AA（正文 >= 4.5:1，非文本图标 >= 3.0:1）。
+ */
+:root {
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-text: "SF Pro Text", "SF Pro Icons", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  /* 浅色模式（与 miniprogram/app.wxss 同名同值） */
+  --canvas: #f5f5f7;
+  --canvas-2: #e8e8ed;
+  --surface: #ffffff;
+  --surface-alt: #fafafc;
+  --fill: #e8e8ed;
+  --divider: #e8e8ed;
+  --panel-edge: rgba(29, 29, 31, 0.06);
+
+  --text: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #6e6e73;
+  --icon-muted: #86868b;
+
+  --brand: #c41c23;
+  --brand-soft: #fceef0;
+  --brand-line: rgba(196, 28, 35, 0.22);
+  --ai: #7a5600;
+  --ai-soft: #fbf6e8;
+  --success: #146b5e;
+  --success-soft: #ebf5f2;
+  --warn: #8c4600;
+  --warn-soft: #fdf2e6;
+
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 100%);
+  --glass-bg-strong: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.80) 100%);
+  --glass-edge: rgba(255, 255, 255, 0.92);
+  --glass-line: rgba(29, 29, 31, 0.08);
+  --glass-track: rgba(118, 118, 128, 0.12);
+  --glass-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -0.5px 0 rgba(29, 29, 31, 0.08), 0 3px 12px rgba(15, 23, 42, 0.07);
+  --glass-lens-shadow: inset 0 1px 0 #ffffff, 0 2px 8px rgba(15, 23, 42, 0.11);
+  --glass-sheet-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 18px 44px rgba(15, 23, 42, 0.18);
+  --glass-tinted-bg: linear-gradient(180deg, rgba(214, 42, 49, 0.92) 0%, rgba(186, 22, 29, 0.96) 100%);
+  --glass-tinted-rim: rgba(255, 210, 212, 0.44);
+  --glass-tinted-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.48), 0 6px 18px rgba(196, 28, 35, 0.24);
+  --glass-blur: 22px;
+  --glass-blur-sheet: 30px;
+
+  --gap: 12px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-tile: 16px;
+  --r-card: 20px;
+  --r-dialog: 28px;
+  --r-pill: 999px;
+
+  --on-brand: #ffffff;
+  --sep-bg: #e9eaef;
+  --mask-bg: rgba(15, 23, 42, 0.36);
+}
+
+/* 深色模式：素白内容层 -> 深灰实体层，控件层 -> 暗色磨砂镜面边 */
+.theme-dark {
+  --canvas: #0b0b0e;
+  --canvas-2: #1c1c21;
+  --surface: #16161a;
+  --surface-alt: #1f1f24;
+  --fill: #26262c;
+  --divider: #2c2c34;
+  --panel-edge: rgba(255, 255, 255, 0.08);
+
+  --text: #f5f5f7;         /* 16.57:1 on #16161a / 18.05:1 on #0b0b0e */
+  --text-2: #a1a1aa;       /* 7.04:1 on #16161a / 7.67:1 on #0b0b0e */
+  --text-3: #9898a2;       /* 6.31:1 on #16161a / 6.88:1 on #0b0b0e */
+  --icon-muted: #8e8e98;   /* 5.56:1 on #16161a (>= 3:1) */
+
+  --brand: #ff6b70;        /* 6.52:1 on #16161a / 6.02:1 on #331518 */
+  --brand-soft: #331518;
+  --brand-line: rgba(255, 107, 112, 0.30);
+  --ai: #f0b840;           /* 10.00:1 on #16161a / 8.59:1 on #2c2310 */
+  --ai-soft: #2c2310;
+  --success: #38c7ad;      /* 8.54:1 on #16161a / 7.28:1 on #102924 */
+  --success-soft: #102924;
+  --warn: #f59e42;         /* 8.47:1 on #16161a / 7.59:1 on #2e1d0c */
+  --warn-soft: #2e1d0c;
+
+  --glass-bg: linear-gradient(180deg, rgba(48, 48, 56, 0.84) 0%, rgba(32, 32, 38, 0.72) 100%);
+  --glass-bg-strong: linear-gradient(180deg, rgba(54, 54, 62, 0.92) 0%, rgba(34, 34, 40, 0.86) 100%);
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-line: rgba(255, 255, 255, 0.12);
+  --glass-track: rgba(120, 120, 128, 0.28);
+  --glass-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.18), inset 0 -0.5px 0 rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.38);
+  --glass-lens-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 8px rgba(0, 0, 0, 0.42);
+  --glass-sheet-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 20px 48px rgba(0, 0, 0, 0.65);
+  --glass-tinted-bg: linear-gradient(180deg, rgba(214, 38, 45, 0.96) 0%, rgba(178, 20, 27, 0.98) 100%); /* #fff on #d6262d = 5.03:1 */
+  --glass-tinted-rim: rgba(255, 190, 192, 0.34);
+  --glass-tinted-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.28), 0 6px 18px rgba(196, 28, 35, 0.32);
+
+  --on-brand: #ffffff;
+  --sep-bg: #16161a;
+  --mask-bg: rgba(0, 0, 0, 0.62);
+}
+
+/* 省电流畅模式：关闭毛玻璃模糊与渐变，退回高对比实体面，关闭动效 */
+.u2-lite {
+  --glass-bg: var(--surface);
+  --glass-bg-strong: var(--surface-alt);
+  --glass-blur: 0px;
+  --glass-blur-sheet: 0px;
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --glass-lens-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.theme-dark.u2-lite {
+  --glass-bg: #1f1f24;
+  --glass-bg-strong: #2e2e36;
+  --glass-track: #141418;
+}
