@@ -1,5 +1,13 @@
 # 项目当前状态
 
+## 2026年12月17日 RC1 前双轴审查与 5 项交互/无障碍修复及单测修绿
+
+基于 `main@dc4c455` 完成失物招领日期敏感单测修复、基线 `75c2b4c...dc4c455` 的规范与规格双轴审查，并按 TDD 修复全部 3 项交互缺陷与 2 项样式无障碍遗漏（**纯客户端与测试改动，未改动云函数、未触发付费 AI 云调用、未推送远端**）：
+
+1. **修复日期敏感单测（`tests/lost-found-real-device-fixes.test.cjs`）**：将 `listPosts` 超过 100 条分批读取用例的硬编码 `2026-12-01 ~ 2026-12-03` 改为按当前本地日期动态计算近 7 天窗口，避免触碰已部署 `lost-found` 云函数。
+2. **修复 3 项交互缺陷与 2 项样式无障碍遗漏**：首页搜索 `onTriageBlur` 改为 180ms 延后收起并在交互/隐藏/卸载时清定时器、芽点透传 `data-layer` 并新增 `{ kind: 'notice' }` 课表导航意图直达 `openNoticeEntry`、`onTriageScenario` 同步清空 `triageText`；课表 Rise 删除弹窗主体改为 `catchtap="stopDeleteDialogTap"` 阻断冒泡；专注页 `onCompleteAndCheckIn` 防止 `finished` 态重复入账并禁用 `#focus-complete`、移除与 Arrive 悬浮条重叠的原生 `wx.showToast`、`onPickPreset` 清除旧浮条；`ui/timetable/page.wxss` 的 `.edit2-wk.outside` 改为 `--text-3`（`#6e6e73`，灰底 4.66:1 达标 AA）；`app.wxss` 的 `prefers-reduced-transparency` 降级块补齐 9 处遗漏玻璃选择器。
+3. **验证结果与未验边界**：`npm run typecheck`、`npm run build`、`npm test`（**1749/1749 通过、0 失败、0 跳过**，含新增 5 项与扩展 1 项先红后绿回归测试）、`npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 警告）、`npm run docs:check` 与 `git diff --check` 全部通过。真机 iOS / Android 磨砂渲染与交互实拍、部门 14 题人工签字、学生体验版试用及 RC1 交付包重编提交仍待负责人完成（详见 [待办总表](tasks/pending.md)）。
+
 ## 2026年12月11日 Liquid Glass 控件层与交互动词第一批重构落地（纯客户端浅色模式）
 
 按新安装 `bilalgursen/liquid-glass` 技能与负责人确认的六项推荐结论，产出 [Liquid Glass 控件层与交互动词重设计提案](design/liquid-glass-2026-12/README.md)（01–05 屏，320px 与 390px 双宽渲染 **5/5 零横向溢出**），完成第一批纯客户端浅色模式重构并通过微信开发者工具模拟器 7 屏实拍确认（**未改动云函数、未触发付费 AI 云调用、保持原生底栏**）：

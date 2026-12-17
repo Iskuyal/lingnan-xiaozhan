@@ -1,5 +1,32 @@
 # 待办总表
 
+## 2026年12月17日 失效单测、双轴审查与 5 项 RC1 阻塞前修复完成，剩余人工收尾与可选差异
+
+**本轮已完成（纯本地验证，未改动云函数、未触发付费 AI 云调用、未推送远端）**：
+
+- **修复失物招领日期敏感单测（`tests/lost-found-real-device-fixes.test.cjs`）**：原「超过 100 条活跃帖分批读取」用例硬编码 `2026-12-01 ~ 2026-12-03`，跨周后自然滑出 `listPosts` 的近 7 天筛选窗口；已改为按当前本地日期动态计算近 7 天区间，未触碰已部署云函数源码（零线上漂移）。
+- **RC1 前双轴代码审查与 5 项优先修复（基线 `75c2b4c...dc4c455`）**：审查确认云函数零改动、WXSS 令牌回退值零漂移；已按先红后绿 TDD 修复全部 3 项交互缺陷与 2 项样式无障碍遗漏（新增 5 项并扩展 1 项回归测试，首跑 6 项全红，修复后全绿）：
+  1. **首页搜索芽点交互（`miniprogram/pages/home/index.ts`、`index.wxml`、`miniprogram/ui/navigation.ts`、`miniprogram/pages/timetable/index.ts`）**：`onTriageBlur` 改为 180ms 延后收起并在聚焦、点选、提交、清空、`onHide` / `onUnload` 时清理定时器，避免空输入点芽点先失焦卸载；芽点透传 `data-layer` 并新增 `{ kind: 'notice' }` 课表导航意图，点「贴调课通知」直达 `openNoticeEntry`；`onTriageScenario` 同步清空 `triageText` 避免展开面板残留。
+  2. **课表 Rise 删除弹窗防误关（`miniprogram/pages/timetable/index.wxml`、`index.ts`）**：弹窗主体 `catchtap=""` 改为绑定空方法 `stopDeleteDialogTap`，阻断点击内容区冒泡触发遮罩取消。
+  3. **专注页防重复入账与单提示（`miniprogram/pages/study/focus/index.ts`、`index.wxml`、`index.wxss`）**：`onCompleteAndCheckIn` 增加 `if (this.data.finished) return` 并禁用 `#focus-complete` 按钮，防止二次点击按满时长重复入账并覆盖 `focusToast.recordId`；移除与 Arrive 悬浮条重叠的原生 `wx.showToast`；`onPickPreset` 同步清除旧 `focusToast`。
+  4. **周次文字 AA 对比度（`miniprogram/ui/timetable/page.wxss`）**：`.edit2-wk.outside` 由非文本色 `--icon-muted`（`#86868b`，灰底约 3.4:1）改为 `--text-3`（`#6e6e73`，灰底 4.66:1 达标 AA）。
+  5. **减少透明度降级补全（`miniprogram/app.wxss`）**：`@media (prefers-reduced-transparency: reduce)` 补齐 9 处遗漏玻璃选择器（`.home-search-wrap.is-focused .home-search`、`.home-button.secondary`、`.source-button`、`.lg-dialog-cancel`、`.u2-icon-btn`、`.tt2-icon-button`、`.tt2-chip`、`.tt2-demo-exit`、`.tt2-btn-demo`），并在 `tests/apple-craft-ui.test.cjs` 增加全站扫描断言锁定。
+- **全量回归与门禁全绿**：`npm run typecheck` 通过；`npm run build` 通过；`npm test` **1749/1749 通过、0 失败、0 跳过**；`npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 警告）、`npm run docs:check`（0 错误）与 `git diff --check` 全部通过（此前失物招领阶段二复验 37/37 通过）。
+
+**双轴审查留存的非阻塞差异与文档项（按负责人意愿决定是否在 RC1 处理）**：
+
+1. 在 [国赛冲刺计划](../planning/national-2026-12-17-plan.md) 补记 12-06 至 12-11 三轮纯客户端视觉重构的范围确认记录，并同步评论 GitHub Issue #155。
+2. 规范轴留存：`docs/design/liquid-glass-2026-12/_tokens.css` 的 `--lg-*` 命名与 `app.wxss` 未同名同值对齐，以及若干重复样式/逻辑的坏味道建议（不影响运行）。
+3. 规格轴留存：调课 `Merge` 按钮缺完成融合态；AI 透明页仍渲染 `Fail-Closed` 字样；校园页仍内联学校简介且底栏沿用既有图标颜色（受既有底栏单测约束）。
+
+**必须由负责人完成的国赛收尾项（团队线 12-17 / 官方线 12-27）**：
+
+1. **部门 14 题人工签字确认**：复核 [阶段 3 回归报告](../evidence/national-2026-12/stage3-regression-20261202.md) 第 5 节初核表（重点 f07 / f12 口径）并落盘签字。
+2. **微信体验版上传、真机实拍与新版演示视频**：导入 `dist/` 上传体验版，验证最新浅色模式与 Liquid Glass 在 iOS / Android 真机的渲染性能与交互，按 [演示分镜脚本](../competition/national-2026-12-prep/demo-video-storyboard.md) 录制 3 分 30 秒真机视频。
+3. **3–5 名本校学生实测留档**：按 [学生试用空白模板](../competition/national-2026-12-prep/student-pilot-template.md) 收集真实脱敏反馈（未实测前保持空白）。
+4. **RC1 冻结与国赛交付包重编演练**：锁定唯一 RC1 提交，重编 01–08 八项国赛交付件，在干净目录完成解压、安装、类型检查与构建演练后正式提交并留存回执。
+5. **可选清理与配置**：深色模式 `theme.json` 留作已知边界；如需防演示当天微信内容安全日配额耗尽，可在控制台为 `lost-found` 配置第三方审核变量；本地 `.firecrawl/`、历史 worktree 与旧 stash 可按需清理。
+
 ## 2026年12月3日 国赛体验与边界全面收口及 `lost-found` 部署回读完成，仅剩人工真机与 RC1 打包收尾
 
 **本轮已完成（0 新增付费 AI 调用，已部署回读 `lost-found` 并推送 `origin/main`）**：
