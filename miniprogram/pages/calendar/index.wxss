@@ -54,7 +54,7 @@
 .cal-tag-warn {
   flex: none;
   background: var(--ai-soft, #fbf6e8);
-  color: #865e17;
+  color: var(--ai, #7a5600);
 }
 .cal-tag-plain {
   flex: none;
@@ -78,7 +78,7 @@
   color: var(--text, #1d1d1f);
 }
 .cal-date-warn {
-  color: #865e17;
+  color: var(--ai, #7a5600);
 }
 .cal-date-plain {
   color: var(--text-2, #6e6e73);
@@ -135,4 +135,21 @@
 }
 .cal-back {
   margin: 18px 0 0;
+}
+.cal-cert-section {
+  margin-top: 26px;
+}
+.cal-cert-hint {
+  display: block;
+  margin-top: 4px;
+  line-height: 18px;
+}
+.cal-cert-list {
+  margin-top: 10px;
+}
+.cal-cert-row {
+  min-height: 58px;
+}
+.cal-cert-tag {
+  flex: none;
 }

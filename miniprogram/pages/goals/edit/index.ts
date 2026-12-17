@@ -18,6 +18,7 @@
  */
 import { MAX_NAME_LENGTH, addGoal, findGoal, isValidDate, parseDate, removeGoal, shanghaiToday, statusOf, updateGoal } from '../../../services/goals/index';
 import { openUiTab } from '../../../ui/navigation';
+import { loadLiteMode } from '../../../data/campus-directory';
 
 interface InputEvent {
   detail: { value: string };
@@ -76,10 +77,15 @@ Page({
     maxName: MAX_NAME_LENGTH,
     todayText: '',
     saving: false,
+    liteMode: false,
   },
   fixedNow: null as number | null,
   goalId: '',
+  onShow() {
+    this.setData({ liteMode: loadLiteMode() });
+  },
   onLoad(query: Query) {
+    this.setData({ liteMode: loadLiteMode() });
     const noon = query !== null && typeof query.today === 'string' ? noonOf(query.today) : null;
     if (noon !== null) this.fixedNow = noon;
     const now = this.now();
