@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 · 目标绩点反推与日历导出</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">设计稿 02 · 课表工具箱 · 目标均绩反推（算绩点）与 .ics 日历导出 · 待评审</div>
+
+  <div class="state-sep"><span>态 A · 算绩点 · 目标均绩反推卡片</span><small>纯内存试算</small></div>
+  <div class="screen plain-bg">
+    <div class="page">
+      <div class="tsb-seg-3">
+        <div class="tsb-seg-btn">约空档</div>
+        <div class="tsb-seg-btn on">算绩点</div>
+        <div class="tsb-seg-btn">导出日历</div>
+      </div>
+
+      <div class="tsb-card">
+        <div class="tsb-row-between">
+          <span class="t-nav">目标均绩反推</span>
+          <span class="tsb-tag tsb-tag-neutral num">已计 10.0 学分 · 3.45</span>
+        </div>
+
+        <div class="tsb-two-col">
+          <div>
+            <div class="tsb-field-label">目标加权均绩（5.0制）</div>
+            <div class="tsb-input num">3.80</div>
+          </div>
+          <div>
+            <div class="tsb-field-label">剩余未出分学分</div>
+            <div class="tsb-input num">12.5</div>
+          </div>
+        </div>
+
+        <div class="tsb-banner-ok num">剩余 12.5 学分平均需达到 4.08 绩点（约 90.8 分）即可达成 3.80 目标均绩。</div>
+        <div class="tsb-banner-err num">不可达示例：若目标 4.50，即使剩余学分全满绩 5.00，最高可达均绩为 4.31。</div>
+        <div class="t-foot" style="color: var(--lg-text-2);">剩余学分默认读取列表里“待填成绩”的课程学分总和，也可手动微调；结果仅作本机参考。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="state-sep"><span>态 B · 导出日历（.ics）页签</span><small>纯前端生成 RFC 5545</small></div>
+  <div class="screen plain-bg">
+    <div class="page">
+      <div class="tsb-seg-3">
+        <div class="tsb-seg-btn">约空档</div>
+        <div class="tsb-seg-btn">算绩点</div>
+        <div class="tsb-seg-btn on">导出日历</div>
+      </div>
+
+      <div class="tsb-card">
+        <div class="tsb-row-between">
+          <span class="t-nav">导出课表到手机日历</span>
+          <span class="tsb-tag tsb-tag-ok">.ics 标准格式</span>
+        </div>
+        <div class="t-foot" style="color: var(--lg-text-2);">导入 iPhone / 安卓系统日历后，即可使用系统级锁屏与手表上课提醒，零服务器依赖。</div>
+
+        <div class="tsb-check-list">
+          <div class="tsb-check-row">
+            <span style="font-weight: 600;">开学日（第 1 周周一）</span>
+            <span class="tsb-tag tsb-tag-ok num">2026-09-07 ✓</span>
+          </div>
+          <div class="tsb-check-row">
+            <span style="font-weight: 600;">节次作息时刻</span>
+            <span class="tsb-tag tsb-tag-warm">未填 · 将导出全天日程 ›</span>
+          </div>
+        </div>
+
+        <div class="tsb-banner-warm">未填写作息时刻时绝不编造校方时间；先去「课表设置」填入自用时刻可解锁精确分钟提醒。</div>
+
+        <div class="tsb-row-between">
+          <span class="t-label">导出范围</span>
+          <div class="tsb-seg-3" style="grid-template-columns: repeat(2, minmax(0, 1fr)); width: 196px;">
+            <div class="tsb-seg-btn on">仅第 14 周</div>
+            <div class="tsb-seg-btn">整学期</div>
+          </div>
+        </div>
+
+        <div class="t-foot num" style="color: var(--lg-text-2);">预计生成 11 条日程（含课程名、地点、教师与节次，自动跳过无周次异常项）。</div>
+
+        <div class="tsb-btn-primary">生成并分享 .ics 日历文件</div>
+        <div class="tsb-btn-secondary">复制 .ics 文本兜底</div>
+        <div class="t-foot" style="color: var(--lg-text-2);">导入方式：点击分享发给「文件传输助手」或自己，在聊天里点开文件 → 用系统日历打开即可。</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -103,3 +103,48 @@ export function summarizeToday(items: TodayItem[], settings: TimetableSettings, 
   if (upcoming === undefined) return emptySummary('done', '今天的课已经上完');
   return summaryOf('next', upcoming, settings, '下一节');
 }
+
+/** 把分钟差转成首页倒计时胶囊短文案（设计稿 04）。 */
+export function formatCountdownBadge(kind: 'current' | 'next', diffMinutes: number): string {
+  if (!Number.isFinite(diffMinutes)) return '';
+  const mins = Math.max(0, Math.round(diffMinutes));
+  if (mins === 0) return kind === 'current' ? '即将下课' : '即将上课';
+  const hours = Math.floor(mins / 60);
+  const rem = mins % 60;
+  const span = hours === 0
+    ? `${rem} 分钟`
+    : rem === 0
+      ? `${hours} 小时`
+      : `${hours} 小时 ${rem} 分`;
+  return kind === 'current' ? `距下课 ${span}` : `${span}后上课`;
+}
+
+/**
+ * 依据用户已填写的作息时刻计算首页「正在上 / 下一节」精准分钟倒计时。
+ * 只要起止时刻缺失即返回空字符串，严守不编造时刻底线。
+ */
+export function sectionCountdownBadge(
+  kind: 'current' | 'next',
+  startSection: number,
+  endSection: number,
+  settings: TimetableSettings,
+  clockMinutes: number,
+): string {
+  if (!Number.isFinite(clockMinutes)) return '';
+  if (kind === 'next') {
+    const slot = sectionTimeAt(settings, startSection);
+    if (slot === null) return '';
+    const startMin = minutesOfClock(slot.start);
+    if (startMin === null) return '';
+    const diff = startMin - clockMinutes;
+    if (diff < 0) return '';
+    return formatCountdownBadge('next', diff);
+  }
+  const slot = sectionTimeAt(settings, endSection);
+  if (slot === null) return '';
+  const endMin = minutesOfClock(slot.end);
+  if (endMin === null) return '';
+  const diff = endMin - clockMinutes;
+  if (diff < 0) return '';
+  return formatCountdownBadge('current', diff);
+}

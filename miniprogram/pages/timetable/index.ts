@@ -42,6 +42,15 @@ import {
   sectionTimeAt,
 } from '../../services/timetable/settings';
 import { TodayItem, TodaySummary, hasSectionTimes, summarizeToday } from '../../services/timetable/now';
+import {
+  CourseNoteRecord,
+  addCourseTodo,
+  adjustCourseAbsence,
+  loadCourseNote,
+  removeCourseTodo,
+  resetCourseAbsence,
+  toggleCourseTodo,
+} from '../../services/timetable/notes';
 import { formatWeekRange, weekDateFullLabels, weekDateLabels, weekIndexOf, weekSpanWithSemester, weekdayOf } from '../../services/timetable/semester';
 import { ChatMessage, callAi, chatEvent, chatMessages, failureRetryable, failureText, safetyNoteFor, transportMessage, userMessage } from '../../services/ai';
 import { TrustBar, toggleTrustBar, trustBarForChat } from '../../services/ai-trust';
@@ -470,6 +479,10 @@ Page({
     noticeRetried: false,
     noticeApplying: false,
     deleteDialog: null as { id: string; name: string } | null,
+    sheetNote: { absenceCount: 0, todos: [] } as CourseNoteRecord,
+    noteInput: '',
+    noteDueDate: '',
+    noteError: '',
   },
   today: '',
   clockMinutes: 0,
@@ -852,10 +865,83 @@ Page({
       sheetOpen: true,
       sheetCourse: toSheet(course, this.data.settings, this.data.week),
       sheetMembers: this.membersOf(id),
+      sheetNote: loadCourseNote(id),
+      noteInput: '',
+      noteDueDate: '',
+      noteError: '',
     });
   },
   closeSheet() {
-    this.setData({ sheetOpen: false, sheetCourse: null, sheetMembers: [] });
+    this.setData({
+      sheetOpen: false,
+      sheetCourse: null,
+      sheetMembers: [],
+      sheetNote: { absenceCount: 0, todos: [] },
+      noteInput: '',
+      noteDueDate: '',
+      noteError: '',
+    });
+  },
+  onNoteAbsenceMinus() {
+    const course = this.data.sheetCourse;
+    if (course === null) return;
+    this.setData({ sheetNote: adjustCourseAbsence(course.id, -1) });
+  },
+  onNoteAbsencePlus() {
+    const course = this.data.sheetCourse;
+    if (course === null) return;
+    this.setData({ sheetNote: adjustCourseAbsence(course.id, 1) });
+  },
+  onNoteAbsenceReset() {
+    const course = this.data.sheetCourse;
+    if (course === null || this.data.sheetNote.absenceCount === 0) return;
+    wx.showModal({
+      title: '清零考勤记录',
+      content: `确定将「${course.name}」的本机缺勤/请假次数清零吗？`,
+      confirmText: '清零',
+      success: (res) => {
+        if (!res.confirm) return;
+        this.setData({ sheetNote: resetCourseAbsence(course.id) });
+      },
+    });
+  },
+  onNoteInput(event: InputEvent) {
+    const raw = event.detail === undefined ? '' : event.detail.value;
+    this.setData({ noteInput: typeof raw === 'string' ? raw.slice(0, 60) : '', noteError: '' });
+  },
+  onNoteDueChange(event: PickerEvent) {
+    const val = typeof event.detail.value === 'string' ? event.detail.value : '';
+    this.setData({ noteDueDate: val, noteError: '' });
+  },
+  onNoteClearDue() {
+    this.setData({ noteDueDate: '' });
+  },
+  onNoteAddTodo() {
+    const course = this.data.sheetCourse;
+    if (course === null) return;
+    const res = addCourseTodo(course.id, this.data.noteInput, this.data.noteDueDate);
+    if (!res.ok) {
+      this.setData({ noteError: res.error });
+      return;
+    }
+    this.setData({
+      sheetNote: res.note,
+      noteInput: '',
+      noteDueDate: '',
+      noteError: '',
+    });
+  },
+  onNoteToggleTodo(event: DatasetEvent) {
+    const course = this.data.sheetCourse;
+    const todoId = event.currentTarget.dataset.id;
+    if (course === null || typeof todoId !== 'string' || todoId === '') return;
+    this.setData({ sheetNote: toggleCourseTodo(course.id, todoId) });
+  },
+  onNoteRemoveTodo(event: DatasetEvent) {
+    const course = this.data.sheetCourse;
+    const todoId = event.currentTarget.dataset.id;
+    if (course === null || typeof todoId !== 'string' || todoId === '') return;
+    this.setData({ sheetNote: removeCourseTodo(course.id, todoId) });
   },
   membersOf(courseId: string): SheetMember[] {
     for (const column of this.data.grid.columns) {

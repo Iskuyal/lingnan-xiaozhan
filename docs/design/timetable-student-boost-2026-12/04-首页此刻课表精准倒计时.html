@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>04 · 首页此刻课表精准倒计时</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">设计稿 04 · 首页「此刻课表卡」精确分钟倒计时（仅已填作息时显示）· 待评审</div>
+
+  <div class="state-sep"><span>态 A · 即将上课（已填作息）</span><small>精确到分钟</small></div>
+  <div class="screen">
+    <div class="page">
+      <div class="tsb-hero">
+        <div class="tsb-row-between">
+          <div class="tsb-hero-eyebrow"><span class="tsb-live-dot"></span><span>下一节课</span></div>
+          <div class="tsb-hero-pills">
+            <span class="tsb-tag tsb-tag-brand num">14 分钟后上课</span>
+            <span class="tsb-tag tsb-tag-neutral num">第 3–4 节</span>
+          </div>
+        </div>
+        <div class="tsb-hero-time num">10:10 — 11:45</div>
+        <div class="t-card-h">使用 JSP 开发 Web 应用系统</div>
+        <div class="t-label-reg" style="color: var(--lg-text-2);">博雅楼 B602 · 林老师</div>
+        <div class="tsb-hero-foot">
+          <span>时刻与倒计时来自已填写的作息</span>
+          <span style="color: var(--lg-brand); font-weight: 600;">详情 ›</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="state-sep"><span>态 B · 正在上课（已填作息）</span><small>绿色标尺与下课倒计时</small></div>
+  <div class="screen plain-bg">
+    <div class="page">
+      <div class="tsb-hero running">
+        <div class="tsb-row-between">
+          <div class="tsb-hero-eyebrow"><span class="tsb-live-dot green"></span><span>正在上课</span></div>
+          <div class="tsb-hero-pills">
+            <span class="tsb-tag tsb-tag-ok num">距下课 28 分钟</span>
+            <span class="tsb-tag tsb-tag-neutral num">第 3–4 节</span>
+          </div>
+        </div>
+        <div class="tsb-hero-time num">10:10 — 11:45</div>
+        <div class="t-card-h">使用 JSP 开发 Web 应用系统</div>
+        <div class="t-label-reg" style="color: var(--lg-text-2);">博雅楼 B602 · 林老师</div>
+        <div class="tsb-hero-foot">
+          <span>时刻与倒计时来自已填写的作息</span>
+          <span style="color: var(--lg-brand); font-weight: 600;">详情 ›</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="state-sep"><span>态 C · 未填作息（绝不编造时刻或倒计时）</span><small>保持既有诚实兜底</small></div>
+  <div class="screen plain-bg">
+    <div class="page">
+      <div class="tsb-card" style="background: var(--lg-surface);">
+        <div class="t-nav">还没有填写作息时间</div>
+        <div class="t-label-reg" style="color: var(--lg-text-2);">先展示今天的课程，不判断哪节正在上；填好作息后这里会显示几点上课与精确倒计时。</div>
+        <div class="tsb-btn-primary">填写我的作息时间</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

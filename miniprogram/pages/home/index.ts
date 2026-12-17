@@ -5,6 +5,7 @@ import { Course } from '../../services/timetable/types';
 import { TimetableSettings, emptySettings, loadSettings } from '../../services/timetable/settings';
 import { listCourses } from '../../services/timetable/index';
 import { TodayBrief, TimelineRow, buildTodayBrief } from '../../services/timetable/brief';
+import { sectionCountdownBadge } from '../../services/timetable/now';
 import { WEEKDAY_SHORT } from '../../services/timetable/view';
 import { openTimetable, openUiTab } from '../../ui/navigation';
 import { homeShare } from '../../services/share';
@@ -36,6 +37,8 @@ interface HeroView {
   /** 课程行 key（`课程id:起始节`）；非课程状态为空串。点卡片时用它打开课程详情。 */
   key: string;
   label: string;
+  isRunning: boolean;
+  countdownText: string;
   timeRange: string;
   title: string;
   meta: string;
@@ -105,39 +108,39 @@ function localClockMinutes(): number {
   return now.getHours() * 60 + now.getMinutes();
 }
 
-/** 从行的 key（`课程id:起始节`）找出这节课的实际结束节次，用来算下课时刻。 */
-function endSectionOf(row: TimelineRow, courses: Course[]): number | null {
+/** 从行的 key（`课程id:起始节`）解析起止节次，供下课时刻与精确分钟倒计时共用。 */
+function sectionBoundsOf(row: TimelineRow, courses: Course[]): { start: number; end: number } | null {
   const [id, startText] = row.key.split(':');
   const start = Number(startText);
   const course = courses.find((item) => item.id === id);
-  if (course === undefined) return null;
+  if (course === undefined || !Number.isInteger(start) || start <= 0) return null;
   const ranges = course.sectionRanges.length > 0
     ? course.sectionRanges
     : [{ start: course.startSection, end: course.endSection }];
   const range = ranges.find((item) => item.start === start);
-  return range === undefined ? null : range.end;
+  return range === undefined ? null : { start: range.start, end: range.end };
 }
 
 /** 卡片上的「10:10 — 11:45」：任一端缺失就整段不显示，不给半截时刻。 */
 function heroTimeRange(row: TimelineRow, courses: Course[], settings: TimetableSettings): string {
-  const end = endSectionOf(row, courses);
-  if (row.timeText === '' || end === null) return '';
-  const raw = settings.sectionTimes[end - 1];
+  const bounds = sectionBoundsOf(row, courses);
+  if (row.timeText === '' || bounds === null) return '';
+  const raw = settings.sectionTimes[bounds.end - 1];
   if (raw === undefined || typeof raw.end !== 'string' || raw.end === '') return '';
   return `${row.timeText} — ${raw.end}`;
 }
 
 /** 今日卡片：先取「正在上」，再取「下一节」，都没有就按有无作息落到另外两种状态。 */
 function buildHero(options: {
-  state: LoadState; brief: TodayBrief; courses: Course[]; settings: TimetableSettings; hasTimes: boolean;
+  state: LoadState; brief: TodayBrief; courses: Course[]; settings: TimetableSettings; hasTimes: boolean; clockMinutes?: number;
 }): HeroView {
-  const { state, brief, courses, settings, hasTimes } = options;
+  const { state, brief, courses, settings, hasTimes, clockMinutes } = options;
   if (state === 'loading') {
-    return { mode: 'loading', key: '', label: '下一节课', timeRange: '', title: '正在读取今天的安排', meta: '', sectionText: '', footNote: '' };
+    return { mode: 'loading', key: '', label: '下一节课', isRunning: false, countdownText: '', timeRange: '', title: '正在读取今天的安排', meta: '', sectionText: '', footNote: '' };
   }
   if (state === 'error') {
     return {
-      mode: 'error', key: '', label: '今日课表', timeRange: '', title: '今天的课表暂时没读到',
+      mode: 'error', key: '', label: '今日课表', isRunning: false, countdownText: '', timeRange: '', title: '今天的课表暂时没读到',
       meta: '读取失败不等于今天没课，稍后返回首页会重新读取。', sectionText: '', footNote: '',
     };
   }
@@ -146,38 +149,45 @@ function buildHero(options: {
   const next = classes.find((row) => row.isNext);
   if (courses.length === 0) {
     return {
-      mode: 'empty', key: '', label: '新的一天', timeRange: '', title: '这里还没有课表',
+      mode: 'empty', key: '', label: '新的一天', isRunning: false, countdownText: '', timeRange: '', title: '这里还没有课表',
       meta: '导入后，就能按周看课程、查询和核对自己的安排。', sectionText: '', footNote: '',
     };
   }
   if (!brief.hasCourses) {
     return {
-      mode: 'class', key: '', label: '今天的安排', timeRange: '', title: '今天没有课',
+      mode: 'class', key: '', label: '今天的安排', isRunning: false, countdownText: '', timeRange: '', title: '今天没有课',
       meta: '已导入的课程仍在周课表里，可以查看其他日期。', sectionText: '', footNote: '',
     };
   }
   if (!hasTimes) {
     return {
-      mode: 'unknown-times', key: '', label: '今天的安排', timeRange: '', title: '先按节次看',
-      meta: '先展示今天的课程，不判断哪节正在上；填好作息后这里会显示几点上课。', sectionText: '', footNote: '',
+      mode: 'unknown-times', key: '', label: '今天的安排', isRunning: false, countdownText: '', timeRange: '', title: '先按节次看',
+      meta: '先展示今天的课程，不判断哪节正在上；填好作息后这里会显示几点上课与精确倒计时。', sectionText: '', footNote: '',
     };
   }
   const row = current ?? next;
   if (row === undefined) {
     return {
-      mode: 'class', key: '', label: '今天的课', timeRange: '', title: '今天的课已经上完',
+      mode: 'class', key: '', label: '今天的课', isRunning: false, countdownText: '', timeRange: '', title: '今天的课已经上完',
       meta: '剩下的时间自己安排；明天的课照常在课表里。', sectionText: '', footNote: '',
     };
   }
+  const isRunning = current !== undefined;
+  const bounds = sectionBoundsOf(row, courses);
+  const countdownText = bounds !== null && typeof clockMinutes === 'number'
+    ? sectionCountdownBadge(isRunning ? 'current' : 'next', bounds.start, bounds.end, settings, clockMinutes)
+    : '';
   return {
     mode: 'class',
     key: row.key,
-    label: current === undefined ? '下一节课' : '正在上课',
+    label: isRunning ? '正在上课' : '下一节课',
+    isRunning,
+    countdownText,
     timeRange: heroTimeRange(row, courses, settings),
     title: row.title,
     meta: row.detail,
     sectionText: row.sectionText,
-    footNote: '时刻来自已填写的作息',
+    footNote: countdownText !== '' ? '时刻与倒计时来自已填写的作息' : '时刻来自已填写的作息',
   };
 }
 
@@ -263,7 +273,7 @@ Page({
           brief,
           state: 'ready',
           demoMode,
-          hero: buildHero({ state: 'ready', brief, courses: effectiveCourses, settings: effectiveSettings, hasTimes: brief.hasTimes }),
+          hero: buildHero({ state: 'ready', brief, courses: effectiveCourses, settings: effectiveSettings, hasTimes: brief.hasTimes, clockMinutes: clock }),
           greetLine: brief.hasCourses && brief.hasTimes ? '把今天安排好。' : brief.hasCourses ? '先按节次看。' : '从自己的课表开始。',
         });
       })
