@@ -61,6 +61,10 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
+- [深色模式适配、本机数据备份与广清双校区/考试周体验（`theme.json` + 深色 AA 令牌、`.u2-lite` 省电流畅降级、8 键白名单备份恢复与原子回滚、广清双校区公开黄页、考试周考场速记卡与 6 类考证关注清单，01–03 屏已于 2026-12-17 定稿并在 `feat/integrate-rc1-2026-12-17` 完成集成）](campus-darkmode-2026-12/README.md)
+
+- [课表高频刚需与轻协作升级（最多 8 人空档热力聚合与备注、目标均绩反推、`.ics` 纯前端导出、课程详情本机随手记与考勤、首页精准分钟倒计时，01–04 屏已于 2026-12-17 定稿并在 `feat/integrate-rc1-2026-12-17` 完成集成与缺陷修复）](timetable-student-boost-2026-12/README.md)
+
 - [Liquid Glass 控件层与交互动词重设计（双层秩序、40/48px 同高控件组与透镜分段、Share/Find/Travel/Merge/Arrive/Rise 动词交互、三档渐进降级与 AA 护栏，01–05 屏已于 2026-12-11 确认并完成第一批浅色纯客户端实现）](liquid-glass-2026-12/README.md)
 
 - [apple.com 精密排印与动效升级（八档移动字阶、400/600/700 三档字重、固定 12px 韵律、0px 纯白平面、980px 双档胶囊、三条实测过渡曲线与 AA 护栏，01–04 屏已于 2026-12-06 定稿并实现）](apple-typography-motion-2026-12/README.md)

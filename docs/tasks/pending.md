@@ -1,5 +1,34 @@
 # 待办总表
 
+## 2026年12月17日 双线并行特性集成与 TDD 缺陷修复完成，待推送、真机验收与人工收尾
+
+**本轮已完成（集成评审分支 `feat/integrate-rc1-2026-12-17`，纯本地提交未推送，`cloudfunctions/**` 零改动，0 付费 AI 云调用）**：
+
+- **零冲突合并两条并行功能分支**：基于已推送的 `origin/main@5b303bf`，以 `--no-ff` 合并 `feat/campus-darkmode-backup`（`1f6c2c5`，[设计说明](../design/campus-darkmode-2026-12/README.md)）与 `origin/feat/timetable-student-boost`（`044d686`，[设计说明](../design/timetable-student-boost-2026-12/README.md)）。
+- **先红后绿修复全部阻断缺陷与跨分支集成缺口（首跑 11 项红，修复后全绿）**：
+  1. `services/timetable/tools.ts`：修正 `bestPartial` 阈值反转（`< 2` 人不再误标次优）；`GpaSummary` 增补 `rawGpaSum` 且 `calculateTargetGpaPlan` 向上取整（`maxAchievableGpa` 向下取整），消除 `0.01` 偏差。
+  2. `services/timetable/ics.ts`：补齐 `VTIMEZONE`、UTF-8 安全 75 字节折行、防碰撞 `UID`、跳过 `weeksRecognized === false` 课程，并对齐非周一开学日。
+  3. `services/timetable/notes.ts` 与 `services/timetable/index.ts`：改用 `compareText` / `isValidDate`，补 `wx` 存储守卫，新增 `removeCourseNote` 并在 `deleteCourse` 成功后清理孤儿随手记。
+  4. `pages/timetable` 与 `ui/timetable/page.wxss`：`demoMode` 禁止随手记落盘；`onNoteAbsenceReset` 校验 `sheetCourse.id` 防切课串写；删课与退出示例重置随手记；补齐 4 枚符号按钮 `aria-label` 与「未完成 / 已完成」计数。
+  5. `pages/timetable/tools`：新增 `onShow` 刷新设置且保留队友、当前周与已填成绩；备注截断对齐 8 字；按 `allDayEventCount > 0` 提示部分缺作息；去除字面反引号 `.ics` 与禁用态 `hover-class`；对齐 `.tt-seg` `40px`、字号 `>= 12px`、字重 `400/600/700`、`.tt-cell-busy` AA 对比度与 `--warn` 语义色。
+  6. `pages/home`：新增 1 分钟倒计时本地刷新定时器（`onShow` 启动、`onHide`/`onUnload` 清理，`fixedClock` 模式不启动）。
+  7. **跨分支集成**：`services/backup.ts` 白名单扩至 8 键纳入 `ln_timetable_course_notes_v1` 并同步 `pages/campus` 抽屉展示；`app.wxss` 与 `styles/ui.wxss` 补入 `.tt-seg` 降级与深色 `.tt-add-btn` / `.tt-gpa-hero` AA 覆写；`home` / `timetable` / `timetable/tools` / `study` 补齐 `liteMode` 绑定（累计 10 页）；`tests/timetable-student-boost.test.cjs` 补齐 `globalThis.wx` `try/finally` 清理；同步登记 `docs/design/README.md` 与设计稿令牌状态。
+- **全量验证全绿**：`npm run typecheck`、`npm run build`、`npm test`（**1775/1775 通过、0 失败、0 跳过**）、`npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 警告）、`npm run docs:check`（0 错误）与 `git diff --check` 全部退出码 0。
+
+**待负责人确认与可选后续项**：
+
+1. 推送集成评审分支 `feat/integrate-rc1-2026-12-17`（以及按需决定是否另推 `feat/campus-darkmode-backup`）并在 GitHub 审阅合入 `main`。
+2. 决定是否在最终合入时将 `miniprogram/app.json` 的导航栏/底栏十六进制色切换为 `@variable` 占位符，并同步更新 `tests/apple-craft-ui.test.cjs` 与 `tests/ui-v2-a-tabbar.test.cjs` 对应断言。
+3. 在 [国赛冲刺计划](../planning/national-2026-12-17-plan.md) 补记 12-06 至 12-17 纯客户端视觉与功能升级的范围确认记录，并同步评论 GitHub Issue #155。
+
+**必须由负责人完成的国赛收尾项（团队线 12-17 / 官方线 12-27）**：
+
+1. **部门 14 题人工签字确认**：复核 [阶段 3 回归报告](../evidence/national-2026-12/stage3-regression-20261202.md) 第 5 节初核表（重点 f07 / f12 口径，`humanScores` 仍为 `null`）并落盘签字。
+2. **微信体验版上传、真机实拍与新版演示视频**：导入 `dist/` 上传体验版，验证深色模式、Liquid Glass、双校区黄页、本机备份、多人空档、目标绩点、`.ics` 导出与随手记在 iOS / Android 真机的渲染与交互，按 [演示分镜脚本](../competition/national-2026-12-prep/demo-video-storyboard.md) 录制 3 分 30 秒真机视频。
+3. **3–5 名本校学生实测留档**：按 [学生试用空白模板](../competition/national-2026-12-prep/student-pilot-template.md) 收集真实脱敏反馈（未实测前保持空白）。
+4. **RC1 冻结与国赛交付包重编演练**：锁定唯一 RC1 提交，重编 01–08 八项国赛交付件，在干净目录完成解压、安装、类型检查与构建演练后正式提交并留存回执。
+5. **可选清理与配置**：如需防演示当天微信内容安全日配额耗尽，可在控制台为 `lost-found` 配置 `LOST_FOUND_SAFETY_PROVIDER=openai`；本地 `.firecrawl/`、5 个历史 worktree 与 3 条旧 stash 可按需清理。
+
 ## 2026年12月17日 失效单测、双轴审查与 5 项 RC1 阻塞前修复完成，剩余人工收尾与可选差异
 
 **本轮已完成（纯本地验证，未改动云函数、未触发付费 AI 云调用、未推送远端）**：
