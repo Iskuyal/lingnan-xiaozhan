@@ -1,0 +1,378 @@
+/**
+ * 本机数据一键备份与换机恢复（纯客户端，0 云端上传，不触碰云端课表）。
+ *
+ * 白名单键（全部核实自仓库源码，明确排除临时导航纸条、示例课表开关与一次性提示标记）：
+ * - 业务数据 5 键：goal-days/v1、study-plan/v1、study-focus/v1、defense-history/v1、exam-cards/v1
+ * - 本机偏好 2 键：campus-pref/v1、ui-lite-mode/v1
+ *
+ * 原子回滚：写入前对全部白名单键拍照；若任一次写入或删除抛错，立即恢复原有快照。
+ */
+export const BACKUP_SCHEMA_VERSION = 1;
+
+export const BACKUP_ALLOWED_KEYS = [
+  'goal-days/v1',
+  'study-plan/v1',
+  'study-focus/v1',
+  'defense-history/v1',
+  'exam-cards/v1',
+  'campus-pref/v1',
+  'ui-lite-mode/v1',
+] as const;
+
+export type BackupKey = (typeof BACKUP_ALLOWED_KEYS)[number];
+export type BackupRestoreMode = 'merge' | 'overwrite';
+
+export interface BackupPayload {
+  schemaVersion: number;
+  exportedAt: string;
+  checksum: string;
+  data: Partial<Record<BackupKey, string>>;
+}
+
+export interface BackupPreview {
+  goals: number;
+  hasStudyPlan: boolean;
+  focusSessions: number;
+  defenseHistory: number;
+  examCards: number;
+  prefsCount: number;
+  totalItems: number;
+}
+
+export type BackupParseResult =
+  | { ok: true; payload: BackupPayload; preview: BackupPreview; ignoredKeys: string[] }
+  | { ok: false; error: string };
+
+export type BackupApplyResult =
+  | { ok: true; preview: BackupPreview; mode: BackupRestoreMode }
+  | { ok: false; error: string };
+
+const ALLOWED_SET = new Set<string>(BACKUP_ALLOWED_KEYS);
+const ARRAY_LIMITS: Record<string, { idField: 'id'; timeField: string; max: number }> = {
+  'goal-days/v1': { idField: 'id', timeField: 'updatedAt', max: 50 },
+  'study-focus/v1': { idField: 'id', timeField: 'finishedAt', max: 120 },
+  'defense-history/v1': { idField: 'id', timeField: 'savedAt', max: 20 },
+  'exam-cards/v1': { idField: 'id', timeField: 'updatedAt', max: 50 },
+};
+
+function hasOwn(obj: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function storageAvailable(): boolean {
+  return typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function' && typeof wx.setStorageSync === 'function';
+}
+
+function readRawString(key: BackupKey): string | null {
+  if (!storageAvailable()) return null;
+  try {
+    const raw: unknown = wx.getStorageSync(key);
+    if (raw === '' || raw === null || raw === undefined) return null;
+    if (typeof raw === 'string') return raw;
+    if (key === 'campus-pref/v1' || key === 'ui-lite-mode/v1') return null;
+    return JSON.stringify(raw);
+  } catch {
+    return null;
+  }
+}
+
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(record[k])}`).join(',')}}`;
+}
+
+/** 轻量 32 位 FNV-1a 校验码（UTF-16 码元序列，覆盖规范化排序后的 data JSON）。 */
+export function computeBackupChecksum(data: Record<string, unknown>): string {
+  const text = canonicalJson(data);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `fnv1a-${(hash >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+function parseJsonArray(raw: string | undefined): Record<string, unknown>[] | null {
+  if (raw === undefined) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const rows: Record<string, unknown>[] = [];
+    for (const item of parsed) {
+      if (item !== null && typeof item === 'object' && !Array.isArray(item)) {
+        rows.push(item as Record<string, unknown>);
+      }
+    }
+    return rows;
+  } catch {
+    return null;
+  }
+}
+
+function parseJsonObject(raw: string | undefined): Record<string, unknown> | null | 'invalid' {
+  if (raw === undefined) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'invalid';
+    return parsed as Record<string, unknown>;
+  } catch {
+    return 'invalid';
+  }
+}
+
+function previewOf(data: Partial<Record<BackupKey, string>>): BackupPreview {
+  const goals = (parseJsonArray(data['goal-days/v1']) ?? []).length;
+  const planObj = parseJsonObject(data['study-plan/v1']);
+  const hasStudyPlan = planObj !== null && planObj !== 'invalid';
+  const focusSessions = (parseJsonArray(data['study-focus/v1']) ?? []).length;
+  const defenseHistory = (parseJsonArray(data['defense-history/v1']) ?? []).length;
+  const examCards = (parseJsonArray(data['exam-cards/v1']) ?? []).length;
+  let prefsCount = 0;
+  if (data['campus-pref/v1'] === 'guangzhou' || data['campus-pref/v1'] === 'qingyuan') prefsCount += 1;
+  if (data['ui-lite-mode/v1'] === '1') prefsCount += 1;
+  return {
+    goals,
+    hasStudyPlan,
+    focusSessions,
+    defenseHistory,
+    examCards,
+    prefsCount,
+    totalItems: goals + (hasStudyPlan ? 1 : 0) + focusSessions + defenseHistory + examCards + prefsCount,
+  };
+}
+
+function collectCurrentData(): Partial<Record<BackupKey, string>> {
+  const data: Partial<Record<BackupKey, string>> = {};
+  for (const key of BACKUP_ALLOWED_KEYS) {
+    const value = readRawString(key);
+    if (value !== null) data[key] = value;
+  }
+  return data;
+}
+
+/** 统计当前本机白名单键的条目数量，供备份抽屉实时展示。 */
+export function getLocalBackupStats(): BackupPreview {
+  return previewOf(collectCurrentData());
+}
+
+/** 导出当前本机白名单数据为带版本、时间戳与校验码的 JSON 字符串。 */
+export function exportLocalBackup(nowMs: number = Date.now()): string {
+  const data = collectCurrentData();
+  const payload: BackupPayload = {
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    exportedAt: new Date(nowMs).toISOString(),
+    checksum: computeBackupChecksum(data as Record<string, unknown>),
+    data,
+  };
+  return JSON.stringify(payload);
+}
+
+/** 严格校验备份文本：格式、版本、校验码、字段白名单与单键数据结构。 */
+export function parseAndValidateBackup(raw: string): BackupParseResult {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    return { ok: false, error: '请先粘贴备份 JSON 文本' };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw.trim());
+  } catch {
+    return { ok: false, error: '备份文本不是合法的 JSON 格式，请检查是否复制完整' };
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: '备份根节点必须是 JSON 对象' };
+  }
+  const root = parsed as Record<string, unknown>;
+  if (root.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+    return { ok: false, error: `备份版本不兼容（当前仅支持版本 ${BACKUP_SCHEMA_VERSION}）` };
+  }
+  if (typeof root.exportedAt !== 'string' || root.exportedAt.trim() === '') {
+    return { ok: false, error: '备份缺少导出时间 exportedAt' };
+  }
+  if (typeof root.checksum !== 'string' || root.checksum.trim() === '') {
+    return { ok: false, error: '备份缺少完整性校验码 checksum' };
+  }
+  if (root.data === null || typeof root.data !== 'object' || Array.isArray(root.data)) {
+    return { ok: false, error: '备份缺少合法的 data 对象' };
+  }
+  const rawData = root.data as Record<string, unknown>;
+  const expectedChecksum = computeBackupChecksum(rawData);
+  if (root.checksum !== expectedChecksum) {
+    return { ok: false, error: '备份校验码不匹配，内容可能被修改或复制不完整' };
+  }
+
+  const cleanData: Partial<Record<BackupKey, string>> = {};
+  const ignoredKeys: string[] = [];
+  for (const key of Object.keys(rawData)) {
+    if (!hasOwn(rawData, key)) continue;
+    if (!ALLOWED_SET.has(key)) {
+      ignoredKeys.push(key);
+      continue;
+    }
+    const val = rawData[key];
+    if (typeof val !== 'string') {
+      return { ok: false, error: `字段 ${key} 的值格式不合法` };
+    }
+    const typedKey = key as BackupKey;
+    if (hasOwn(ARRAY_LIMITS, typedKey)) {
+      if (parseJsonArray(val) === null) {
+        return { ok: false, error: `字段 ${typedKey} 不是合法的记录列表` };
+      }
+      cleanData[typedKey] = val;
+    } else if (typedKey === 'study-plan/v1') {
+      if (parseJsonObject(val) === 'invalid') {
+        return { ok: false, error: '学习计划数据格式损坏，无法恢复' };
+      }
+      cleanData[typedKey] = val;
+    } else if (typedKey === 'campus-pref/v1') {
+      if (val !== 'guangzhou' && val !== 'qingyuan') {
+        return { ok: false, error: '校区偏好值不合法，仅支持 guangzhou 或 qingyuan' };
+      }
+      cleanData[typedKey] = val;
+    } else if (typedKey === 'ui-lite-mode/v1') {
+      if (val !== '1') {
+        return { ok: false, error: '省电流畅模式偏好值不合法' };
+      }
+      cleanData[typedKey] = val;
+    }
+  }
+
+  const payload: BackupPayload = {
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    exportedAt: root.exportedAt,
+    checksum: computeBackupChecksum(cleanData as Record<string, unknown>),
+    data: cleanData,
+  };
+  return { ok: true, payload, preview: previewOf(cleanData), ignoredKeys };
+}
+
+function mergeArrayJson(
+  existingRaw: string | null,
+  incomingRaw: string,
+  timeField: string,
+  max: number,
+): string {
+  const existing = existingRaw === null ? [] : (parseJsonArray(existingRaw) ?? []);
+  const incoming = parseJsonArray(incomingRaw) ?? [];
+  const byId = new Map<string, Record<string, unknown>>();
+  const anonymous: Record<string, unknown>[] = [];
+
+  for (const item of existing) {
+    const id = typeof item.id === 'string' && item.id.trim() !== '' ? item.id : '';
+    if (id === '') anonymous.push(item);
+    else byId.set(id, item);
+  }
+  for (const item of incoming) {
+    const id = typeof item.id === 'string' && item.id.trim() !== '' ? item.id : '';
+    if (id === '') {
+      anonymous.push(item);
+      continue;
+    }
+    const prev = byId.get(id);
+    if (prev === undefined) {
+      byId.set(id, item);
+    } else {
+      const prevTime = typeof prev[timeField] === 'number' ? (prev[timeField] as number) : 0;
+      const nextTime = typeof item[timeField] === 'number' ? (item[timeField] as number) : 0;
+      if (nextTime >= prevTime) byId.set(id, item);
+    }
+  }
+
+  const merged = [...byId.values(), ...anonymous];
+  if (timeField === 'finishedAt' || timeField === 'savedAt') {
+    merged.sort((a, b) => {
+      const ta = typeof a[timeField] === 'number' ? (a[timeField] as number) : 0;
+      const tb = typeof b[timeField] === 'number' ? (b[timeField] as number) : 0;
+      return tb - ta;
+    });
+  }
+  return JSON.stringify(merged.slice(0, max));
+}
+
+function removeKey(key: BackupKey): void {
+  if (typeof wx.removeStorageSync === 'function') {
+    wx.removeStorageSync(key);
+  } else {
+    wx.setStorageSync(key, '');
+  }
+}
+
+/** 将已校验的备份写入本机（合并或覆盖）；任一键写入失败时自动回滚至导入前快照。 */
+export function applyLocalBackup(payload: BackupPayload, mode: BackupRestoreMode): BackupApplyResult {
+  if (!storageAvailable()) {
+    return { ok: false, error: '当前运行环境不支持本机存储写入' };
+  }
+  if (mode !== 'merge' && mode !== 'overwrite') {
+    return { ok: false, error: '不支持的恢复模式' };
+  }
+  const recheck = parseAndValidateBackup(JSON.stringify(payload));
+  if (!recheck.ok) {
+    return { ok: false, error: recheck.error };
+  }
+
+  const snapshot = new Map<BackupKey, { exists: boolean; raw: unknown }>();
+  for (const key of BACKUP_ALLOWED_KEYS) {
+    try {
+      const raw: unknown = wx.getStorageSync(key);
+      snapshot.set(key, { exists: raw !== '' && raw !== null && raw !== undefined, raw });
+    } catch {
+      return { ok: false, error: '读取导入前本机快照失败，已取消恢复' };
+    }
+  }
+
+  const incoming = recheck.payload.data;
+  const plan = new Map<BackupKey, string | null>();
+  for (const key of BACKUP_ALLOWED_KEYS) {
+    const hasIncoming = hasOwn(incoming, key) && incoming[key] !== undefined;
+    if (mode === 'overwrite') {
+      plan.set(key, hasIncoming ? (incoming[key] as string) : null);
+      continue;
+    }
+    if (!hasIncoming) continue;
+    const incomingVal = incoming[key] as string;
+    const existingVal = readRawString(key);
+    if (hasOwn(ARRAY_LIMITS, key)) {
+      const cfg = ARRAY_LIMITS[key];
+      plan.set(key, mergeArrayJson(existingVal, incomingVal, cfg.timeField, cfg.max));
+    } else if (key === 'study-plan/v1') {
+      const prevObj = parseJsonObject(existingVal ?? undefined);
+      const nextObj = parseJsonObject(incomingVal);
+      if (nextObj !== null && nextObj !== 'invalid') {
+        const prevCreated = prevObj !== null && prevObj !== 'invalid' && typeof prevObj.createdAt === 'number' ? prevObj.createdAt : -1;
+        const nextCreated = typeof nextObj.createdAt === 'number' ? nextObj.createdAt : 0;
+        if (nextCreated >= prevCreated) plan.set(key, incomingVal);
+      }
+    } else {
+      plan.set(key, incomingVal);
+    }
+  }
+
+  const touched: BackupKey[] = [];
+  try {
+    for (const [key, nextVal] of plan.entries()) {
+      touched.push(key);
+      if (nextVal === null) {
+        if (snapshot.get(key)?.exists) removeKey(key);
+      } else {
+        wx.setStorageSync(key, nextVal);
+      }
+    }
+  } catch (error) {
+    for (const key of touched) {
+      const prev = snapshot.get(key);
+      if (!prev) continue;
+      try {
+        if (prev.exists) wx.setStorageSync(key, prev.raw);
+        else removeKey(key);
+      } catch {
+        // 尽力回滚其余键，避免中断清理。
+      }
+    }
+    const reason = error instanceof Error ? error.message : '写入异常';
+    return { ok: false, error: `恢复失败并已回滚原有数据（${reason}）` };
+  }
+
+  return { ok: true, preview: getLocalBackupStats(), mode };
+}

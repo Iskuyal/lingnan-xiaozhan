@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>01 深色模式核心组件对比</title>
+  <link rel="stylesheet" href="./_mockup.css" />
+</head>
+<body>
+  <div class="draft-bar">待评审设计图 · 01 深色模式与省电流畅模式核心组件对比 · 390px</div>
+
+  <div class="state-sep"><span>A · 浅色模式基线</span><small>既有 Liquid Glass 令牌不变</small></div>
+  <section class="screen atmosphere">
+    <div class="nav-bar">
+      <div>
+        <div class="nav-title">校园</div>
+        <div class="nav-sub">广东岭南职业技术学院</div>
+      </div>
+      <div class="glass-group">
+        <div class="glass-group-item">图</div>
+        <div class="glass-group-sep"></div>
+        <div class="glass-group-item">＋</div>
+      </div>
+    </div>
+    <div class="seg">
+      <div class="seg-item on">广州校区</div>
+      <div class="seg-item">清远校区</div>
+    </div>
+    <div class="card">
+      <div class="dir-top">
+        <div class="card-title">内容层素白实体面板</div>
+        <span class="tag tag-brand">岭南红 AA</span>
+      </div>
+      <div class="card-body">正文 14px 与次级说明 12px 均落在纯白或浅灰实体面，不在阅读卡片上叠毛玻璃。</div>
+      <div class="trust-bar" style="margin-top: 10px;">
+        <span>AI 核验棕金 6.16:1</span>
+        <span>查看出处</span>
+      </div>
+    </div>
+    <div class="btn-row">
+      <div class="btn btn-glass">玻璃次按钮</div>
+      <div class="btn btn-primary">唯一红染主钮</div>
+    </div>
+  </section>
+
+  <div class="state-sep dark"><span>B · 深色模式暗面磨砂</span><small>prefers-color-scheme: dark</small></div>
+  <section class="screen theme-dark atmosphere">
+    <div class="nav-bar">
+      <div>
+        <div class="nav-title">校园</div>
+        <div class="nav-sub">深灰实体层 + 暗色镜面边</div>
+      </div>
+      <div class="glass-group">
+        <div class="glass-group-item">图</div>
+        <div class="glass-group-sep"></div>
+        <div class="glass-group-item">＋</div>
+      </div>
+    </div>
+    <div class="seg">
+      <div class="seg-item on">广州校区</div>
+      <div class="seg-item">清远校区</div>
+    </div>
+    <div class="card">
+      <div class="dir-top">
+        <div class="card-title">内容层深灰实体面板</div>
+        <span class="tag tag-brand">6.02:1 AA</span>
+      </div>
+      <div class="card-body">画布 #0b0b0e 与卡片 #16161a 保持层级差；主按钮保持白字配深红 #d6262d 达 5.03:1。</div>
+      <div class="trust-bar" style="margin-top: 10px;">
+        <span>AI 核验金 8.59:1</span>
+        <span>查看出处</span>
+      </div>
+    </div>
+    <div class="btn-row">
+      <div class="btn btn-glass">玻璃次按钮</div>
+      <div class="btn btn-primary">唯一红染主钮</div>
+    </div>
+
+    <div class="sec-head">
+      <div class="sec-title">深色令牌对比度实测</div>
+      <div class="sec-note">全部 >= 4.5:1</div>
+    </div>
+    <div class="swatch-grid">
+      <div class="swatch">
+        <div class="swatch-dot" style="background:#0b0b0e;"></div>
+        <div class="swatch-info"><div class="swatch-name">--canvas</div><div class="swatch-val">#0b0b0e</div></div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-dot" style="background:#16161a;"></div>
+        <div class="swatch-info"><div class="swatch-name">--surface</div><div class="swatch-val">#16161a</div></div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-dot" style="background:#f5f5f7;"></div>
+        <div class="swatch-info"><div class="swatch-name">--text</div><div class="swatch-val">16.57:1</div></div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-dot" style="background:#a1a1aa;"></div>
+        <div class="swatch-info"><div class="swatch-name">--text-2</div><div class="swatch-val">7.04:1</div></div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-dot" style="background:#ff6b70;"></div>
+        <div class="swatch-info"><div class="swatch-name">--brand</div><div class="swatch-val">6.52:1</div></div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-dot" style="background:#38c7ad;"></div>
+        <div class="swatch-info"><div class="swatch-name">--success</div><div class="swatch-val">8.54:1</div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="state-sep dark"><span>C · 深色 + 省电流畅模式</span><small>.u2-lite 关闭模糊与动效</small></div>
+  <section class="screen theme-dark u2-lite atmosphere">
+    <div class="seg">
+      <div class="seg-item on">广州校区</div>
+      <div class="seg-item">清远校区</div>
+    </div>
+    <div class="btn-row">
+      <div class="btn btn-glass">纯实体次钮</div>
+      <div class="btn btn-primary">纯实体主钮</div>
+    </div>
+    <div class="foot-note">手动开启省电流畅模式后，通过根容器 class 关闭 backdrop-filter 模糊并把过渡时长置 0s，适配中低端安卓机。</div>
+  </section>
+</body>
+</html>

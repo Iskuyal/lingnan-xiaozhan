@@ -35,6 +35,7 @@ import {
   loadGoals,
   statusOf,
 } from '../../../services/goals/index';
+import { loadLiteMode } from '../../../data/campus-directory';
 import {
   ConstraintReadout,
   DEFAULT_SECTION_MINUTES,
@@ -299,6 +300,7 @@ Page({
     status: 'loading' as 'loading' | 'pick' | 'ready' | 'missing',
     /** 界面判别字段：由下面这些真实状态推导，见文件头的状态模型说明。 */
     screen: 'loading' as Screen,
+    liteMode: false,
     navTitle: '安排学习计划',
     eyebrow: '备考计划',
     headline: '先选一个目标日，再说一句自己的情况',
@@ -396,6 +398,7 @@ Page({
   unloaded: false,
 
   onLoad(query: Query) {
+    this.setData({ liteMode: loadLiteMode() });
     this.unloaded = false;
     const noon = query !== null && typeof query.today === 'string' ? noonOf(query.today) : null;
     if (noon !== null) this.fixedNow = noon;
@@ -459,6 +462,7 @@ Page({
 
   /** 重开先展示本机快照；在线核对失败也不能把保存结果清空。 */
   onShow() {
+    this.setData({ liteMode: loadLiteMode() });
     if (!this.data.savedView) return;
     const saved = loadPlan();
     if (saved === null) {

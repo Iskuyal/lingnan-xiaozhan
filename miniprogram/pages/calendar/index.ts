@@ -27,9 +27,10 @@ import { noonOf } from '../../services/dates/index';
 import { GoalDay, MAX_NAME_LENGTH, addGoal, loadGoals } from '../../services/goals/index';
 import { openUiTab } from '../../ui/navigation';
 import { calendarShare } from '../../services/share';
+import { loadLiteMode } from '../../data/campus-directory';
 
 interface TapEvent {
-  currentTarget: { dataset: { url?: string; id?: string } };
+  currentTarget: { dataset: { url?: string; id?: string; name?: string } };
 }
 
 interface Query {
@@ -119,6 +120,60 @@ function decorate(groups: CalendarGroup[], goals: GoalDay[]): ToolsCalendarGroup
   }));
 }
 
+export interface CertTemplate {
+  id: string;
+  title: string;
+  goalName: string;
+  subtitle: string;
+  sourceLabel: string;
+}
+
+/** 高职高频考证关注清单：不编造 2027 年具体考期，仅提供一键带名称新建本机目标日。 */
+export const CERT_TEMPLATES: ReadonlyArray<CertTemplate> = [
+  {
+    id: 'cert-zsb',
+    title: '广东普通专升本（专插本）',
+    goalName: '广东普通专升本',
+    subtitle: '2027 考期待公布 · 广东省教育考试院',
+    sourceLabel: 'eea.gd.gov.cn',
+  },
+  {
+    id: 'cert-pretco',
+    title: '高等学校英语应用能力（A/B 级）',
+    goalName: '英语应用能力 A/B 级',
+    subtitle: '考期以本校教务处及省考试院通知为准',
+    sourceLabel: 'lnc.edu.cn/jwc',
+  },
+  {
+    id: 'cert-cet',
+    title: '全国大学英语四、六级（CET）',
+    goalName: '大学英语四六级',
+    subtitle: '2027 考期待公布 · 中国教育考试网',
+    sourceLabel: 'cet.neea.edu.cn',
+  },
+  {
+    id: 'cert-ncre2',
+    title: '全国计算机等级考试（二级）',
+    goalName: '计算机二级考试',
+    subtitle: '2027 考期待公布 · 中国教育考试网',
+    sourceLabel: 'ncre.neea.edu.cn',
+  },
+  {
+    id: 'cert-mandarin',
+    title: '普通话水平测试',
+    goalName: '普通话水平测试',
+    subtitle: '按测试站批次滚动开放 · 无全省统一日期',
+    sourceLabel: 'bm.cltt.org',
+  },
+  {
+    id: 'cert-1plusx',
+    title: '1+X 职业技能等级证书',
+    goalName: '1+X 职业技能证书',
+    subtitle: '各专业批次不同 · 以学院与教务处通知为准',
+    sourceLabel: 'lnc.edu.cn/jwc',
+  },
+];
+
 Page({
   data: {
     groups: [] as ToolsCalendarGroup[],
@@ -127,6 +182,8 @@ Page({
     hasProblems: false,
     upcomingPublishedCount: 0,
     allPublishedEnded: false,
+    certTemplates: CERT_TEMPLATES,
+    liteMode: false,
   },
   /** 测试注入的「现在」；null 表示用真实时间。 */
   fixedNow: null as number | null,
@@ -161,11 +218,21 @@ Page({
       hasProblems: problems.length > 0,
       upcomingPublishedCount,
       allPublishedEnded,
+      liteMode: loadLiteMode(),
     });
   },
   /** 当已公布的官方日期全部结束时，允许学生直接新建一个本机目标日，不猜测 2027 年官方日期。 */
   openCustomGoal() {
     wx.navigateTo({ url: '/pages/goals/edit/index' });
+  },
+  /** 一键带名称跳转新建本机目标日，由学生在官方公布后自行填写日期，绝不预填虚构考期。 */
+  onAddCertTemplate(event: TapEvent) {
+    const name = (event.currentTarget.dataset.name ?? '').trim().slice(0, MAX_NAME_LENGTH);
+    if (name === '') {
+      this.openCustomGoal();
+      return;
+    }
+    wx.navigateTo({ url: `/pages/goals/edit/index?name=${encodeURIComponent(name)}` });
   },
   /** 一键设为本机目标日：仅对已公布且未过期的官方日期开放；已存在则直达排计划。 */
   onAddGoal(event: TapEvent) {

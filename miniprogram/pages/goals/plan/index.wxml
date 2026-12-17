@@ -3,7 +3,7 @@
   64 约束澄清 / 43 AI 不可用 / 16 预览 / 17 已保存 / 18 冲突 / 40 过期快照）。
   `screen` 是由真实状态推导出来的判别字段，这里只按它分屏，不自己造第二套状态。
 -->
-<view class="st-screen">
+<view class="st-screen {{liteMode ? 'u2-lite' : ''}}">
   <view class="st-screen-body">
 
     <!-- 三步条：说说情况 → 核对约束 → 预览计划（保存后不再是「步骤」，直接收起来） -->

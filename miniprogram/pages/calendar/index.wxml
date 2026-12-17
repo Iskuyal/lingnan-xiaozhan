@@ -1,4 +1,4 @@
-<view class="u2-page">
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
   <view class="u2-kicker">校历与考试</view>
   <view class="u2-h1">重要日期，<br />有据可查。</view>
   <view class="u2-lead">日期、适用范围、原文来源一起看。没有官方日期的事项如实写「待公布」「以本校通知为准」或「暂无官方日期」，不沿用往年安排。</view>
@@ -60,6 +60,31 @@
           data-id="{{card.id}}"
           bindtap="onAddGoal"
         >{{card.inGoals ? '✓ 已在目标日 · 去排计划' : '+ 设为目标日'}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view id="cal-cert-templates" class="cal-cert-section">
+    <view class="u2-section">
+      <view class="u2-section-title">高职高频考证模板</view>
+      <view class="u2-section-note">{{certTemplates.length}} 类</view>
+    </view>
+    <view class="u2-xs u2-muted cal-cert-hint">以下 2027 年考期尚未公布，绝不沿用往年日期；点击可一键带名称新建本机目标日，待官方公告后自行填日期。</view>
+    <view class="u2-list cal-cert-list">
+      <view
+        wx:for="{{certTemplates}}"
+        wx:key="id"
+        id="cert-tpl-{{item.id}}"
+        class="u2-row cal-cert-row"
+        hover-class="pressed"
+        data-name="{{item.goalName}}"
+        bindtap="onAddCertTemplate"
+      >
+        <view class="u2-row-main">
+          <view class="u2-row-title">{{item.title}}</view>
+          <view class="u2-row-sub">{{item.subtitle}}</view>
+        </view>
+        <view class="u2-tag u2-tag-red cal-cert-tag">+ 建目标</view>
       </view>
     </view>
   </view>

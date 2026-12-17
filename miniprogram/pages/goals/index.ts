@@ -19,9 +19,15 @@ import { GoalDay, GoalGroups, GoalRow, groupGoals, loadGoals, parseDate, removeG
 import { loadPlan } from '../../services/goals/plan';
 import { openUiTab } from '../../ui/navigation';
 import { goalsShare } from '../../services/share';
+import { loadLiteMode } from '../../data/campus-directory';
+import { ExamView, addExamCard, buildExamView, loadExamCards, removeExamCard } from './exams';
 
 interface TapEvent {
-  currentTarget: { dataset: { id?: string } };
+  currentTarget: { dataset: { id?: string; field?: string } };
+}
+
+interface InputEvent {
+  detail: { value: string };
 }
 
 interface Query {
@@ -39,6 +45,7 @@ interface FeatureRow extends GoalRow {
 
 /** 空分组：模板里直接读 `groups.upcoming`，不用每处判空。 */
 const EMPTY_GROUPS: GoalGroups = { upcoming: [], today: [], expired: [] };
+const EMPTY_EXAMS: ExamView = { nextExam: null, upcoming: [], ended: [], total: 0 };
 
 /** 删除失败的提示：本模块抛的都是带中文说明的 Error，跨 realm 时 `instanceof` 不可靠。 */
 function problemOf(error: unknown): string {
@@ -85,6 +92,11 @@ Page({
     savedMeta: '',
     savedStale: false,
     savedStaleNote: '',
+    liteMode: false,
+    examView: EMPTY_EXAMS,
+    examFormOpen: false,
+    examForm: { subject: '', date: '', timeSlot: '', room: '', seat: '' },
+    examError: '',
   },
   /** 测试注入的「现在」；null 表示用真实时间。 */
   fixedNow: null as number | null,
@@ -108,14 +120,18 @@ Page({
     const feature: FeatureRow | null = nearest === null ? null : { ...nearest, dateText: monthDayOf(nearest.date) };
     const saved = this.savedViewOf(goals);
     const hasGoals = groups.upcoming.length + groups.today.length + groups.expired.length > 0;
+    const todayText = shanghaiToday(now);
+    const examView = buildExamView(loadExamCards(), todayText);
     this.setData({
       groups,
       hasGoals,
       upcomingCount: groups.upcoming.length,
       todayCount: groups.today.length,
       expiredCount: groups.expired.length,
-      todayText: shanghaiToday(now),
+      todayText,
       feature,
+      liteMode: loadLiteMode(),
+      examView,
       ...saved,
     });
     // 设计稿 12 的 nav-title 是「目标日」，55 空态是「我的目标日」：同一条路由两种状态两个标题，
@@ -175,6 +191,58 @@ Page({
   /** 空态与主卡上的「历史计划」入口：计划页自己决定展示快照还是引导新建。 */
   onViewSaved() {
     wx.navigateTo({ url: '/pages/goals/plan/index' });
+  },
+  onOpenExamForm() {
+    this.setData({
+      examFormOpen: true,
+      examForm: { subject: '', date: shanghaiToday(this.now()), timeSlot: '', room: '', seat: '' },
+      examError: '',
+    });
+  },
+  onCloseExamForm() {
+    this.setData({ examFormOpen: false, examError: '' });
+  },
+  stopExamTap() {},
+  onExamInput(event: TapEvent & InputEvent) {
+    const field = event.currentTarget.dataset.field;
+    if (field !== 'subject' && field !== 'timeSlot' && field !== 'room' && field !== 'seat') return;
+    const value = typeof event.detail?.value === 'string' ? event.detail.value : '';
+    this.setData({ examForm: { ...this.data.examForm, [field]: value }, examError: '' });
+  },
+  onExamDateChange(event: InputEvent) {
+    const value = typeof event.detail?.value === 'string' ? event.detail.value : '';
+    this.setData({ examForm: { ...this.data.examForm, date: value }, examError: '' });
+  },
+  onSaveExam() {
+    try {
+      addExamCard(this.data.examForm, this.now());
+      this.setData({ examFormOpen: false, examError: '' });
+      this.reload();
+      wx.showToast({ title: '已保存考场卡', icon: 'success' });
+    } catch (error) {
+      this.setData({ examError: problemOf(error) });
+    }
+  },
+  onDeleteExam(event: TapEvent) {
+    const id = event.currentTarget.dataset.id ?? '';
+    if (id === '') return;
+    const target = [...this.data.examView.upcoming, ...this.data.examView.ended].find((item) => item.id === id);
+    if (!target) return;
+    wx.showModal({
+      title: '删除这张考场卡？',
+      content: `${target.subject} · ${target.date} · ${target.room}`,
+      confirmText: '删除',
+      success: (result: ModalResult) => {
+        if (result.confirm !== true) return;
+        try {
+          removeExamCard(id);
+          wx.showToast({ title: '已删除', icon: 'success' });
+        } catch (error) {
+          wx.showToast({ title: problemOf(error), icon: 'none' });
+        }
+        this.reload();
+      },
+    });
   },
   /** 删除要确认：本机数据删掉就没有第二份，误删无法恢复。 */
   onDelete(event: TapEvent) {

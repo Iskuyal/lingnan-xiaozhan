@@ -206,6 +206,8 @@ button::after { border: 0; }
   .lg-dialog,
   .lg-dialog-cancel,
   .lg-layer-pill,
+  .lg-seg-item.on,
+  .lg-sheet,
   .u2-btn-secondary,
   .u2-btn-soft,
   .u2-icon-btn,

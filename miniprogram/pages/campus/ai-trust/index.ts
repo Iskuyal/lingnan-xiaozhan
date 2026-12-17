@@ -12,6 +12,7 @@
  */
 import { callAi, transportMessage } from '../../../services/ai';
 import { aiTrustShare } from '../../../services/share';
+import { loadLiteMode } from '../../../data/campus-directory';
 
 /** 与云函数 `TransparencySummary` 同形（跨包有意复制，小程序不引用云函数目录）。 */
 export interface TransparencyView {
@@ -108,10 +109,15 @@ Page({
     breakerLabel: '',
     safetyLabel: '',
     month: '',
+    liteMode: false,
   },
 
   onLoad() {
+    this.setData({ liteMode: loadLiteMode() });
     return this.refreshUsage();
+  },
+  onShow() {
+    this.setData({ liteMode: loadLiteMode() });
   },
 
   /** 拉一次月度聚合；失败显示可重试的错误态，不显示假数字。 */
