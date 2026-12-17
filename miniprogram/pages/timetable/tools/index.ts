@@ -29,8 +29,9 @@ import {
   firstFreeSlotTopic,
   normalizePeerAlias,
 } from '../../../services/timetable/tools';
-import { BuildIcsResult, IcsScope, buildTimetableIcs } from '../../../services/timetable/ics';
+import { BuildIcsOk, BuildIcsResult, IcsScope, buildTimetableIcs } from '../../../services/timetable/ics';
 import { timetableToolsShare } from '../../../services/share';
+import { loadLiteMode } from '../../../data/campus-directory';
 
 type ToolTab = 'slots' | 'gpa' | 'ics';
 
@@ -104,6 +105,7 @@ function toIcsPreview(settings: TimetableSettings, result: BuildIcsResult): IcsP
 
 Page({
   data: {
+    liteMode: false,
     activeTab: 'slots' as ToolTab,
     loading: true,
     loadNote: '',
@@ -145,16 +147,25 @@ Page({
   },
   courses: [] as Course[],
   activeSettings: emptySettings() as TimetableSettings,
+  bootstrapped: false,
 
   onLoad(query?: Query) {
+    this.bootstrapped = false;
     const initialTab: ToolTab = query !== undefined && query.tab === 'gpa'
       ? 'gpa'
       : query !== undefined && query.tab === 'ics'
         ? 'ics'
         : 'slots';
     const initialCode = query !== undefined && typeof query.code === 'string' ? query.code.trim() : '';
-    this.setData({ activeTab: initialTab, peerInput: initialCode });
+    this.setData({ liteMode: loadLiteMode(), activeTab: initialTab, peerInput: initialCode });
     return this.bootstrap(initialCode);
+  },
+
+  /** 从课表设置页或导入页返回时重读课表与作息，保留已加队友与已填试算成绩。 */
+  onShow() {
+    this.setData({ liteMode: loadLiteMode() });
+    if (!this.bootstrapped) return Promise.resolve();
+    return this.refreshSourceData();
   },
 
   async bootstrap(initialCode: string) {
@@ -179,6 +190,7 @@ Page({
       const targetGpaPlan = calculateTargetGpaPlan({
         countedCredits: gpaSummary.countedCredits,
         weightedGpa: gpaSummary.weightedGpa,
+        rawGpaSum: gpaSummary.rawGpaSum,
         targetGpaText: this.data.targetGpaInput,
         remainingCreditsText: remainingCreditsInput,
       });
@@ -203,6 +215,65 @@ Page({
         loadNote: '当前未读到云端课表，仍可直接粘贴队友口令或手动添加试算课程。',
       });
       this.refreshSlotState(this.data.week);
+      this.refreshIcsPreview(this.data.icsScope, this.data.week);
+    } finally {
+      this.bootstrapped = true;
+    }
+  },
+
+  async refreshSourceData() {
+    try {
+      const [courseRes, settings] = await Promise.all([
+        listCourses().catch(() => ({ courses: this.courses, semester: '', updatedAt: '', count: this.courses.length })),
+        loadSettings(),
+      ]);
+      const useDemo = courseRes.courses.length === 0 && isDemoTimetableActive();
+      const demo = useDemo ? buildDemoTimetable() : null;
+      this.courses = demo !== null ? demo.courses : courseRes.courses;
+      this.activeSettings = demo !== null ? demo.settings : settings;
+      const totalWeeks = weekSpanWithSemester(this.courses, this.activeSettings);
+      const week = Math.min(Math.max(this.data.week, 1), totalWeeks);
+      const scoreById = new Map<string, string>();
+      const scoreByName = new Map<string, string>();
+      const manualItems: GpaCourseItem[] = [];
+      for (const item of this.data.gpaItems) {
+        if (item.id.startsWith('manual-')) {
+          manualItems.push(item);
+        } else {
+          scoreById.set(item.id, item.scoreText);
+          scoreByName.set(item.name.trim().toLowerCase(), item.scoreText);
+        }
+      }
+      const gpaItems: GpaCourseItem[] = [
+        ...dedupeCoursesForGpa(this.courses).map((item) => ({
+          ...item,
+          scoreText: scoreById.get(item.id) ?? scoreByName.get(item.name.trim().toLowerCase()) ?? '',
+        })),
+        ...manualItems,
+      ];
+      const gpaSummary = calculateGpaSummary(gpaItems);
+      const remainingCreditsInput = this.data.remainingCreditsCustom
+        ? this.data.remainingCreditsInput
+        : ungradedCreditsOf(gpaSummary);
+      const targetGpaPlan = calculateTargetGpaPlan({
+        countedCredits: gpaSummary.countedCredits,
+        weightedGpa: gpaSummary.weightedGpa,
+        rawGpaSum: gpaSummary.rawGpaSum,
+        targetGpaText: this.data.targetGpaInput,
+        remainingCreditsText: remainingCreditsInput,
+      });
+      this.setData({
+        demoMode: useDemo,
+        hasTimetable: this.courses.length > 0,
+        totalWeeks,
+        gpaItems,
+        gpaSummary,
+        remainingCreditsInput,
+        targetGpaPlan,
+      });
+      this.refreshSlotState(week);
+      this.refreshIcsPreview(this.data.icsScope, week);
+    } catch {
       this.refreshIcsPreview(this.data.icsScope, this.data.week);
     }
   },
@@ -243,6 +314,7 @@ Page({
     const plan = calculateTargetGpaPlan({
       countedCredits: summary.countedCredits,
       weightedGpa: summary.weightedGpa,
+      rawGpaSum: summary.rawGpaSum,
       targetGpaText: targetText,
       remainingCreditsText: effectiveRemain,
     });
@@ -284,7 +356,7 @@ Page({
   },
 
   onPeerAliasInput(event: { detail: { value: string } }) {
-    this.setData({ peerAlias: event.detail.value.slice(0, 12) });
+    this.setData({ peerAlias: event.detail.value.slice(0, 8) });
   },
 
   onPeerInput(event: { detail: { value: string } }) {
@@ -425,7 +497,7 @@ Page({
     this.refreshIcsPreview(scope, this.data.week);
   },
 
-  onShareIcsFile() {
+  buildCurrentIcs(): BuildIcsOk | null {
     const result = buildTimetableIcs({
       courses: this.courses,
       settings: this.activeSettings,
@@ -434,8 +506,14 @@ Page({
     });
     if (!result.ok) {
       wx.showToast({ title: result.message, icon: 'none' });
-      return;
+      return null;
     }
+    return result;
+  },
+
+  onShareIcsFile() {
+    const result = this.buildCurrentIcs();
+    if (result === null) return;
     const wxAny = wx as unknown as {
       env?: { USER_DATA_PATH?: string };
       getFileSystemManager?: () => { writeFileSync: (path: string, data: string, encoding: string) => void };
@@ -461,16 +539,8 @@ Page({
   },
 
   onCopyIcsText() {
-    const result = buildTimetableIcs({
-      courses: this.courses,
-      settings: this.activeSettings,
-      scope: this.data.icsScope,
-      week: this.data.week,
-    });
-    if (!result.ok) {
-      wx.showToast({ title: result.message, icon: 'none' });
-      return;
-    }
+    const result = this.buildCurrentIcs();
+    if (result === null) return;
     wx.setClipboardData({
       data: result.content,
       success: () => wx.showToast({ title: `已复制 ${result.eventCount} 条日历日程`, icon: 'none' }),

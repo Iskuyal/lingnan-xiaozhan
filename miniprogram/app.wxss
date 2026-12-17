@@ -225,6 +225,7 @@ button::after { border: 0; }
   .tt2-btn-secondary,
   .tt2-btn-danger,
   .tt2-seg-item.on,
+  .tt-seg,
   .focus-seg-on {
     background: var(--surface, #ffffff) !important;
     -webkit-backdrop-filter: none !important;

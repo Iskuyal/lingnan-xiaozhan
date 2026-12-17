@@ -66,6 +66,8 @@ export type TargetGpaKind = 'idle' | 'invalid' | 'achievable' | 'already_safe' |
 export interface TargetGpaPlanInput {
   countedCredits: number;
   weightedGpa: number | null;
+  /** 可选未舍入的学分绩点总和，优先于 countedCredits * weightedGpa 以消除二次舍入偏差。 */
+  rawGpaSum?: number;
   targetGpaText: string;
   remainingCreditsText: string;
 }
@@ -99,6 +101,8 @@ export interface GpaSummary {
   totalCount: number;
   countedCredits: number;
   totalCredits: number;
+  /** 未舍入的学分绩点总和，供目标均绩反推消除舍入偏差。 */
+  rawGpaSum: number;
   weightedGpa: number | null;
   weightedAverage: number | null;
   weightedGpaText: string;
@@ -206,13 +210,13 @@ export function computeCommonFreeGrid(masks: number[]): CommonFreeGrid {
     rawRows.push({ slot, label: TOOL_SLOT_LABELS[slot - 1], cells });
   }
 
-  // 仅当多人比对且存在至少 2 人空闲（或半数以上）时标出最多人空闲的次优格
-  const markPartialThreshold = totalParticipants >= 3 ? Math.max(2, bestPartialCount) : 0;
+  // 仅当多人比对且存在至少 2 人空闲时标出最多人空闲的次优格
+  const markPartialThreshold = totalParticipants >= 3 && bestPartialCount >= 2 ? bestPartialCount : 0;
   const rows: FreeSlotRow[] = rawRows.map((row) => ({
     ...row,
     cells: row.cells.map((cell) => ({
       ...cell,
-      bestPartial: !cell.free && markPartialThreshold > 0 && cell.freeCount === bestPartialCount,
+      bestPartial: !cell.free && markPartialThreshold > 0 && cell.freeCount === markPartialThreshold,
     })),
   }));
 
@@ -241,7 +245,7 @@ export function computeCommonFreeGrid(masks: number[]): CommonFreeGrid {
     freeDaytimeCount,
     suggestions,
     totalParticipants,
-    bestPartialCount: markPartialThreshold > 0 ? bestPartialCount : 0,
+    bestPartialCount: markPartialThreshold,
     bestPartialSuggestions,
   };
 }
@@ -397,6 +401,7 @@ export function calculateGpaSummary(
     totalCount: items.length,
     countedCredits: roundedCounted,
     totalCredits: roundedTotal,
+    rawGpaSum: gpaSum,
     weightedGpa,
     weightedAverage,
     weightedGpaText: weightedGpa === null ? '—' : weightedGpa.toFixed(2),
@@ -409,7 +414,7 @@ export function calculateGpaSummary(
 function gpa5ToRefScore(gpa: number): number {
   if (gpa <= 0) return 60;
   const raw = Math.max(60, Math.min(100, gpa * 10 + 50));
-  return Math.round(raw * 10) / 10;
+  return Math.ceil((raw - 1e-9) * 10) / 10;
 }
 
 /**
@@ -466,15 +471,18 @@ export function calculateTargetGpaPlan(input: TargetGpaPlanInput): TargetGpaPlan
   }
 
   const countedCredits = Number.isFinite(input.countedCredits) && input.countedCredits > 0 ? input.countedCredits : 0;
-  const currentPoints = countedCredits > 0 && input.weightedGpa !== null && Number.isFinite(input.weightedGpa)
-    ? countedCredits * input.weightedGpa
+  const hasRawSum = typeof input.rawGpaSum === 'number' && Number.isFinite(input.rawGpaSum) && input.rawGpaSum >= 0;
+  const currentPoints = countedCredits > 0
+    ? (hasRawSum
+      ? (input.rawGpaSum as number)
+      : (input.weightedGpa !== null && Number.isFinite(input.weightedGpa) ? countedCredits * input.weightedGpa : 0))
     : 0;
   const totalCredits = countedCredits + remainingCredits;
-  const maxAchievableGpa = Math.round(((currentPoints + remainingCredits * 5) / totalCredits) * 100) / 100;
+  const maxAchievableGpa = Math.floor((((currentPoints + remainingCredits * 5) / totalCredits) + 1e-9) * 100) / 100;
   const exactRequired = (targetGpa * totalCredits - currentPoints) / remainingCredits;
-  const requiredGpa = Math.round(exactRequired * 100) / 100;
 
   if (exactRequired > 5 + 1e-9) {
+    const requiredGpa = Math.ceil((exactRequired - 1e-9) * 100) / 100;
     return {
       kind: 'unreachable',
       targetGpa,
@@ -486,16 +494,18 @@ export function calculateTargetGpaPlan(input: TargetGpaPlanInput): TargetGpaPlan
     };
   }
   if (exactRequired <= 1.0) {
+    const requiredGpa = Math.max(0, Math.ceil((exactRequired - 1e-9) * 100) / 100);
     return {
       kind: 'already_safe',
       targetGpa,
       remainingCredits,
-      requiredGpa: Math.max(0, requiredGpa),
+      requiredGpa,
       requiredScore: 60,
       maxAchievableGpa,
       summary: `当前基础较稳，剩余 ${remainingCredits} 学分全部及格（60 分 / 1.00 绩点以上）即可稳达 ${targetGpa.toFixed(2)} 目标均绩。`,
     };
   }
+  const requiredGpa = Math.min(5, Math.ceil((exactRequired - 1e-9) * 100) / 100);
   const requiredScore = gpa5ToRefScore(requiredGpa);
   return {
     kind: 'achievable',

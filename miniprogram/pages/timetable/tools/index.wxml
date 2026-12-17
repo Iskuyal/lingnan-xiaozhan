@@ -1,4 +1,4 @@
-<view class="u2-page tt-page">
+<view class="u2-page tt-page {{liteMode ? 'u2-lite' : ''}}">
   <view class="tt-seg">
     <view id="tt-tab-slots" class="tt-seg-item {{activeTab === 'slots' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="slots" bindtap="onTabTap">约空档</view>
     <view id="tt-tab-gpa" class="tt-seg-item {{activeTab === 'gpa' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="gpa" bindtap="onTabTap">算绩点</view>
@@ -218,8 +218,8 @@
         </view>
       </view>
 
-      <view wx:if="{{icsPreview.hasStartDate && icsPreview.timedSectionCount === 0}}" class="tt-warm-note tt-gap">
-        未填写作息时刻时绝不编造校方时间；当前将导出为全天日程。先去「课表设置」填入自用时刻可解锁精确分钟提醒。
+      <view wx:if="{{icsPreview.hasStartDate && (icsPreview.timedSectionCount === 0 || icsPreview.allDayEventCount > 0)}}" class="tt-warm-note tt-gap">
+        {{icsPreview.timedSectionCount === 0 ? '未填写作息时刻时绝不编造校方时间；当前将导出为全天日程。先去「课表设置」填入自用时刻可解锁精确分钟提醒。' : '部分课程所在节次尚未填写作息时刻，绝不编造校方时间，将按全天日程导出；去「课表设置」补齐对应节次可解锁精确分钟提醒。'}}
       </view>
 
       <view class="tt-row-between tt-gap">
@@ -235,9 +235,9 @@
       </view>
       <view wx:else id="tt-ics-blocked" class="tt-plan-box tt-plan-unreachable">{{icsPreview.message}}</view>
 
-      <button id="tt-ics-share" class="u2-btn u2-btn-primary tt-btn" hover-class="pressed" disabled="{{!icsPreview.ok}}" bindtap="onShareIcsFile">生成并分享 .ics 日历文件</button>
-      <button id="tt-ics-copy" class="u2-btn u2-btn-secondary tt-btn" hover-class="pressed" disabled="{{!icsPreview.ok}}" bindtap="onCopyIcsText">复制 .ics 文本兜底</button>
-      <view class="u2-xs u2-muted tt-ics-desc">使用提示：点击分享发给「文件传输助手」或自己，在聊天中点开 `.ics` 文件 → 选择用系统日历打开即可。</view>
+      <button id="tt-ics-share" class="u2-btn u2-btn-primary tt-btn" hover-class="{{!icsPreview.ok ? 'none' : 'pressed'}}" disabled="{{!icsPreview.ok}}" bindtap="onShareIcsFile">生成并分享 .ics 日历文件</button>
+      <button id="tt-ics-copy" class="u2-btn u2-btn-secondary tt-btn" hover-class="{{!icsPreview.ok ? 'none' : 'pressed'}}" disabled="{{!icsPreview.ok}}" bindtap="onCopyIcsText">复制 .ics 文本兜底</button>
+      <view class="u2-xs u2-muted tt-ics-desc">使用提示：点击分享发给「文件传输助手」或自己，在聊天中点开 .ics 文件 → 选择用系统日历打开即可。</view>
     </view>
   </block>
 </view>

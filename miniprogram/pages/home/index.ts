@@ -11,6 +11,7 @@ import { openTimetable, openUiTab } from '../../ui/navigation';
 import { homeShare } from '../../services/share';
 import { TRIAGE_SCENARIOS, TriageTarget, classifyTriage, triageRouteUrl } from '../../services/triage';
 import { buildDemoTimetable, clearDemoTimetable, isDemoTimetableActive } from '../../services/timetable/demo';
+import { loadLiteMode } from '../../data/campus-directory';
 
 /** 只声明页面用到的事件字段，避免依赖 typings 内部结构。 */
 interface TapEvent {
@@ -193,6 +194,7 @@ function buildHero(options: {
 
 Page({
   data: {
+    liteMode: false,
     brief: emptyBrief(emptySettings(), '2026-01-01', 0),
     state: 'loading' as LoadState,
     demoMode: false,
@@ -222,11 +224,14 @@ Page({
   fixedToday: '',
   fixedClock: -1,
   triageBlurTimer: 0 as ReturnType<typeof setTimeout> | 0,
+  countdownTimer: 0 as ReturnType<typeof setInterval> | 0,
+  lastEffectiveCourses: [] as Course[],
+  lastEffectiveSettings: emptySettings() as TimetableSettings,
   onLoad(query: { today?: string; clock?: string } = {}) {
     this.fixedToday = typeof query.today === 'string' ? query.today : '';
     const clock = Number(query.clock);
     this.fixedClock = typeof query.clock === 'string' && Number.isFinite(clock) ? clock : -1;
-    this.setData({ dateTile: dateTileOf(this.todayText()) });
+    this.setData({ liteMode: loadLiteMode(), dateTile: dateTileOf(this.todayText()) });
     this.loadPlanStrip();
     this.loadUpcomingGoal();
     return this.loadToday();
@@ -236,9 +241,10 @@ Page({
    * 从目标日页返回就能看到倒计时更新，不用手动刷新。
    */
   onShow() {
-    this.setData({ dateTile: dateTileOf(this.todayText()) });
+    this.setData({ liteMode: loadLiteMode(), dateTile: dateTileOf(this.todayText()) });
     this.loadPlanStrip();
     this.loadUpcomingGoal();
+    this.startCountdownTimer();
     return this.loadToday();
   },
   todayText(): string {
@@ -268,6 +274,8 @@ Page({
           effectiveCourses = demo.courses;
           demoMode = true;
         }
+        this.lastEffectiveCourses = effectiveCourses;
+        this.lastEffectiveSettings = effectiveSettings;
         const brief = buildTodayBrief({ courses: effectiveCourses, settings: effectiveSettings, today, clockMinutes: clock, goals: loadGoals() });
         this.setData({
           brief,
@@ -357,11 +365,50 @@ Page({
       this.triageBlurTimer = 0;
     }
   },
+  startCountdownTimer() {
+    this.clearCountdownTimer();
+    if (this.fixedClock >= 0 || typeof setInterval !== 'function') return;
+    this.countdownTimer = setInterval(() => {
+      this.refreshHeroClock();
+    }, 60000);
+  },
+  clearCountdownTimer() {
+    if (this.countdownTimer) {
+      if (typeof clearInterval === 'function') clearInterval(this.countdownTimer);
+      this.countdownTimer = 0;
+    }
+  },
+  refreshHeroClock() {
+    if (this.data.state !== 'ready') return;
+    const today = this.todayText();
+    const clock = this.clockMinutes();
+    const brief = buildTodayBrief({
+      courses: this.lastEffectiveCourses,
+      settings: this.lastEffectiveSettings,
+      today,
+      clockMinutes: clock,
+      goals: loadGoals(),
+    });
+    this.setData({
+      dateTile: dateTileOf(today),
+      brief,
+      hero: buildHero({
+        state: 'ready',
+        brief,
+        courses: this.lastEffectiveCourses,
+        settings: this.lastEffectiveSettings,
+        hasTimes: brief.hasTimes,
+        clockMinutes: clock,
+      }),
+    });
+  },
   onHide() {
     this.clearTriageBlurTimer();
+    this.clearCountdownTimer();
   },
   onUnload() {
     this.clearTriageBlurTimer();
+    this.clearCountdownTimer();
   },
   onTriageFocus() {
     this.clearTriageBlurTimer();

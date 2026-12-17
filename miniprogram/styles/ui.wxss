@@ -783,6 +783,7 @@ button.u2-icon-btn:not([size='mini']) {
 .u2-lite .tt2-btn-secondary,
 .u2-lite .tt2-btn-danger,
 .u2-lite .tt2-seg-item.on,
+.u2-lite .tt-seg,
 .u2-lite .focus-seg-on {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -857,6 +858,19 @@ button.u2-icon-btn:not([size='mini']) {
   .cal-goal-btn-ok {
     background: #102924 !important;
     color: #38c7ad !important;
+    border-color: rgba(56, 199, 173, 0.36) !important;
+  }
+  .tt-add-btn,
+  button.tt-add-btn:not([size='mini']) {
+    background: #c41c23 !important;
+    color: #ffffff !important;
+  }
+  .tt-gpa-hero {
+    background: linear-gradient(135deg, #c41c23, #9c141a) !important;
+    color: #ffffff !important;
+  }
+  .tt-focus-btn,
+  .tt-cell-free {
     border-color: rgba(56, 199, 173, 0.36) !important;
   }
   .u2-lite {

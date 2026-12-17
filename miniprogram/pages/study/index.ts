@@ -4,6 +4,7 @@ import { focusStatsOf, loadFocusHistory } from '../../services/goals/focus';
 import { shanghaiToday } from '../../services/dates/index';
 import { WEEKDAY_SHORT } from '../../services/timetable/view';
 import { studyShare } from '../../services/share';
+import { loadLiteMode } from '../../data/campus-directory';
 
 /**
  * 学习聚合页（设计图 11 + experience-upgrade-2026-12 / 02 屏）：
@@ -52,14 +53,19 @@ function dateTextOf(date: string): string {
 
 Page({
   data: {
+    liteMode: false,
     hero: { ...EMPTY_HERO } as GoalHero,
     plan: {
       hasPlan: false, meta: '', doneCount: 0, totalCount: 0, percent: 0, nextLabel: '', nextBlockId: '',
     } as PlanLine,
     focusWeekMinutes: 0,
   },
+  onLoad() {
+    this.setData({ liteMode: loadLiteMode() });
+  },
   /** 目标日与计划都在本机，每次显示都重算：从目标日页或专注页返回就能看到进度更新。 */
   onShow() {
+    this.setData({ liteMode: loadLiteMode() });
     this.loadGoal();
     this.loadPlanLine();
     this.loadFocusLine();

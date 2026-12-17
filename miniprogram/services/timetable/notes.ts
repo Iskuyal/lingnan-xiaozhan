@@ -4,11 +4,11 @@
  * 严格纯本机存储，不改动云端课表 schema，不上传个人隐私记录。
  * 缓存损坏时静默降级为空记录，保证课表详情抽屉不崩。
  */
+import { compareText, isValidDate } from '../dates/index';
+
 export const COURSE_NOTES_STORAGE_KEY = 'ln_timetable_course_notes_v1';
 export const MAX_COURSE_TODOS = 30;
 export const MAX_TODO_TITLE_LENGTH = 60;
-
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export interface CourseTodoItem {
   id: string;
@@ -30,21 +30,11 @@ export type AddCourseTodoResult =
 
 type NoteStoreMap = Record<string, CourseNoteRecord>;
 
-function isValidIsoDate(raw: string): boolean {
-  const m = DATE_PATTERN.exec(raw);
-  if (m === null) return false;
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  const d = Number(m[3]);
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-}
-
 function sortTodos(todos: CourseTodoItem[]): CourseTodoItem[] {
   return [...todos].sort((a, b) => {
     if (a.done !== b.done) return a.done ? 1 : -1;
     if (a.dueDate !== '' && b.dueDate !== '' && a.dueDate !== b.dueDate) {
-      return a.dueDate.localeCompare(b.dueDate);
+      return compareText(a.dueDate, b.dueDate);
     }
     if (a.dueDate !== '' && b.dueDate === '') return -1;
     if (a.dueDate === '' && b.dueDate !== '') return 1;
@@ -68,7 +58,7 @@ function sanitizeRecord(raw: unknown): CourseNoteRecord {
       if (item === null || typeof item !== 'object') continue;
       const t = item as { id?: unknown; title?: unknown; dueDate?: unknown; done?: unknown; createdAt?: unknown };
       if (typeof t.id !== 'string' || t.id === '' || typeof t.title !== 'string' || t.title.trim() === '') continue;
-      const dueDate = typeof t.dueDate === 'string' && isValidIsoDate(t.dueDate) ? t.dueDate : '';
+      const dueDate = typeof t.dueDate === 'string' && isValidDate(t.dueDate) ? t.dueDate : '';
       todos.push({
         id: t.id,
         title: t.title.trim().slice(0, MAX_TODO_TITLE_LENGTH),
@@ -83,6 +73,7 @@ function sanitizeRecord(raw: unknown): CourseNoteRecord {
 }
 
 function readAllNotes(): NoteStoreMap {
+  if (typeof wx === 'undefined' || typeof wx.getStorageSync !== 'function') return {};
   try {
     const raw = wx.getStorageSync(COURSE_NOTES_STORAGE_KEY);
     if (typeof raw !== 'string' || raw.trim() === '') return {};
@@ -100,6 +91,7 @@ function readAllNotes(): NoteStoreMap {
 }
 
 function writeAllNotes(map: NoteStoreMap): void {
+  if (typeof wx === 'undefined' || typeof wx.setStorageSync !== 'function') return;
   try {
     wx.setStorageSync(COURSE_NOTES_STORAGE_KEY, JSON.stringify(map));
   } catch {
@@ -116,6 +108,16 @@ export function loadCourseNote(courseId: string): CourseNoteRecord {
   if (id === '') return emptyRecord();
   const map = readAllNotes();
   return map[id] ?? emptyRecord();
+}
+
+/** 删除整门课程对应的本机随手记（删课成功后调用，避免孤儿记录残留）。 */
+export function removeCourseNote(courseId: string): void {
+  const id = normalizeCourseId(courseId);
+  if (id === '') return;
+  const map = readAllNotes();
+  if (!Object.prototype.hasOwnProperty.call(map, id)) return;
+  delete map[id];
+  writeAllNotes(map);
 }
 
 function saveCourseNote(courseId: string, record: CourseNoteRecord): CourseNoteRecord {
@@ -155,7 +157,7 @@ export function addCourseTodo(courseId: string, titleRaw: string, dueDateRaw: st
   const title = typeof titleRaw === 'string' ? titleRaw.trim() : '';
   if (title === '') return { ok: false, error: '请先输入作业或待办内容' };
   const dueDate = typeof dueDateRaw === 'string' ? dueDateRaw.trim() : '';
-  if (dueDate !== '' && !isValidIsoDate(dueDate)) {
+  if (dueDate !== '' && !isValidDate(dueDate)) {
     return { ok: false, error: '截止日期格式应为 YYYY-MM-DD' };
   }
   const current = loadCourseNote(id);

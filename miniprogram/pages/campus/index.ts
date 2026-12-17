@@ -55,6 +55,7 @@ const EMPTY_STATS: BackupPreview = {
   focusSessions: 0,
   defenseHistory: 0,
   examCards: 0,
+  courseNotes: 0,
   prefsCount: 0,
   totalItems: 0,
 };

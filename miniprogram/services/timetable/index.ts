@@ -7,6 +7,7 @@
  */
 import { Course, CourseInput, DraftCourse, TimetableDraft } from './types';
 import { requireCloud, transportMessage } from '../cloud';
+import { removeCourseNote } from './notes';
 
 export const FUNCTION_NAME = 'timetable';
 /** 与云函数 MAX_FILE_BYTES 一致：上传前先挡一次，避免白传大文件。 */
@@ -185,9 +186,10 @@ export async function undoScopedCourse(requestId: string): Promise<void> {
   await callTimetable({ action: 'undoScopedChange', requestId });
 }
 
-/** 删除一条已保存的课程，返回剩余条数。 */
+/** 删除一条已保存的课程，返回剩余条数，并同步清理该课本机随手记。 */
 export async function deleteCourse(id: string): Promise<number> {
   const result = await callTimetable<{ count: number }>({ action: 'deleteCourse', id });
+  removeCourseNote(id);
   return typeof result.count === 'number' ? result.count : 0;
 }
 

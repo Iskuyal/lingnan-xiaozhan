@@ -8,7 +8,7 @@
  */
 import { Course } from './types';
 import { TimetableSettings, minutesOfClock, sectionTimeAt } from './settings';
-import { addDays, isValidStartDate } from './semester';
+import { addDays, isValidStartDate, weekdayOf } from './semester';
 import { sectionTextOf } from './now';
 
 export type IcsScope = 'week' | 'semester';
@@ -89,6 +89,23 @@ function sanitizeUidPart(raw: string): string {
   return cleaned === '' ? 'course' : cleaned.slice(0, 32);
 }
 
+/** RFC 5545 Section 3.1 折行：按 UTF-8 字节长度切分，不截断多字节码点或代理对。 */
+function foldIcsLine(line: string, maxOctets = 75): string {
+  let out = '';
+  let currentOctets = 0;
+  for (const ch of line) {
+    const cp = ch.codePointAt(0) ?? 0;
+    const octets = cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+    if (currentOctets > 0 && currentOctets + octets > maxOctets) {
+      out += '\r\n ';
+      currentOctets = 1;
+    }
+    out += ch;
+    currentOctets += octets;
+  }
+  return out;
+}
+
 /** 按指定范围（单周或整学期）生成 `.ics` 日历文本与统计摘要。 */
 export function buildTimetableIcs(input: BuildIcsInput): BuildIcsResult {
   const { courses, settings, scope } = input;
@@ -110,6 +127,8 @@ export function buildTimetableIcs(input: BuildIcsInput): BuildIcsResult {
   }
 
   const stamp = formatUtcStamp(new Date());
+  const startWd = weekdayOf(settings.startDate) ?? 1;
+  const week1Monday = addDays(settings.startDate, -(startWd - 1));
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -118,6 +137,16 @@ export function buildTimetableIcs(input: BuildIcsInput): BuildIcsResult {
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(settings.semesterName.trim() || '岭南小栈课表')}`,
     'X-WR-TIMEZONE:Asia/Shanghai',
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Shanghai',
+    'X-LIC-LOCATION:Asia/Shanghai',
+    'BEGIN:STANDARD',
+    'TZOFFSETFROM:+0800',
+    'TZOFFSETTO:+0800',
+    'TZNAME:CST',
+    'DTSTART:19700101T000000',
+    'END:STANDARD',
+    'END:VTIMEZONE',
   ];
 
   let eventCount = 0;
@@ -127,7 +156,13 @@ export function buildTimetableIcs(input: BuildIcsInput): BuildIcsResult {
 
   for (let courseIndex = 0; courseIndex < courses.length; courseIndex += 1) {
     const course = courses[courseIndex];
-    if (course.weekday < 1 || course.weekday > 7 || !Array.isArray(course.weeks) || course.weeks.length === 0) {
+    if (
+      course.weeksRecognized === false
+      || course.weekday < 1
+      || course.weekday > 7
+      || !Array.isArray(course.weeks)
+      || course.weeks.length === 0
+    ) {
       skippedCourses += 1;
       continue;
     }
@@ -147,7 +182,7 @@ export function buildTimetableIcs(input: BuildIcsInput): BuildIcsResult {
 
     for (const week of targetWeeks) {
       const offsetDays = (week - 1) * 7 + (course.weekday - 1);
-      const isoDate = addDays(settings.startDate, offsetDays);
+      const isoDate = addDays(week1Monday, offsetDays);
       if (isoDate === '') continue;
 
       for (let rangeIndex = 0; rangeIndex < ranges.length; rangeIndex += 1) {
@@ -162,7 +197,7 @@ export function buildTimetableIcs(input: BuildIcsInput): BuildIcsResult {
         ].filter((part) => part !== '');
 
         lines.push('BEGIN:VEVENT');
-        lines.push(`UID:${uidPrefix}-w${week}-r${rangeIndex}@lingnan-xiaozhan`);
+        lines.push(`UID:${uidPrefix}-i${courseIndex}-d${course.weekday}-w${week}-r${rangeIndex}@lingnan-xiaozhan`);
         lines.push(`DTSTAMP:${stamp}`);
 
         if (clockRange !== null) {
@@ -207,7 +242,7 @@ export function buildTimetableIcs(input: BuildIcsInput): BuildIcsResult {
 
   return {
     ok: true,
-    content: `${lines.join('\r\n')}\r\n`,
+    content: `${lines.map((line) => foldIcsLine(line)).join('\r\n')}\r\n`,
     fileName,
     eventCount,
     timedEventCount,

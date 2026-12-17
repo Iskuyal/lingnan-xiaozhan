@@ -160,7 +160,7 @@
     <view id="backup-entry" class="u2-row" hover-class="pressed" bindtap="onOpenBackup" aria-label="本机数据备份与迁移">
       <view class="u2-row-main">
         <view class="u2-row-title">本机数据备份与迁移</view>
-        <view class="u2-row-sub">导出或粘贴恢复目标日、计划、专注、答辩与考场卡</view>
+        <view class="u2-row-sub">导出或粘贴恢复目标日、计划、专注、答辩、考场卡与随手记</view>
       </view>
       <text class="u2-chev">›</text>
     </view>
@@ -224,7 +224,7 @@
           <view class="campus-stat-cap">考场卡</view>
         </view>
       </view>
-      <view class="campus-sheet-sub u2-num">另含：学习计划 {{backupStats.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupStats.defenseHistory}} 条 · 偏好 {{backupStats.prefsCount}} 项</view>
+      <view class="campus-sheet-sub u2-num">另含：学习计划 {{backupStats.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupStats.defenseHistory}} 条 · 课程随手记 {{backupStats.courseNotes}} 门 · 偏好 {{backupStats.prefsCount}} 项</view>
 
       <button id="backup-export-btn" class="u2-btn u2-btn-primary campus-sheet-full" hover-class="pressed" bindtap="onExportBackup">生成并一键复制备份文本</button>
 
@@ -248,7 +248,7 @@
       <view wx:if="{{backupPreview !== null}}" id="backup-preview" class="campus-preview">
         <view class="campus-preview-title">校验通过 · 待恢复条目预览</view>
         <view class="campus-preview-line u2-num">目标日 {{backupPreview.goals}} 条 · 专注 {{backupPreview.focusSessions}} 条 · 考场卡 {{backupPreview.examCards}} 条</view>
-        <view class="campus-preview-line u2-num">学习计划 {{backupPreview.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupPreview.defenseHistory}} 条 · 偏好 {{backupPreview.prefsCount}} 项</view>
+        <view class="campus-preview-line u2-num">学习计划 {{backupPreview.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupPreview.defenseHistory}} 条 · 课程随手记 {{backupPreview.courseNotes}} 门 · 偏好 {{backupPreview.prefsCount}} 项</view>
         <view wx:if="{{backupIgnoredText !== ''}}" class="campus-preview-line">{{backupIgnoredText}}</view>
       </view>
 

@@ -194,18 +194,29 @@ test('styles/ui.wxss 深色令牌满足 WCAG 2.1 AA 对比度且不污染 app.wx
   }
   assert.ok(contrastRatio(darkTokens.get('--icon-muted'), darkTokens.get('--surface')) >= 3.0, '深色图标色对比度须 >= 3:1');
 
-  // 深色下红底主按钮必须保持白字 #ffffff，避免继承暗色 --surface
+  // 深色下红底主按钮与工具箱按钮/绩点卡必须保持白字且深红底 >= 4.5:1
   assert.match(darkSection, /\.u2-btn-primary[\s\S]*?color:\s*#ffffff/i);
   assert.match(darkSection, /\.lg-dialog-confirm[\s\S]*?color:\s*#ffffff/i);
+  const addBtnMatch = darkSection.match(/\.tt-add-btn[\s\S]*?background:\s*(#[0-9a-f]{6})\s*!important;\s*color:\s*#ffffff/i);
+  assert.ok(addBtnMatch !== null, '深色模式必须覆写 .tt-add-btn 为深红底白字');
+  assert.ok(contrastRatio('#ffffff', addBtnMatch[1]) >= 4.5, `深色 .tt-add-btn 白字在 ${addBtnMatch[1]} 上对比度须 >= 4.5:1`);
+  const gpaHeroMatch = darkSection.match(/\.tt-gpa-hero\s*\{[\s\S]*?background:\s*linear-gradient\([^,]+,\s*(#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\)\s*!important;\s*color:\s*#ffffff/i);
+  assert.ok(gpaHeroMatch !== null, '深色模式必须覆写 .tt-gpa-hero 渐变底为深红白字');
+  assert.ok(contrastRatio('#ffffff', gpaHeroMatch[1]) >= 4.5 && contrastRatio('#ffffff', gpaHeroMatch[2]) >= 4.5, '深色 .tt-gpa-hero 渐变两端与白字对比度须 >= 4.5:1');
 
   // 手动省电流畅模式 .u2-lite 规则
   assert.ok(uiWxss.includes('.u2-lite'), 'styles/ui.wxss 必须定义 .u2-lite 省电流畅模式');
+  assert.ok(uiWxss.includes('.u2-lite .tt-seg'), '.u2-lite 必须覆盖 .tt-seg 分段器');
   assert.match(uiWxss, /\.u2-lite[\s\S]*?backdrop-filter:\s*none\s*!important/i);
   assert.match(uiWxss, /\.u2-lite[\s\S]*?transition-duration:\s*0s\s*!important/i);
 });
 
-test('允许修改范围内的 6 个页面均在根容器绑定 liteMode 流畅模式 class', () => {
+test('核心主入口与目标/校历/工具箱等 10 个页面均在根容器绑定 liteMode 流畅模式 class', () => {
   const pages = [
+    'miniprogram/pages/home/index.wxml',
+    'miniprogram/pages/timetable/index.wxml',
+    'miniprogram/pages/timetable/tools/index.wxml',
+    'miniprogram/pages/study/index.wxml',
     'miniprogram/pages/campus/index.wxml',
     'miniprogram/pages/campus/ai-trust/index.wxml',
     'miniprogram/pages/goals/index.wxml',
@@ -507,4 +518,100 @@ test('campus 页面：双校区切换、拨号前确认、省电流畅模式切�
   } finally {
     h.cleanup();
   }
+});
+
+test('backup.ts：支持课程本机随手记 ln_timetable_course_notes_v1 导出、校验、合并、覆盖与回滚', () => {
+  const KEY = 'ln_timetable_course_notes_v1';
+  const existing = {
+    c1: {
+      absenceCount: 1,
+      todos: [
+        { id: 't1', title: '实验一', dueDate: '2026-12-18', done: false, createdAt: 10 },
+        { id: 't2', title: '仅本地', dueDate: '', done: false, createdAt: 11 },
+      ],
+    },
+    c2: { absenceCount: 2, todos: [] },
+  };
+  const incoming = {
+    c1: {
+      absenceCount: 3,
+      todos: [
+        { id: 't1', title: '实验一', dueDate: '2026-12-18', done: true, createdAt: 10 },
+        { id: 't3', title: '来自旧机', dueDate: '2026-12-22', done: false, createdAt: 20 },
+      ],
+    },
+    c3: { absenceCount: 0, todos: [{ id: 't4', title: '预习', dueDate: '', done: false, createdAt: 30 }] },
+  };
+
+  const h = createHarness({ seed: [[KEY, JSON.stringify(existing)]] });
+  let incomingPayload;
+  let emptyPayload;
+  try {
+    const backup = h.loadFresh('dist/services/backup.js');
+    assert.ok(backup.BACKUP_ALLOWED_KEYS.includes(KEY));
+
+    const exported = backup.parseAndValidateBackup(backup.exportLocalBackup(1000));
+    assert.equal(exported.ok, true);
+    assert.equal(exported.preview.courseNotes, 2);
+    assert.equal(exported.preview.totalItems, 2);
+
+    const badData = { [KEY]: '[]' };
+    const badRes = backup.parseAndValidateBackup(JSON.stringify({
+      schemaVersion: 1, exportedAt: '2026-12-17T00:00:00.000Z', checksum: backup.computeBackupChecksum(badData), data: badData,
+    }));
+    assert.equal(badRes.ok, false);
+
+    const inData = { [KEY]: JSON.stringify(incoming) };
+    const parsedIn = backup.parseAndValidateBackup(JSON.stringify({
+      schemaVersion: 1, exportedAt: '2026-12-17T00:00:00.000Z', checksum: backup.computeBackupChecksum(inData), data: inData,
+    }));
+    assert.equal(parsedIn.ok, true);
+    assert.equal(parsedIn.preview.courseNotes, 2);
+    incomingPayload = parsedIn.payload;
+
+    const merged = backup.applyLocalBackup(incomingPayload, 'merge');
+    assert.equal(merged.ok, true);
+    const saved = JSON.parse(h.store.get(KEY));
+    assert.equal(saved.c1.absenceCount, 3);
+    assert.equal(saved.c1.todos.find((t) => t.id === 't1').done, true);
+    assert.ok(saved.c1.todos.some((t) => t.id === 't2'));
+    assert.ok(saved.c1.todos.some((t) => t.id === 't3'));
+    assert.equal(saved.c2.absenceCount, 2);
+    assert.equal(saved.c3.todos.length, 1);
+
+    emptyPayload = backup.parseAndValidateBackup(JSON.stringify({
+      schemaVersion: 1, exportedAt: '2026-12-17T00:00:00.000Z', checksum: backup.computeBackupChecksum({}), data: {},
+    })).payload;
+    const overwritten = backup.applyLocalBackup(emptyPayload, 'overwrite');
+    assert.equal(overwritten.ok, true);
+    assert.equal(h.store.has(KEY), false);
+  } finally {
+    h.cleanup();
+  }
+
+  // 回滚验证：覆盖写 goal-days 后写 notes 失败 -> 原有 notes 保留
+  let tripped = false;
+  const orig = JSON.stringify(existing);
+  const hFail = createHarness({
+    seed: [[KEY, orig]],
+    failSetOn: (_count, key) => {
+      if (key === KEY && !tripped) {
+        tripped = true;
+        return true;
+      }
+      return false;
+    },
+  });
+  try {
+    const backup = hFail.loadFresh('dist/services/backup.js');
+    const res = backup.applyLocalBackup(incomingPayload, 'overwrite');
+    assert.equal(res.ok, false);
+    assert.equal(hFail.store.get(KEY), orig);
+  } finally {
+    hFail.cleanup();
+  }
+
+  const campusWxml = fs.readFileSync(path.resolve('miniprogram/pages/campus/index.wxml'), 'utf8');
+  assert.match(campusWxml, /backupStats\.courseNotes/);
+  assert.match(campusWxml, /backupPreview\.courseNotes/);
 });

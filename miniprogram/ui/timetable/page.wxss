@@ -967,6 +967,12 @@ button.tt2-note-add-btn:not([size='mini']) {
   justify-content: space-between;
   gap: 8px;
 }
+.tt2-note-due-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
 .tt2-note-due-pick {
   font-size: 12px;
   font-weight: 400;

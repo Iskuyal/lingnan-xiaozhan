@@ -2,7 +2,7 @@
  * 本机数据一键备份与换机恢复（纯客户端，0 云端上传，不触碰云端课表）。
  *
  * 白名单键（全部核实自仓库源码，明确排除临时导航纸条、示例课表开关与一次性提示标记）：
- * - 业务数据 5 键：goal-days/v1、study-plan/v1、study-focus/v1、defense-history/v1、exam-cards/v1
+ * - 业务数据 6 键：goal-days/v1、study-plan/v1、study-focus/v1、defense-history/v1、exam-cards/v1、ln_timetable_course_notes_v1
  * - 本机偏好 2 键：campus-pref/v1、ui-lite-mode/v1
  *
  * 原子回滚：写入前对全部白名单键拍照；若任一次写入或删除抛错，立即恢复原有快照。
@@ -15,6 +15,7 @@ export const BACKUP_ALLOWED_KEYS = [
   'study-focus/v1',
   'defense-history/v1',
   'exam-cards/v1',
+  'ln_timetable_course_notes_v1',
   'campus-pref/v1',
   'ui-lite-mode/v1',
 ] as const;
@@ -35,6 +36,7 @@ export interface BackupPreview {
   focusSessions: number;
   defenseHistory: number;
   examCards: number;
+  courseNotes: number;
   prefsCount: number;
   totalItems: number;
 }
@@ -130,6 +132,10 @@ function previewOf(data: Partial<Record<BackupKey, string>>): BackupPreview {
   const focusSessions = (parseJsonArray(data['study-focus/v1']) ?? []).length;
   const defenseHistory = (parseJsonArray(data['defense-history/v1']) ?? []).length;
   const examCards = (parseJsonArray(data['exam-cards/v1']) ?? []).length;
+  const notesObj = parseJsonObject(data['ln_timetable_course_notes_v1']);
+  const courseNotes = notesObj !== null && notesObj !== 'invalid'
+    ? Object.keys(notesObj).filter((k) => k.trim() !== '').length
+    : 0;
   let prefsCount = 0;
   if (data['campus-pref/v1'] === 'guangzhou' || data['campus-pref/v1'] === 'qingyuan') prefsCount += 1;
   if (data['ui-lite-mode/v1'] === '1') prefsCount += 1;
@@ -139,8 +145,9 @@ function previewOf(data: Partial<Record<BackupKey, string>>): BackupPreview {
     focusSessions,
     defenseHistory,
     examCards,
+    courseNotes,
     prefsCount,
-    totalItems: goals + (hasStudyPlan ? 1 : 0) + focusSessions + defenseHistory + examCards + prefsCount,
+    totalItems: goals + (hasStudyPlan ? 1 : 0) + focusSessions + defenseHistory + examCards + courseNotes + prefsCount,
   };
 }
 
@@ -226,6 +233,11 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
         return { ok: false, error: '学习计划数据格式损坏，无法恢复' };
       }
       cleanData[typedKey] = val;
+    } else if (typedKey === 'ln_timetable_course_notes_v1') {
+      if (parseJsonObject(val) === 'invalid') {
+        return { ok: false, error: '课程随手记数据格式损坏，无法恢复' };
+      }
+      cleanData[typedKey] = val;
     } else if (typedKey === 'campus-pref/v1') {
       if (val !== 'guangzhou' && val !== 'qingyuan') {
         return { ok: false, error: '校区偏好值不合法，仅支持 guangzhou 或 qingyuan' };
@@ -291,6 +303,61 @@ function mergeArrayJson(
   return JSON.stringify(merged.slice(0, max));
 }
 
+function safeAbsenceCount(raw: unknown): number {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? Math.min(raw, 99) : 0;
+}
+
+function mergeCourseNotesJson(existingRaw: string | null, incomingRaw: string): string {
+  const prevParsed = parseJsonObject(existingRaw ?? undefined);
+  const nextParsed = parseJsonObject(incomingRaw);
+  const prevMap = prevParsed !== null && prevParsed !== 'invalid' ? prevParsed : {};
+  const nextMap = nextParsed !== null && nextParsed !== 'invalid' ? nextParsed : {};
+  const ids = new Set<string>([...Object.keys(prevMap), ...Object.keys(nextMap)]);
+  const merged: Record<string, { absenceCount: number; todos: Record<string, unknown>[] }> = {};
+  for (const courseId of ids) {
+    if (courseId.trim() === '' || courseId === '__proto__' || courseId === 'constructor' || courseId === 'prototype') continue;
+    const prevRec = hasOwn(prevMap, courseId) && prevMap[courseId] !== null && typeof prevMap[courseId] === 'object'
+      ? (prevMap[courseId] as { absenceCount?: unknown; todos?: unknown })
+      : null;
+    const nextRec = hasOwn(nextMap, courseId) && nextMap[courseId] !== null && typeof nextMap[courseId] === 'object'
+      ? (nextMap[courseId] as { absenceCount?: unknown; todos?: unknown })
+      : null;
+    const absenceCount = Math.max(safeAbsenceCount(prevRec?.absenceCount), safeAbsenceCount(nextRec?.absenceCount));
+    const byId = new Map<string, Record<string, unknown>>();
+    const ingest = (rawTodos: unknown, preferOnTie: boolean) => {
+      if (!Array.isArray(rawTodos)) return;
+      for (const item of rawTodos) {
+        if (item === null || typeof item !== 'object' || Array.isArray(item)) continue;
+        const rec = item as Record<string, unknown>;
+        if (typeof rec.id !== 'string' || rec.id.trim() === '' || typeof rec.title !== 'string' || rec.title.trim() === '') continue;
+        const old = byId.get(rec.id);
+        if (old === undefined) {
+          byId.set(rec.id, rec);
+          continue;
+        }
+        const oldDone = old.done === true;
+        const newDone = rec.done === true;
+        if (newDone && !oldDone) {
+          byId.set(rec.id, rec);
+        } else if (!newDone && oldDone) {
+          continue;
+        } else {
+          const oldAt = typeof old.createdAt === 'number' && Number.isFinite(old.createdAt) ? old.createdAt : 0;
+          const newAt = typeof rec.createdAt === 'number' && Number.isFinite(rec.createdAt) ? rec.createdAt : 0;
+          if (newAt > oldAt || (newAt === oldAt && preferOnTie)) byId.set(rec.id, rec);
+        }
+      }
+    };
+    ingest(prevRec?.todos, false);
+    ingest(nextRec?.todos, true);
+    const todos = [...byId.values()].slice(0, 30);
+    if (absenceCount > 0 || todos.length > 0) {
+      merged[courseId] = { absenceCount, todos };
+    }
+  }
+  return JSON.stringify(merged);
+}
+
 function removeKey(key: BackupKey): void {
   if (typeof wx.removeStorageSync === 'function') {
     wx.removeStorageSync(key);
@@ -344,6 +411,8 @@ export function applyLocalBackup(payload: BackupPayload, mode: BackupRestoreMode
         const nextCreated = typeof nextObj.createdAt === 'number' ? nextObj.createdAt : 0;
         if (nextCreated >= prevCreated) plan.set(key, incomingVal);
       }
+    } else if (key === 'ln_timetable_course_notes_v1') {
+      plan.set(key, mergeCourseNotesJson(existingVal, incomingVal));
     } else {
       plan.set(key, incomingVal);
     }
