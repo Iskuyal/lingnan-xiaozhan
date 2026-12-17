@@ -1,12 +1,13 @@
 /**
- * 课表工具箱（第二批设计图 02）：
- * 1. 共同空档约自习：用 30 位位掩码短口令比对最多 5 人的共同空闲时段，不含课名与教室；
- * 2. 学分与绩点试算：读取已导入课表的学分在本机内存中做参考 5.0 制试算，不落盘不上传。
+ * 课表工具箱（设计稿 01 / 02）：
+ * 1. 约空档：30 位不含课名与教室的隐私空档口令，支持最多 8 人小组热力聚合与备注；
+ * 2. 算绩点：读取已导入课表学分本机 5.0 制试算 + 目标均绩反推，纯内存不上传；
+ * 3. 导出日历：纯前端生成 RFC 5545 标准 `.ics` 文件，未填作息绝不编造校方时刻。
  */
 import { listCourses } from '../../../services/timetable/index';
 import { buildDemoTimetable, isDemoTimetableActive } from '../../../services/timetable/demo';
-import { loadSettings } from '../../../services/timetable/settings';
-import { weekIndexOf, weekSpanWithSemester } from '../../../services/timetable/semester';
+import { TimetableSettings, emptySettings, loadSettings, minutesOfClock } from '../../../services/timetable/settings';
+import { isValidStartDate, weekIndexOf, weekSpanWithSemester } from '../../../services/timetable/semester';
 import { Course } from '../../../services/timetable/types';
 import { shanghaiToday } from '../../../services/dates/index';
 import {
@@ -15,8 +16,10 @@ import {
   GpaSummary,
   MAX_COMMON_PEERS,
   TOOL_WEEKDAYS,
+  TargetGpaPlan,
   buildStudyInviteText,
   calculateGpaSummary,
+  calculateTargetGpaPlan,
   computeCommonFreeGrid,
   countWeekendCourses,
   decodeSlotCode,
@@ -24,17 +27,32 @@ import {
   encodeBusyMask,
   encodeSlotCode,
   firstFreeSlotTopic,
+  normalizePeerAlias,
 } from '../../../services/timetable/tools';
+import { BuildIcsResult, IcsScope, buildTimetableIcs } from '../../../services/timetable/ics';
 import { timetableToolsShare } from '../../../services/share';
 
-type ToolTab = 'slots' | 'gpa';
+type ToolTab = 'slots' | 'gpa' | 'ics';
 
 interface PeerEntry {
   id: string;
   label: string;
+  customAlias: boolean;
   week: number;
   mask: number;
   code: string;
+}
+
+interface IcsPreviewView {
+  ok: boolean;
+  hasStartDate: boolean;
+  startDateLabel: string;
+  timedSectionCount: number;
+  eventCount: number;
+  timedEventCount: number;
+  allDayEventCount: number;
+  skippedCourses: number;
+  message: string;
 }
 
 interface Query {
@@ -44,6 +62,46 @@ interface Query {
 
 let peerSeq = 0;
 
+function countFilledSectionTimes(settings: TimetableSettings): number {
+  return settings.sectionTimes.filter(
+    (slot) => minutesOfClock(slot.start) !== null && minutesOfClock(slot.end) !== null,
+  ).length;
+}
+
+function ungradedCreditsOf(summary: GpaSummary): string {
+  const remaining = Math.max(0, Math.round((summary.totalCredits - summary.countedCredits) * 100) / 100);
+  return remaining > 0 ? String(remaining) : '';
+}
+
+function toIcsPreview(settings: TimetableSettings, result: BuildIcsResult): IcsPreviewView {
+  const hasStartDate = isValidStartDate(settings.startDate);
+  const timedSectionCount = countFilledSectionTimes(settings);
+  if (!result.ok) {
+    return {
+      ok: false,
+      hasStartDate,
+      startDateLabel: hasStartDate ? settings.startDate : '未设置',
+      timedSectionCount,
+      eventCount: 0,
+      timedEventCount: 0,
+      allDayEventCount: 0,
+      skippedCourses: 0,
+      message: result.message,
+    };
+  }
+  return {
+    ok: true,
+    hasStartDate,
+    startDateLabel: settings.startDate,
+    timedSectionCount,
+    eventCount: result.eventCount,
+    timedEventCount: result.timedEventCount,
+    allDayEventCount: result.allDayEventCount,
+    skippedCourses: result.skippedCourses,
+    message: '',
+  };
+}
+
 Page({
   data: {
     activeTab: 'slots' as ToolTab,
@@ -52,11 +110,13 @@ Page({
     demoMode: false,
     weekendNote: '',
     hasTimetable: false,
+    maxPeers: MAX_COMMON_PEERS,
     week: 1,
     totalWeeks: 20,
     weekdays: [...TOOL_WEEKDAYS],
     myCode: 'LN-W01-00000000',
     myMask: 0,
+    peerAlias: '',
     peerInput: '',
     peerError: '',
     peers: [] as PeerEntry[],
@@ -64,14 +124,34 @@ Page({
     grid: computeCommonFreeGrid([0]) as CommonFreeGrid,
     gpaItems: [] as GpaCourseItem[],
     gpaSummary: calculateGpaSummary([]) as GpaSummary,
+    targetGpaInput: '',
+    remainingCreditsInput: '',
+    remainingCreditsCustom: false,
+    targetGpaPlan: calculateTargetGpaPlan({
+      countedCredits: 0,
+      weightedGpa: null,
+      targetGpaText: '',
+      remainingCreditsText: '',
+    }) as TargetGpaPlan,
     customName: '',
     customCredits: '',
     customError: '',
+    icsScope: 'week' as IcsScope,
+    icsPreview: toIcsPreview(emptySettings(), {
+      ok: false,
+      reason: 'missing_start_date',
+      message: '正在读取课表与学期设置…',
+    }) as IcsPreviewView,
   },
   courses: [] as Course[],
+  activeSettings: emptySettings() as TimetableSettings,
 
   onLoad(query?: Query) {
-    const initialTab: ToolTab = query !== undefined && query.tab === 'gpa' ? 'gpa' : 'slots';
+    const initialTab: ToolTab = query !== undefined && query.tab === 'gpa'
+      ? 'gpa'
+      : query !== undefined && query.tab === 'ics'
+        ? 'ics'
+        : 'slots';
     const initialCode = query !== undefined && typeof query.code === 'string' ? query.code.trim() : '';
     this.setData({ activeTab: initialTab, peerInput: initialCode });
     return this.bootstrap(initialCode);
@@ -88,9 +168,20 @@ Page({
       const demo = useDemo ? buildDemoTimetable() : null;
       const activeSettings = demo !== null ? demo.settings : settings;
       this.courses = demo !== null ? demo.courses : courseRes.courses;
+      this.activeSettings = activeSettings;
       const totalWeeks = weekSpanWithSemester(this.courses, activeSettings);
       const currentWeek = weekIndexOf(activeSettings, shanghaiToday()) ?? 1;
       const gpaItems = dedupeCoursesForGpa(this.courses);
+      const gpaSummary = calculateGpaSummary(gpaItems);
+      const remainingCreditsInput = this.data.remainingCreditsCustom
+        ? this.data.remainingCreditsInput
+        : ungradedCreditsOf(gpaSummary);
+      const targetGpaPlan = calculateTargetGpaPlan({
+        countedCredits: gpaSummary.countedCredits,
+        weightedGpa: gpaSummary.weightedGpa,
+        targetGpaText: this.data.targetGpaInput,
+        remainingCreditsText: remainingCreditsInput,
+      });
       this.setData({
         loading: false,
         demoMode: useDemo,
@@ -98,9 +189,12 @@ Page({
         totalWeeks,
         week: currentWeek,
         gpaItems,
-        gpaSummary: calculateGpaSummary(gpaItems),
+        gpaSummary,
+        remainingCreditsInput,
+        targetGpaPlan,
       });
       this.refreshSlotState(currentWeek);
+      this.refreshIcsPreview(this.data.icsScope, currentWeek);
       if (initialCode !== '') this.addPeerFromText(initialCode);
     } catch {
       this.setData({
@@ -109,6 +203,7 @@ Page({
         loadNote: '当前未读到云端课表，仍可直接粘贴队友口令或手动添加试算课程。',
       });
       this.refreshSlotState(this.data.week);
+      this.refreshIcsPreview(this.data.icsScope, this.data.week);
     }
   },
 
@@ -130,20 +225,54 @@ Page({
     });
   },
 
+  refreshIcsPreview(scope: IcsScope, week: number) {
+    const res = buildTimetableIcs({
+      courses: this.courses,
+      settings: this.activeSettings,
+      scope,
+      week,
+    });
+    this.setData({
+      icsScope: scope,
+      icsPreview: toIcsPreview(this.activeSettings, res),
+    });
+  },
+
+  syncTargetGpaPlan(summary: GpaSummary, targetText: string, remainText: string, customRemain: boolean) {
+    const effectiveRemain = customRemain ? remainText : ungradedCreditsOf(summary);
+    const plan = calculateTargetGpaPlan({
+      countedCredits: summary.countedCredits,
+      weightedGpa: summary.weightedGpa,
+      targetGpaText: targetText,
+      remainingCreditsText: effectiveRemain,
+    });
+    this.setData({
+      targetGpaInput: targetText,
+      remainingCreditsInput: effectiveRemain,
+      remainingCreditsCustom: customRemain,
+      targetGpaPlan: plan,
+    });
+  },
+
   onTabTap(event: { currentTarget: { dataset: { tab?: string } } }) {
     const tab = event.currentTarget.dataset.tab;
-    if (tab !== 'slots' && tab !== 'gpa') return;
+    if (tab !== 'slots' && tab !== 'gpa' && tab !== 'ics') return;
     this.setData({ activeTab: tab });
+    if (tab === 'ics') this.refreshIcsPreview(this.data.icsScope, this.data.week);
   },
 
   onPrevWeek() {
     if (this.data.week <= 1) return;
-    this.refreshSlotState(this.data.week - 1);
+    const nextWeek = this.data.week - 1;
+    this.refreshSlotState(nextWeek);
+    this.refreshIcsPreview(this.data.icsScope, nextWeek);
   },
 
   onNextWeek() {
     if (this.data.week >= this.data.totalWeeks) return;
-    this.refreshSlotState(this.data.week + 1);
+    const nextWeek = this.data.week + 1;
+    this.refreshSlotState(nextWeek);
+    this.refreshIcsPreview(this.data.icsScope, nextWeek);
   },
 
   onCopyMyCode() {
@@ -152,6 +281,10 @@ Page({
       success: () => wx.showToast({ title: '空档口令已复制', icon: 'none' }),
       fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }),
     });
+  },
+
+  onPeerAliasInput(event: { detail: { value: string } }) {
+    this.setData({ peerAlias: event.detail.value.slice(0, 12) });
   },
 
   onPeerInput(event: { detail: { value: string } }) {
@@ -181,11 +314,14 @@ Page({
       return;
     }
     peerSeq += 1;
+    const rawAlias = this.data.peerAlias.trim();
+    const label = normalizePeerAlias(rawAlias, this.data.peers.length + 1);
     const nextPeers: PeerEntry[] = [
       ...this.data.peers,
       {
         id: `peer-${peerSeq}`,
-        label: `队友 ${this.data.peers.length + 1}`,
+        label,
+        customAlias: rawAlias !== '',
         week: decoded.week,
         mask: decoded.mask,
         code: decoded.code,
@@ -194,7 +330,7 @@ Page({
     const weekNote = decoded.week !== this.data.week
       ? `已加入（注意：该口令为第 ${decoded.week} 周，你当前查看第 ${this.data.week} 周）`
       : '';
-    this.setData({ peers: nextPeers, peerInput: '', peerError: weekNote });
+    this.setData({ peers: nextPeers, peerInput: '', peerAlias: '', peerError: weekNote });
     this.refreshSlotState(this.data.week);
   },
 
@@ -203,7 +339,7 @@ Page({
     if (typeof id !== 'string' || id === '') return;
     const nextPeers = this.data.peers
       .filter((peer) => peer.id !== id)
-      .map((peer, index) => ({ ...peer, label: `队友 ${index + 1}` }));
+      .map((peer, index) => (peer.customAlias ? peer : { ...peer, label: `队友 ${index + 1}` }));
     this.setData({ peers: nextPeers, peerError: '' });
     this.refreshSlotState(this.data.week);
   },
@@ -228,10 +364,18 @@ Page({
     const nextItems = this.data.gpaItems.map((item) => (
       item.id === id ? { ...item, scoreText: event.detail.value } : item
     ));
-    this.setData({
-      gpaItems: nextItems,
-      gpaSummary: calculateGpaSummary(nextItems),
-    });
+    const gpaSummary = calculateGpaSummary(nextItems);
+    this.setData({ gpaItems: nextItems, gpaSummary });
+    this.syncTargetGpaPlan(gpaSummary, this.data.targetGpaInput, this.data.remainingCreditsInput, this.data.remainingCreditsCustom);
+  },
+
+  onTargetGpaInput(event: { detail: { value: string } }) {
+    this.syncTargetGpaPlan(this.data.gpaSummary, event.detail.value.slice(0, 5), this.data.remainingCreditsInput, this.data.remainingCreditsCustom);
+  },
+
+  onRemainingCreditsInput(event: { detail: { value: string } }) {
+    const val = event.detail.value.slice(0, 6);
+    this.syncTargetGpaPlan(this.data.gpaSummary, this.data.targetGpaInput, val, val.trim() !== '');
   },
 
   onCustomNameInput(event: { detail: { value: string } }) {
@@ -257,21 +401,85 @@ Page({
       ...this.data.gpaItems,
       { id: `manual-${Date.now().toString(36)}-${this.data.gpaItems.length}`, name: name.slice(0, 24), credits: Math.round(credits * 100) / 100, scoreText: '' },
     ];
+    const gpaSummary = calculateGpaSummary(nextItems);
     this.setData({
       gpaItems: nextItems,
-      gpaSummary: calculateGpaSummary(nextItems),
+      gpaSummary,
       customName: '',
       customCredits: '',
       customError: '',
     });
+    this.syncTargetGpaPlan(gpaSummary, this.data.targetGpaInput, this.data.remainingCreditsInput, this.data.remainingCreditsCustom);
   },
 
   onClearScores() {
     const nextItems = this.data.gpaItems.map((item) => ({ ...item, scoreText: '' }));
-    this.setData({
-      gpaItems: nextItems,
-      gpaSummary: calculateGpaSummary(nextItems),
+    const gpaSummary = calculateGpaSummary(nextItems);
+    this.setData({ gpaItems: nextItems, gpaSummary });
+    this.syncTargetGpaPlan(gpaSummary, this.data.targetGpaInput, this.data.remainingCreditsInput, this.data.remainingCreditsCustom);
+  },
+
+  onIcsScopeTap(event: { currentTarget: { dataset: { scope?: string } } }) {
+    const scope = event.currentTarget.dataset.scope;
+    if (scope !== 'week' && scope !== 'semester') return;
+    this.refreshIcsPreview(scope, this.data.week);
+  },
+
+  onShareIcsFile() {
+    const result = buildTimetableIcs({
+      courses: this.courses,
+      settings: this.activeSettings,
+      scope: this.data.icsScope,
+      week: this.data.week,
     });
+    if (!result.ok) {
+      wx.showToast({ title: result.message, icon: 'none' });
+      return;
+    }
+    const wxAny = wx as unknown as {
+      env?: { USER_DATA_PATH?: string };
+      getFileSystemManager?: () => { writeFileSync: (path: string, data: string, encoding: string) => void };
+      shareFileMessage?: (opts: { filePath: string; fileName?: string; success?: () => void; fail?: () => void }) => void;
+    };
+    const userPath = wxAny.env?.USER_DATA_PATH;
+    if (typeof userPath === 'string' && typeof wxAny.getFileSystemManager === 'function' && typeof wxAny.shareFileMessage === 'function') {
+      try {
+        const filePath = `${userPath}/${result.fileName}`;
+        wxAny.getFileSystemManager().writeFileSync(filePath, result.content, 'utf8');
+        wxAny.shareFileMessage({
+          filePath,
+          fileName: result.fileName,
+          success: () => wx.showToast({ title: '已调起 .ics 文件分享', icon: 'none' }),
+          fail: () => wx.showToast({ title: '未完成文件分享，可点下方复制文本', icon: 'none' }),
+        });
+        return;
+      } catch {
+        // 回落至剪贴板复制兜底
+      }
+    }
+    this.onCopyIcsText();
+  },
+
+  onCopyIcsText() {
+    const result = buildTimetableIcs({
+      courses: this.courses,
+      settings: this.activeSettings,
+      scope: this.data.icsScope,
+      week: this.data.week,
+    });
+    if (!result.ok) {
+      wx.showToast({ title: result.message, icon: 'none' });
+      return;
+    }
+    wx.setClipboardData({
+      data: result.content,
+      success: () => wx.showToast({ title: `已复制 ${result.eventCount} 条日历日程`, icon: 'none' }),
+      fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }),
+    });
+  },
+
+  openSettings() {
+    wx.navigateTo({ url: '/pages/timetable/settings/index' });
   },
 
   openImport() {

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>01 · 多人空档聚合与热力标注</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">设计稿 01 · 课表工具箱 · 多人共同空档聚合（2–8 人 · 备注 + 热力）· 待评审</div>
+  <div class="screen">
+    <div class="wx-top">
+      <div class="wx-status"><span>10:08</span><span class="wx-status-icons">5G · 92%</span></div>
+      <div class="wx-nav-row">
+        <span class="wx-nav-left">‹ 课表工具箱</span>
+        <div class="capsule"><span>•••</span><span class="capsule-sep"></span><span>◎</span></div>
+      </div>
+    </div>
+
+    <div class="page">
+      <div class="tsb-seg-3">
+        <div class="tsb-seg-btn on">约空档</div>
+        <div class="tsb-seg-btn">算绩点</div>
+        <div class="tsb-seg-btn">导出日历</div>
+      </div>
+
+      <div class="tsb-card">
+        <div class="tsb-row-between">
+          <span class="t-nav">粘贴队友口令（最多 8 人）</span>
+          <span class="tsb-tag tsb-tag-ok">不含课名与教室</span>
+        </div>
+
+        <div class="tsb-input-stack">
+          <div class="tsb-input-row">
+            <div class="tsb-input tsb-input-alias">组长小陈</div>
+            <div class="tsb-input placeholder">粘贴 LN-W14-... 口令</div>
+            <div class="tsb-btn-sm">加入</div>
+          </div>
+          <div class="t-foot" style="color: var(--lg-text-2);">备注名选填（最多 8 字），留空默认显示“队友 N”。当前已加入 6 / 8 人。</div>
+        </div>
+
+        <div class="tsb-peers">
+          <span class="tsb-chip self">我自己（第14周）</span>
+          <span class="tsb-chip">组长小陈 ×</span>
+          <span class="tsb-chip">林同学 ×</span>
+          <span class="tsb-chip">阿哲 ×</span>
+          <span class="tsb-chip">产品小周 ×</span>
+          <span class="tsb-chip">队友 5 ×</span>
+        </div>
+
+        <div class="tsb-row-between" style="margin-top: 2px;">
+          <span class="t-nav">6 人空闲热力（第 14 周）</span>
+          <span class="tsb-tag tsb-tag-ok num">全员空 3 节</span>
+        </div>
+
+        <div class="tsb-legend">
+          <span class="tsb-legend-item"><span class="tsb-swatch" style="background: var(--lg-success-soft); border: 1px solid var(--lg-success);"></span>全员空</span>
+          <span class="tsb-legend-item"><span class="tsb-swatch" style="background: var(--lg-ai-soft); border: 1px solid var(--lg-ai);"></span>最多人空（5/6）</span>
+          <span class="tsb-legend-item"><span class="tsb-swatch" style="background: var(--lg-canvas); border: 1px solid var(--lg-divider);"></span>部分空闲</span>
+        </div>
+
+        <div class="tsb-grid-head">
+          <div class="tsb-axis"></div>
+          <div class="tsb-day">周一</div>
+          <div class="tsb-day">周二</div>
+          <div class="tsb-day">周三</div>
+          <div class="tsb-day">周四</div>
+          <div class="tsb-day">周五</div>
+        </div>
+
+        <div class="tsb-grid-row">
+          <div class="tsb-axis num">1–2</div>
+          <div class="tsb-cell busy num">2/6</div>
+          <div class="tsb-cell busy num">3/6</div>
+          <div class="tsb-cell best num">5/6空</div>
+          <div class="tsb-cell busy num">1/6</div>
+          <div class="tsb-cell busy num">4/6</div>
+        </div>
+        <div class="tsb-grid-row">
+          <div class="tsb-axis num">3–4</div>
+          <div class="tsb-cell busy num">1/6</div>
+          <div class="tsb-cell busy num">2/6</div>
+          <div class="tsb-cell all">全员空</div>
+          <div class="tsb-cell busy num">3/6</div>
+          <div class="tsb-cell best num">5/6空</div>
+        </div>
+        <div class="tsb-grid-row">
+          <div class="tsb-axis num">5–6</div>
+          <div class="tsb-cell busy num">4/6</div>
+          <div class="tsb-cell all">全员空</div>
+          <div class="tsb-cell busy num">2/6</div>
+          <div class="tsb-cell best num">5/6空</div>
+          <div class="tsb-cell busy num">3/6</div>
+        </div>
+        <div class="tsb-grid-row">
+          <div class="tsb-axis num">7–8</div>
+          <div class="tsb-cell busy num">3/6</div>
+          <div class="tsb-cell busy num">4/6</div>
+          <div class="tsb-cell busy num">4/6</div>
+          <div class="tsb-cell all">全员空</div>
+          <div class="tsb-cell busy num">2/6</div>
+        </div>
+        <div class="tsb-grid-row">
+          <div class="tsb-axis num">9–10</div>
+          <div class="tsb-cell busy num">4/6</div>
+          <div class="tsb-cell busy num">3/6</div>
+          <div class="tsb-cell busy num">3/6</div>
+          <div class="tsb-cell busy num">4/6</div>
+          <div class="tsb-cell busy num">4/6</div>
+        </div>
+        <div class="tsb-grid-row">
+          <div class="tsb-axis num">11–12</div>
+          <div class="tsb-cell busy num">4/6</div>
+          <div class="tsb-cell busy num">4/6</div>
+          <div class="tsb-cell busy num">3/6</div>
+          <div class="tsb-cell busy num">4/6</div>
+          <div class="tsb-cell busy num">4/6</div>
+        </div>
+
+        <div class="tsb-banner-warm">若全员无共同空档，将自动列出“最多人空闲”候选时段（如：周三 1–2 节、周四 5–6 节 5/6 人有空）。</div>
+
+        <div class="tsb-btn-primary">带首个共同空档去专注计时</div>
+        <div class="tsb-btn-secondary">一键复制小组约时间建议</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

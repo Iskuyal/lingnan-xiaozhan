@@ -68,14 +68,17 @@
     </view>
   </view>
 
-  <!-- 内容层：素白 20px 同心「此刻课表卡」+ 左侧内嵌 4px 岭南红胶囊时间标尺 -->
-  <view wx:if="{{hero.mode === 'class'}}" id="hero-card" class="u2-hero home-hero" hover-class="pressed" data-id="{{hero.key}}" bindtap="openCourse" aria-label="{{hero.label}}{{hero.title}}">
+  <!-- 内容层：素白 20px 同心「此刻课表卡」+ 左侧内嵌 4px 岭南红/深绿胶囊时间标尺与精准倒计时 -->
+  <view wx:if="{{hero.mode === 'class'}}" id="hero-card" class="u2-hero home-hero {{hero.isRunning ? 'is-running' : ''}}" hover-class="pressed" data-id="{{hero.key}}" bindtap="openCourse" aria-label="{{hero.label}}{{hero.title}}">
     <view class="u2-hero-top">
       <view class="home-hero-eyebrow">
-        <view class="home-live-dot"></view>
+        <view class="home-live-dot {{hero.isRunning ? 'is-running' : ''}}"></view>
         <text class="u2-hero-label">{{hero.label}}</text>
       </view>
-      <text wx:if="{{hero.sectionText !== ''}}" class="u2-tag u2-tag-line u2-num">{{hero.sectionText}}</text>
+      <view class="home-hero-pills">
+        <text wx:if="{{hero.countdownText !== ''}}" id="hero-countdown" class="home-countdown {{hero.isRunning ? 'is-running' : ''}} u2-num">{{hero.countdownText}}</text>
+        <text wx:if="{{hero.sectionText !== ''}}" class="u2-tag u2-tag-line u2-num">{{hero.sectionText}}</text>
+      </view>
     </view>
     <view wx:if="{{hero.timeRange !== ''}}" class="u2-hero-time u2-num">{{hero.timeRange}}</view>
     <view class="u2-hero-title">{{hero.title}}</view>

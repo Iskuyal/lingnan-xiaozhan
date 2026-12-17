@@ -1,0 +1,6 @@
+/*
+ * 岭南小栈 · 课表高频刚需与轻协作升级设计令牌（2026-12-17 待评审）
+ * 直接复用并严格对齐 docs/design/liquid-glass-2026-12/_tokens.css 与 miniprogram/app.wxss，
+ * 确保全部可读文字 >= 4.5:1 WCAG AA、零 < 12px 字号、仅 400 / 600 / 700 三档字重。
+ */
+@import url('../liquid-glass-2026-12/_tokens.css');
