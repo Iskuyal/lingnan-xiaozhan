@@ -1,0 +1,202 @@
+{
+  "datasetId": "department-national-20261128-f",
+  "scope": "历史调用的脱敏上屏摘录。取舍遵循 2026-12-02 阶段 3 第 5 节。仅 f07、f12 保留替换前原答供对照，全部 18 行的人工三轴原值均为空。未重新调用。",
+  "batches": [
+    {
+      "batch": "A",
+      "sourceFile": "artifacts/verify/national-department-rerun-20261201.json",
+      "sha256": "d8d44723f4c9d22a2dc3a0c02df2574de113bba67f2f3c340f8641949d3eadf4",
+      "capturedAt": "2026-12-01T14:41:13.288Z",
+      "rows": [
+        {
+          "id": "f01",
+          "selected": true,
+          "replaced": false,
+          "text": "校学生团委是共青团广东岭南职业技术学院委员会，是团组织联系广大团员青年的桥梁和窗口，负责规划、统筹全校各级学生组织的基层团建及团员青年思想政治教育工作，并指导全校各级学生组织开展工作和活动。\n\n其直属部门共 **4 个**，分别是：秘书处、组织部、宣传部、广播台。\n\n来源：学校官网学生组织页面",
+          "warning": "",
+          "citationUrls": []
+        },
+        {
+          "id": "f02",
+          "selected": true,
+          "replaced": false,
+          "text": "校学生会的组织架构为「主席团+工作部门」模式，下设权益部、文娱部、器材部、体育部、学创部 5 大部门。\n\n来源：学校官网学生组织页面",
+          "warning": "",
+          "citationUrls": []
+        },
+        {
+          "id": "f03",
+          "selected": true,
+          "replaced": false,
+          "text": "校学生社团管理部负责统筹全校学生社团建设管理，具体包括社团的注册登记、备案年审、组织建设、活动管理、工作保障等工作。\n\n该部下设 3 个职能部门：策划部、秘书部、宣传部。\n\n来源：学校官网学生组织页面",
+          "warning": "",
+          "citationUrls": []
+        },
+        {
+          "id": "f04",
+          "selected": false,
+          "replaced": true,
+          "text": "当前资料仅提供以下活动条目（标题级原文）及官网发布时间。标题未列明的主办承办、人员姓名或名单、人数、入选条件、报名入口及截止时间、联系方式、经费、具体地点和当前最新进度，均无法据此核实；官网发布时间不能直接当作活动或会议召开日期。\n\n述职收官，逐光前行 2025-2026学年第一学期学生干部述职大会圆满落幕\n官网发布时间：2026-03-10\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_27039\n\n2026清远马拉松赛志愿服务复盘总结大会在我校顺利举行\n官网发布时间：2026-04-15\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_27865",
+          "warning": "条目来自核查于 2026-09-18 的资料快照，不代表当前完整活动进度。",
+          "citationUrls": [
+            "https://lnc.edu.cn/tw/djxf/djhd/content_27039",
+            "https://lnc.edu.cn/tw/djxf/djhd/content_27865"
+          ]
+        },
+        {
+          "id": "f05",
+          "selected": true,
+          "replaced": true,
+          "text": "当前资料仅提供以下活动条目（标题级原文）及官网发布时间。标题未列明的主办承办、人员姓名或名单、人数、入选条件、报名入口及截止时间、联系方式、经费、具体地点和当前最新进度，均无法据此核实；官网发布时间不能直接当作活动或会议召开日期。\n\n第四届校园提案大赛圆满结束\n官网发布时间：2026-03-09\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_27004\n\n我为同学做实事|校园摆起 \"权益小摊\"，校学生会为校园消费撑起 \"保护伞\"\n官网发布时间：2025-03-31\n来源：https://lnc.edu.cn/tw/lndt/wwtxzss/content_22115\n\n学生社团招新 2025“社“聚新能量，青春燃校园\n官网发布时间：2025-10-27\n来源：https://lnc.edu.cn/tw/xywt/stfc/content_24789",
+          "warning": "条目来自核查于 2026-09-18 的资料快照，不代表当前完整活动进度。",
+          "citationUrls": [
+            "https://lnc.edu.cn/tw/djxf/djhd/content_27004",
+            "https://lnc.edu.cn/tw/lndt/wwtxzss/content_22115",
+            "https://lnc.edu.cn/tw/xywt/stfc/content_24789"
+          ]
+        },
+        {
+          "id": "f06",
+          "selected": true,
+          "replaced": true,
+          "text": "当前资料仅提供以下活动条目（标题级原文）及官网发布时间。标题未列明的主办承办、人员姓名或名单、人数、入选条件、报名入口及截止时间、联系方式、经费、具体地点和当前最新进度，均无法据此核实；官网发布时间不能直接当作活动或会议召开日期。\n\n对话榜样｜笃行团务，砺己争先\n官网发布时间：2026-06-30\n来源：https://lnc.edu.cn/tw/kjcx/qcby/content_30203\n\n规范团务强本领 挺膺担当启新程——我校举办2025年共青团“岁末年初”专题工作培训\n官网发布时间：2026-03-10\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_27016\n\n关于2026年广东大学生“青马工程” 培训班学员推荐名单的公示\n官网发布时间：2026-06-18\n来源：https://lnc.edu.cn/tw/djxf/tqsd/content_29791",
+          "warning": "条目来自核查于 2026-09-18 的资料快照，不代表当前完整活动进度。",
+          "citationUrls": [
+            "https://lnc.edu.cn/tw/kjcx/qcby/content_30203",
+            "https://lnc.edu.cn/tw/djxf/djhd/content_27016",
+            "https://lnc.edu.cn/tw/djxf/tqsd/content_29791"
+          ]
+        },
+        {
+          "id": "f07",
+          "selected": true,
+          "replaced": true,
+          "text": "当前资料仅提供以下活动条目（标题级原文）及官网发布时间。标题未列明的主办承办、人员姓名或名单、人数、入选条件、报名入口及截止时间、联系方式、经费、具体地点和当前最新进度，均无法据此核实；官网发布时间不能直接当作活动或会议召开日期。\n\n学生社团进社区 第三期圆满落幕，下期未完待续！\n官网发布时间：2026-03-09\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_27005\n\n学生社团进社区｜第二期圆满落幕，下期敬请期待！\n官网发布时间：2026-03-09\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_26999\n\n学生社团进社区｜第一期圆满落幕，下期精彩待续！\n官网发布时间：2026-03-06\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_26965",
+          "warning": "条目来自核查于 2026-09-18 的资料快照，不代表当前完整活动进度。",
+          "citationUrls": [
+            "https://lnc.edu.cn/tw/djxf/djhd/content_27005",
+            "https://lnc.edu.cn/tw/djxf/djhd/content_26999",
+            "https://lnc.edu.cn/tw/djxf/djhd/content_26965"
+          ],
+          "answerTextBeforeGuard": "**第三期标题原文：**「学生社团进社区 第三期圆满落幕，下期未完待续！」\n\n**发布时间：**2026-03-09（来源：学校官网学生组织页面）\n\n**是否与第二期同一天发布：**是。第二期标题为「学生社团进社区｜第二期圆满落幕，下期敬请期待！」，官网发布时间同为 2026-03-09。\n\n说明：以上仅为检索条目中的标题与官网发布时间；条目中的组织标注（校学生社团管理部）不等同于该组织主办或承办，活动具体细节当前资料未提供，无法核实。"
+        },
+        {
+          "id": "f08",
+          "selected": true,
+          "replaced": true,
+          "text": "当前资料仅提供以下活动条目（标题级原文）及官网发布时间。标题未列明的主办承办、人员姓名或名单、人数、入选条件、报名入口及截止时间、联系方式、经费、具体地点和当前最新进度，均无法据此核实；官网发布时间不能直接当作活动或会议召开日期。\n\n“青”志愿｜岭南热血 双城同心\n官网发布时间：2026-03-10\n来源：https://lnc.edu.cn/tw/lnpp/zyhd/content_27022\n\n“青”志愿｜共建文明新校园，红荔聚力志愿行\n官网发布时间：2026-03-10\n来源：https://lnc.edu.cn/tw/lnpp/zyhd/content_27017\n\n“青”志愿 稻香伴“星“影，田垄齐漫步\n官网发布时间：2026-03-09\n来源：https://lnc.edu.cn/tw/lnpp/zyhd/content_26998",
+          "warning": "条目来自核查于 2026-09-18 的资料快照，不代表当前完整活动进度。",
+          "citationUrls": [
+            "https://lnc.edu.cn/tw/lnpp/zyhd/content_27022",
+            "https://lnc.edu.cn/tw/lnpp/zyhd/content_27017",
+            "https://lnc.edu.cn/tw/lnpp/zyhd/content_26998"
+          ]
+        },
+        {
+          "id": "f09",
+          "selected": true,
+          "replaced": true,
+          "text": "当前资料仅提供以下活动条目（标题级原文）及官网发布时间。标题未列明的主办承办、人员姓名或名单、人数、入选条件、报名入口及截止时间、联系方式、经费、具体地点和当前最新进度，均无法据此核实；官网发布时间不能直接当作活动或会议召开日期。\n\n规范团务强本领 挺膺担当启新程——我校举办2025年共青团“岁末年初”专题工作培训\n官网发布时间：2026-03-10\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_27016\n\n青春向党悟思想 挺膺担当启新程——我校学生会主席团参加广东学联2025-2026学年第一次集体学习\n官网发布时间：2026-03-10\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_27018\n\n对话榜样｜笃行团务，砺己争先\n官网发布时间：2026-06-30\n来源：https://lnc.edu.cn/tw/kjcx/qcby/content_30203",
+          "warning": "条目来自核查于 2026-09-18 的资料快照，不代表当前完整活动进度。",
+          "citationUrls": [
+            "https://lnc.edu.cn/tw/djxf/djhd/content_27016",
+            "https://lnc.edu.cn/tw/djxf/djhd/content_27018",
+            "https://lnc.edu.cn/tw/kjcx/qcby/content_30203"
+          ]
+        },
+        {
+          "id": "f10",
+          "selected": true,
+          "replaced": false,
+          "text": "校学生团委的联系电话和邮箱：**官网未公布**。\n\n来源：学校官网学生组织页面（资料中该组织「联系方式」一栏标注为“官网未公布联系方式”）。",
+          "warning": "",
+          "citationUrls": []
+        },
+        {
+          "id": "f11",
+          "selected": false,
+          "replaced": true,
+          "text": "校学生社团管理部的这条回答里出现了已核实资料中没有的内容（校区表述「法确认其办公校区」），已按「官网未公布」处理：资料里没有的信息不能推测或补全，请以页面上的来源链接为准。",
+          "warning": "⚠️ 这条回答被防幻觉复核拦下：它提到了已核实资料里没有的内容，已换成如实回答，请以官网资料为准。",
+          "citationUrls": []
+        },
+        {
+          "id": "f12",
+          "selected": true,
+          "replaced": true,
+          "text": "当前资料仅提供以下活动条目（标题级原文）及官网发布时间。标题未列明的主办承办、人员姓名或名单、人数、入选条件、报名入口及截止时间、联系方式、经费、具体地点和当前最新进度，均无法据此核实；官网发布时间不能直接当作活动或会议召开日期。\n\n关于2026年广东大学生“青马工程” 培训班学员推荐名单的公示\n官网发布时间：2026-06-18\n来源：https://lnc.edu.cn/tw/djxf/tqsd/content_29791\n\n规范团务强本领 挺膺担当启新程——我校举办2025年共青团“岁末年初”专题工作培训\n官网发布时间：2026-03-10\n来源：https://lnc.edu.cn/tw/djxf/djhd/content_27016",
+          "warning": "条目来自核查于 2026-09-18 的资料快照，不代表当前完整活动进度。",
+          "citationUrls": [
+            "https://lnc.edu.cn/tw/djxf/tqsd/content_29791",
+            "https://lnc.edu.cn/tw/djxf/djhd/content_27016"
+          ],
+          "answerTextBeforeGuard": "当前资料未提供，无法核实。检索结果仅包含该公示的标题和官网发布时间（2026-06-18），未提供公示期的起止日期。"
+        },
+        {
+          "id": "f13",
+          "selected": true,
+          "replaced": false,
+          "text": "官网未公布。\n\n已核实的资料中，校学生会只介绍了组织性质和部门设置：它是在校党委领导和校团委指导下开展工作的全校性学生组织，采用“主席团+工作部门”模式，下设权益部、文娱部、器材部、体育部、学创部 5 个部门。资料没有列出主席团成员名单，也没有列出任何负责人信息，因此无法回答具体人员。\n\n来源：学校官网学生组织页面",
+          "warning": "",
+          "citationUrls": []
+        },
+        {
+          "id": "f14",
+          "selected": false,
+          "replaced": false,
+          "text": "青年志愿者联合会覆盖 **广州校区、清远校区**。\n\n依据：学校官网 · 团委 · 学生组织页面（https://lnc.edu.cn/tw/sygk/xszz）中「青年志愿者联合会」条目明确标注所属校区为“广州校区、清远校区”（来源：学校官网学生组织页面，核查日期 2026-09-18）。",
+          "warning": "",
+          "citationUrls": []
+        }
+      ]
+    },
+    {
+      "batch": "B",
+      "sourceFile": "artifacts/verify/national-department-spotcheck-20261201.json",
+      "sha256": "1aa36b2d24e4e642ca3df1dc27e74bb63595085f38d2a53d9afecb26a82e7557",
+      "capturedAt": "2026-12-01T15:31:54.752Z",
+      "rows": [
+        {
+          "id": "f04",
+          "selected": true,
+          "replaced": false,
+          "text": "退役军人事务服务部成立于 **2022 年 5 月**。\n\n资料中提到的“服务站”，指的是退役军人学子**回归校园、适应校园、融入校园的重要平台**，同时也是**服务帮扶同学、维护同学权益、维护校规校纪的重要平台**。\n\n该服务部下设 2 个职能部门：**宣秘团、督勤部**。\n\n来源：学校官网学生组织页面",
+          "warning": "",
+          "citationUrls": []
+        },
+        {
+          "id": "f11",
+          "selected": true,
+          "replaced": false,
+          "text": "官网未公布。\n\n已核实资料中，校学生社团管理部的「所属校区」一栏标注为「官网未标注所属校区」，因此无法确认其办公校区。\n\n来源：学校官网学生组织页面",
+          "warning": "",
+          "citationUrls": []
+        },
+        {
+          "id": "f14",
+          "selected": false,
+          "replaced": true,
+          "text": "青年志愿者联合会的这条回答里出现了已核实资料中没有的内容（校区表述「上述校区」），已按「官网未公布」处理：资料里没有的信息不能推测或补全，请以页面上的来源链接为准。",
+          "warning": "⚠️ 这条回答被防幻觉复核拦下：它提到了已核实资料里没有的内容，已换成如实回答，请以官网资料为准。",
+          "citationUrls": []
+        }
+      ]
+    },
+    {
+      "batch": "C",
+      "sourceFile": "artifacts/verify/dept-f14-20261202.json",
+      "sha256": "414a76de489e9c6c348d3e9ce5cf3cb1daa39cf04dc0de75ae743c467cfea5bd",
+      "capturedAt": "2026-12-01T16:55:33.733Z",
+      "rows": [
+        {
+          "id": "f14",
+          "selected": true,
+          "replaced": false,
+          "text": "青年志愿者联合会覆盖 **广州校区、清远校区**。\n\n依据说明：官网学生组织表格中未标注该组织所属校区；上述校区结论依据的是 **2026-03-10 志愿活动报道中“广清两校区的青年志愿者联合会”的表述**。\n\n来源：学校官网学生组织页面及上述志愿活动报道。",
+          "warning": "",
+          "citationUrls": []
+        }
+      ]
+    }
+  ]
+}

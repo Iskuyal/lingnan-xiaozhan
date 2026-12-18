@@ -323,8 +323,8 @@ async function runPartB(mini) {
         captured.push({ name: t.name, route: t.route, wxmlChars: tree.length });
         break;
       } catch (error) {
-        if (attempt >= 3 || !/timeout waiting for automator response/i.test(String(error))) throw error;
-        console.warn('自动化通信超时，重新打开页面', t.route, attempt);
+        if (attempt >= 3 || !/timeout waiting for automator response|未找到根节点|等待页面超时/i.test(String(error))) throw error;
+        console.warn('页面尚未就绪，重新打开', t.route, attempt);
         await sleep(1200);
       }
     }

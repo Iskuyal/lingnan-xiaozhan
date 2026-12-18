@@ -1,5 +1,11 @@
 # 岭南小栈 RC1 复审与交付演练 · 2026-12-18
 
+## 后续增量
+
+[历史 14 题复核](department-agent-review.md) · [脱敏正文](department-display-extract.json) · [守卫离线重放](department-guard-replay.md) · [第二轮评测](round2-runbook.md) · [演练包重建](rebuild.md)
+
+## 首次复审存档
+
 唯一候选源码为 [8fbb9a71d60af76ad85f949a5bb8f27a822ab3e6](https://github.com/Iskuyal/lingnan-xiaozhan/commit/8fbb9a71d60af76ad85f949a5bb8f27a822ab3e6)。[GitHub CI](https://github.com/Iskuyal/lingnan-xiaozhan/actions/runs/50229455189) 已通过。完整校验见 [validation.json](validation.json)。该版本位于集成分支，尚未合入 main。
 
 ## Standards
