@@ -76,6 +76,8 @@ Page({
     expandedDirId: '',
     liteMode: false,
     backupOpen: false,
+    backupSummary: '',
+    canRetryRollback: false,
     backupStats: EMPTY_STATS,
     backupInput: '',
     backupMode: 'merge' as BackupRestoreMode,
@@ -84,6 +86,8 @@ Page({
     backupError: '',
   },
   parsedBackup: null as BackupPayload | null,
+  previewFingerprint: '',
+  retryRollback: null as (() => boolean) | null,
   onLoad() {
     this.syncPrefs();
     this.checkLostFoundEntry();
@@ -165,23 +169,37 @@ Page({
   },
   onOpenBackup() {
     this.parsedBackup = null;
+    let backupStats = EMPTY_STATS;
+    let backupError = '';
+    try { backupStats = getLocalBackupStats(); }
+    catch { backupError = '读取本机数据失败，请稍后重试'; }
     this.setData({
       backupOpen: true,
-      backupStats: getLocalBackupStats(),
+      backupStats,
       backupInput: '',
       backupMode: 'merge',
       backupPreview: null,
       backupIgnoredText: '',
-      backupError: '',
+      backupError,
     });
   },
   onCloseBackup() {
+    if (this.retryRollback) {
+      this.setData({ backupError: '部分记录尚未还原，请先重试还原' });
+      return;
+    }
     this.parsedBackup = null;
     this.setData({ backupOpen: false, backupError: '', backupPreview: null, backupIgnoredText: '' });
   },
   stopBackupTap() {},
   onExportBackup() {
-    const raw = exportLocalBackup();
+    let raw: string;
+    try { raw = exportLocalBackup(); }
+    catch (error) {
+      this.setData({ backupError: error instanceof Error ? error.message : '备份失败，未复制' });
+      return;
+    }
+    this.setData({ backupError: '' });
     wx.setClipboardData({
       data: raw,
       success: () => wx.showToast({ title: '备份文本已复制到剪贴板', icon: 'none' }),
@@ -196,7 +214,9 @@ Page({
   onPickBackupMode(event: TapEvent) {
     const mode = event.currentTarget.dataset.mode;
     if (mode !== 'merge' && mode !== 'overwrite') return;
-    this.setData({ backupMode: mode });
+    if (mode === this.data.backupMode) return;
+    this.parsedBackup = null;
+    this.setData({ backupMode: mode, backupPreview: null, backupError: '', backupSummary: '' });
   },
   onPreviewBackup() {
     const result = parseAndValidateBackup(this.data.backupInput);
@@ -205,11 +225,32 @@ Page({
       this.setData({ backupPreview: null, backupIgnoredText: '', backupError: result.error });
       return;
     }
+    if (this.retryRollback) return;
+    const plan = applyLocalBackup(result.payload, this.data.backupMode, { previewOnly: true });
+    if (!plan.ok) {
+      this.parsedBackup = null;
+      this.setData({ backupPreview: null, backupError: plan.error });
+      return;
+    }
+    this.previewFingerprint = plan.fingerprint;
     this.parsedBackup = result.payload;
+    const backupSummary = `本机 ${plan.before} 条 · 备份 ${result.preview.totalItems} 条 · 恢复后 ${plan.preview.totalItems} 条`
+      + (plan.conflicts ? `。同一编号 ${plan.conflicts} 条，保留较新记录` : '');
     const ignored = result.ignoredKeys.length > 0
       ? `已自动忽略未知字段：${result.ignoredKeys.join('、')}`
       : '';
-    this.setData({ backupPreview: result.preview, backupIgnoredText: ignored, backupError: '' });
+    this.setData({ backupSummary, backupPreview: result.preview, backupIgnoredText: ignored, backupError: '' });
+  },
+  onRetryRollback() {
+    if (!this.retryRollback) return;
+    if (!this.retryRollback()) {
+      this.setData({ backupError: '仍有记录未还原，请检查存储空间后重试' });
+      return;
+    }
+    this.retryRollback = null;
+    this.setData({ canRetryRollback: false, backupError: '' });
+    this.syncPrefs();
+    wx.showToast({ title: '原数据已还原并核对', icon: 'none' });
   },
   onApplyBackup() {
     const payload = this.parsedBackup;
@@ -219,9 +260,12 @@ Page({
     }
     const mode = this.data.backupMode;
     const run = () => {
-      const applied = applyLocalBackup(payload, mode);
+      if (this.parsedBackup !== payload || this.data.backupMode !== mode) return;
+      const applied = applyLocalBackup(payload, mode, { expectedFingerprint: this.previewFingerprint });
       if (!applied.ok) {
-        this.setData({ backupError: applied.error });
+        this.parsedBackup = null;
+        this.retryRollback = applied.retryRollback ?? null;
+        this.setData({ backupPreview: null, backupError: applied.error, canRetryRollback: !!this.retryRollback });
         return;
       }
       this.parsedBackup = null;
@@ -239,7 +283,7 @@ Page({
     if (mode === 'overwrite' && typeof wx.showModal === 'function') {
       wx.showModal({
         title: '确认覆盖当前本机数据？',
-        content: '备份中未包含的白名单本机记录会被清空；不会影响云端课表。若写入失败将自动回滚。',
+        content: '备份中未包含的白名单本机记录会被清空；不会影响云端课表。写入失败时会尝试还原并核对。',
         confirmText: '确认覆盖',
         success: (res: ModalResult) => {
           if (res.confirm === true) run();

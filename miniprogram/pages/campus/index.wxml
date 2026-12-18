@@ -226,6 +226,11 @@
       </view>
       <view class="campus-sheet-sub u2-num">另含：学习计划 {{backupStats.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupStats.defenseHistory}} 条 · 课程随手记 {{backupStats.courseNotes}} 门 · 偏好 {{backupStats.prefsCount}} 项</view>
 
+      <block wx:if="{{canRetryRollback}}">
+        <view class="u2-notice u2-notice-error">{{backupError}}</view>
+        <button id="backup-retry" class="u2-btn u2-btn-primary" bindtap="onRetryRollback">重试还原原数据</button>
+      </block>
+      <block wx:else>
       <button id="backup-export-btn" class="u2-btn u2-btn-primary campus-sheet-full" hover-class="pressed" bindtap="onExportBackup">生成并一键复制备份文本</button>
 
       <view class="campus-sheet-sub">换机恢复：粘贴备份 JSON 后先点「校验预览」</view>
@@ -246,7 +251,7 @@
 
       <view wx:if="{{backupError !== ''}}" id="backup-error" class="u2-notice u2-notice-error campus-sheet-note">{{backupError}}</view>
       <view wx:if="{{backupPreview !== null}}" id="backup-preview" class="campus-preview">
-        <view class="campus-preview-title">校验通过 · 待恢复条目预览</view>
+        <view class="campus-preview-title">{{backupSummary}}</view>
         <view class="campus-preview-line u2-num">目标日 {{backupPreview.goals}} 条 · 专注 {{backupPreview.focusSessions}} 条 · 考场卡 {{backupPreview.examCards}} 条</view>
         <view class="campus-preview-line u2-num">学习计划 {{backupPreview.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupPreview.defenseHistory}} 条 · 课程随手记 {{backupPreview.courseNotes}} 门 · 偏好 {{backupPreview.prefsCount}} 项</view>
         <view wx:if="{{backupIgnoredText !== ''}}" class="campus-preview-line">{{backupIgnoredText}}</view>
@@ -262,7 +267,8 @@
           bindtap="onApplyBackup"
         >确认恢复</button>
       </view>
-      <view class="campus-dir-foot">写入前自动对本机快照，若任一键写入失败将立即回滚，不损坏原有数据。</view>
+      </block>
+      <view class="campus-dir-foot">恢复失败时尝试还原原有数据，并核对结果。</view>
     </view>
   </view>
 </view>
