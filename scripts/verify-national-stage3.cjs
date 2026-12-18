@@ -49,6 +49,8 @@ function buildHtml(tree, route, width) {
     `<meta name="viewport" content="width=${width},initial-scale=1">`,
     `<title>${route} (${width}px)</title>`,
     '<style>',
+    // 原生 input 是块级控件。HTML 默认 20 字符固有宽度会把双列体测输入框撑出视口。
+    'input,textarea{display:block;width:100%;min-width:0}',
     'body{margin:0;overflow-x:visible}div,button,input,textarea{box-sizing:border-box}button,input,textarea{font:inherit}button{border:0}img{height:auto;max-width:100%}',
     styles,
     '.tt2-grid-scroll,.grid-scroll{overflow-x:auto}',
@@ -267,6 +269,11 @@ async function runPartA(mini) {
 }
 
 async function runPartB(mini) {
+  // --all-pages 仅用于脱敏测试账号，输出完整原生截图和三档复排。
+  const full = process.argv.includes('--all-pages');
+  const shots = path.join(OUT_DIR, 'capture');
+  const dir430 = path.join(OUT_DIR, 'wide-430');
+  if (full) for (const dir of [shots, dir430]) fs.mkdirSync(dir, { recursive: true });
   const dir320 = path.join(OUT_DIR, 'narrow-320');
   const dir390 = path.join(OUT_DIR, 'standard-390');
   fs.mkdirSync(dir320, { recursive: true });
@@ -287,34 +294,54 @@ async function runPartB(mini) {
     { name: '12-campus', url: '/pages/campus/index', route: 'pages/campus/index' },
   ];
 
+  if (full) {
+    const routes = JSON.parse(fs.readFileSync(path.join(ROOT, 'miniprogram/app.json'), 'utf8')).pages;
+    for (const route of routes) {
+      if (!targets.some(t => t.route === route)) {
+        targets.push({ route, url: '/' + route, name: route.split('/').slice(1, -1).join('-') });
+      }
+    }
+    assert.deepEqual(targets.map(t => t.route).sort(), [...routes].sort());
+  }
   const captured = [];
   for (const t of targets) {
-    await mini.reLaunch(t.url);
-    const page = await waitForPage(mini, t.route);
-    await sleep(500);
-    const root = (await page.$('.page')) || (await page.$('page')) || (await page.$('view'));
-    assert.ok(root, `未找到根节点：${t.route}`);
-    const tree = await root.outerWxml();
-    fs.writeFileSync(path.join(dir320, `${t.name}.html`), buildHtml(tree, t.route, 320), 'utf8');
-    fs.writeFileSync(path.join(dir390, `${t.name}.html`), buildHtml(tree, t.route, 390), 'utf8');
-    captured.push({ name: t.name, route: t.route, wxmlChars: tree.length });
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await mini.reLaunch(t.url);
+        const page = await waitForPage(mini, t.route);
+        await sleep(500);
+        const root = (await page.$('.page')) || (await page.$('page')) || (await page.$('view'));
+        assert.ok(root, `未找到根节点：${t.route}`);
+        const tree = await root.outerWxml();
+        fs.writeFileSync(path.join(dir320, `${t.name}.html`), buildHtml(tree, t.route, 320), 'utf8');
+        fs.writeFileSync(path.join(dir390, `${t.name}.html`), buildHtml(tree, t.route, 390), 'utf8');
+        if (full) {
+          fs.writeFileSync(path.join(dir430, t.name + '.html'), buildHtml(tree, t.route, 430), 'utf8');
+          const name = t.route.split('/').slice(1, -1).join('-');
+          await mini.screenshot({ path: path.join(shots, name + '.png') });
+        }
+        captured.push({ name: t.name, route: t.route, wxmlChars: tree.length });
+        break;
+      } catch (error) {
+        if (attempt >= 3 || !/timeout waiting for automator response/i.test(String(error))) throw error;
+        console.warn('自动化通信超时，重新打开页面', t.route, attempt);
+        await sleep(1200);
+      }
+    }
   }
 
-  const r320 = spawnSync(
-    process.execPath,
-    ['scripts/render-mockups.mjs', dir320, '--width', '320', '--height', '568', '--scale', '1', '--check-overflow'],
-    { cwd: ROOT, encoding: 'utf8' },
-  );
-  const r390 = spawnSync(
-    process.execPath,
-    ['scripts/render-mockups.mjs', dir390, '--width', '390', '--height', '844', '--scale', '1', '--check-overflow'],
-    { cwd: ROOT, encoding: 'utf8' },
-  );
-
+  function render(dir, width, height) {
+    const run = spawnSync(process.execPath, [
+      'scripts/render-mockups.mjs', dir, '--width', String(width), '--height', String(height),
+      '--scale', '1', '--check-overflow',
+    ], { cwd: ROOT, encoding: 'utf8' });
+    return { passed: run.status === 0, output: (run.stdout + run.stderr).trim() };
+  }
   return {
     captured,
-    narrow320: { passed: r320.status === 0, output: (r320.stdout + r320.stderr).trim() },
-    standard390: { passed: r390.status === 0, output: (r390.stdout + r390.stderr).trim() },
+    narrow320: render(dir320, 320, 568),
+    standard390: render(dir390, 390, 844),
+    ...(full ? { wide430: render(dir430, 430, 932) } : {}),
   };
 }
 
@@ -336,7 +363,7 @@ async function main() {
     fs.writeFileSync(path.join(OUT_DIR, 'report.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
   }
   console.log(JSON.stringify(report, null, 2));
-  if (!report.partA.passed || !report.partB.narrow320.passed || !report.partB.standard390.passed) {
+  if (!report.partA.passed || !report.partB.narrow320.passed || !report.partB.standard390.passed || report.partB.wide430?.passed === false) {
     process.exit(1);
   }
 }
