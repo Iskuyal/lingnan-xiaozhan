@@ -117,9 +117,12 @@
     <view class="u2-card-copy">课表读取完成后显示下一节课与今日时间线。</view>
   </view>
 
-  <view wx:if="{{hero.mode === 'unknown-times'}}" class="u2-actions">
-    <button id="fill-settings" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="openTimetableSettings">填写我的作息时间</button>
-    <button id="week-link-unknown" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="openTimetable">直接看周课表</button>
+  <view wx:if="{{state === 'ready' && !demoMode && (!setup.hasCourses || !setup.hasStart || !brief.hasTimes)}}" id="setup-list" class="u2-card home-setup">
+    <view class="u2-card-title">完善课表</view>
+    <view class="home-setup-row">导入课表<text wx:if="{{setup.hasCourses}}" class="u2-muted">已完成</text><text wx:else class="u2-text-link" bindtap="openImport">去导入 ›</text></view>
+    <view class="home-setup-row">设置开学日<text wx:if="{{setup.hasStart}}" class="u2-muted">已完成</text><text wx:else class="u2-text-link" bindtap="openTimetableSettings">去设置 ›</text></view>
+    <view class="home-setup-row">填写作息时间<text wx:if="{{brief.hasTimes}}" class="u2-muted">已完成</text><text wx:else id="fill-settings" class="u2-text-link" bindtap="openTimetableSettings">去设置 ›</text></view>
+    <view wx:if="{{hero.mode === 'unknown-times'}}" id="week-link-unknown" class="u2-text-link" bindtap="openTimetable">直接看周课表 ›</view>
   </view>
 
   <block wx:if="{{brief.rows.length > 0}}">
@@ -129,12 +132,12 @@
     </view>
     <view id="today-timeline" class="u2-timeline">
       <view
-        wx:for="{{brief.rows}}"
+        wx:for="{{timeline}}"
         wx:key="key"
         class="u2-tl-row"
         hover-class="{{item.kind === 'course' ? 'pressed' : 'none'}}"
         data-id="{{item.key}}"
-        bindtap="openCourse"
+        bindtap="onTimelineTap"
       >
         <view class="u2-tl-time">
           <text wx:if="{{item.timeText !== ''}}">{{item.timeText}}</text>
@@ -143,7 +146,15 @@
         <view class="u2-tl-track {{item.isNow ? 'u2-tl-track-now' : ''}}{{item.kind === 'free' ? 'u2-tl-track-free' : ''}}"></view>
         <view class="u2-tl-main">
           <view class="u2-tl-title">{{item.title}}<text wx:if="{{item.isNow}}" class="u2-badge">正在上</text><text wx:elif="{{item.isNext}}" class="u2-badge">下一节</text></view>
-          <view wx:if="{{item.detail !== ''}}" class="u2-tl-detail">{{item.detail}}</view>
+          <block wx:if="{{item.count > 1}}">
+            <view class="u2-text-link home-group-toggle">{{item.count}} 条同名课程 {{item.expanded ? '收起' : '›'}}</view>
+            <view class="u2-tl-detail">同一时段有多条记录，请核对班级和教室。</view>
+            <block wx:if="{{item.expanded}}">
+              <view wx:for="{{item.items}}" wx:for-item="course" wx:key="key" class="home-setup-row" data-id="{{course.key}}" catchtap="openCourse">{{course.detail || course.title}} ›</view>
+            </block>
+            <view class="u2-text-link home-group-toggle" catchtap="manageCourses">管理课表 ›</view>
+          </block>
+          <view wx:elif="{{item.detail !== ''}}" class="u2-tl-detail">{{item.detail}}</view>
         </view>
       </view>
     </view>

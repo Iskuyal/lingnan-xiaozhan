@@ -51,8 +51,14 @@ test('四个 tab 与共享导航的 TAB_ROUTES 一致，顺序固定为今天/�
     ['today', 'timetable', 'study', 'campus'].map((tab) => TAB_ROUTES[tab]),
   );
   assert.deepEqual(app.tabBar.list.map((item) => item.text), ['今天', '课表', '学习', '校园']);
-  assert.equal(app.tabBar.color, '#6b5d57');
-  assert.equal(app.tabBar.selectedColor, '#c41c23');
+  const theme = JSON.parse(fs.readFileSync(path.resolve('miniprogram/theme.json'), 'utf8'));
+  assert.equal(app.tabBar.color, '@tabFontColor');
+  assert.equal(app.tabBar.selectedColor, '@tabSelectedColor');
+  assert.equal(app.tabBar.backgroundColor, '@tabBgColor');
+  assert.equal(app.tabBar.borderStyle, '@tabBorderStyle');
+  assert.equal(theme.light.tabFontColor, '#6b5d57');
+  assert.equal(theme.light.tabSelectedColor, '#c41c23');
+  assert.equal(theme.dark.tabSelectedColor, '#ff6b70');
 });
 
 test('每个 tab 都是已注册页面，四件套齐全', () => {

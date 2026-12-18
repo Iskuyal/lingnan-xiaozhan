@@ -67,7 +67,11 @@ test('首页首屏＝日期角标、下一课卡片、四个快捷入口与今�
   for (const id of ['ask-entry', 'import-entry', 'goal-entry', 'poster-entry']) {
     assert.ok(wxml.includes(`id="${id}"`), `快捷入口 ${id} 保留`);
   }
-  assert.match(wxml, /wx:for="\{\{brief\.rows\}\}"/);
+  assert.match(wxml, /wx:for="\{\{timeline\}\}"/);
+  assert.match(wxml, /wx:for="\{\{item\.items\}\}"/);
+  assert.match(wxml, /bindtap="onTimelineTap"/);
+  assert.match(wxml, /catchtap="manageCourses"/);
+  assert.match(wxml, /id="setup-list"/);
   assert.match(wxml, /\{\{brief\.dateLine\}\}/);
   assert.match(wxml, /\{\{hero\.timeRange\}\}/);
   assert.equal(/tabbar/i.test(wxml), false, '底栏由原生 tabBar 渲染，页面不画假底栏');

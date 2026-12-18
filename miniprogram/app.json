@@ -31,15 +31,15 @@
   ],
   "window": {
     "navigationBarTitleText": "岭南小栈",
-    "navigationBarBackgroundColor": "#f5f5f7",
-    "navigationBarTextStyle": "black",
-    "backgroundColor": "#f5f5f7"
+    "navigationBarBackgroundColor": "@navBgColor",
+    "navigationBarTextStyle": "@navTxtStyle",
+    "backgroundColor": "@bgColor"
   },
   "tabBar": {
-    "color": "#6b5d57",
-    "selectedColor": "#c41c23",
-    "backgroundColor": "#ffffff",
-    "borderStyle": "white",
+    "color": "@tabFontColor",
+    "selectedColor": "@tabSelectedColor",
+    "backgroundColor": "@tabBgColor",
+    "borderStyle": "@tabBorderStyle",
     "list": [
       {
         "pagePath": "pages/home/index",

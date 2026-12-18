@@ -229,3 +229,15 @@ button.home-plan-btn:not([size='mini']) {
   color: var(--brand, #c41c23);
   white-space: nowrap;
 }
+
+.home-setup { margin-top: 14px; padding: 16px; }
+.home-setup-row, .home-group-toggle {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.home-setup-row { justify-content: space-between; gap: 12px; }
+.home-setup-row .u2-text-link { display: flex; align-items: center; min-height: 44px; }

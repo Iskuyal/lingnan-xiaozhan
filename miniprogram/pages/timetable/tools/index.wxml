@@ -33,7 +33,7 @@
     <view class="u2-card tt-card">
       <view class="tt-row-between">
         <view class="u2-card-title">粘贴队友口令（最多 {{maxPeers}} 人）</view>
-        <view class="u2-xs u2-muted u2-num">{{participantCount}} / {{maxPeers}} 人</view>
+        <view class="u2-xs u2-muted u2-num">{{peers.length + 1}} / {{maxPeers}} 人</view>
       </view>
       <view class="tt-input-row">
         <input
@@ -66,9 +66,10 @@
           hover-class="pressed"
           data-id="{{item.id}}"
           bindtap="onRemovePeer"
-        >{{item.label}} ×</view>
+        >{{item.label}} · 第{{item.week}}周{{item.week === week ? '' : ' · 待更新'}} ×</view>
       </view>
 
+      <view wx:if="{{pendingPeers > 0}}" class="u2-notice tt-err">{{pendingPeers}} 位队友的周次不同，未计入本周空档。请更新口令或切换周次。</view>
       <view class="tt-row-between tt-grid-head">
         <view class="u2-card-title">{{participantCount}} 人空闲热力</view>
         <view class="u2-tag tt-tag-ok u2-num">全员空 {{grid.freeCount}} 节</view>
@@ -101,7 +102,7 @@
       <view wx:if="{{weekendNote !== ''}}" class="tt-warn-note tt-gap">{{weekendNote}}</view>
 
       <button id="tt-open-focus" class="tt-focus-btn tt-btn" hover-class="pressed" bindtap="openFocusWithSlot">带首个共同空档去专注计时</button>
-      <button id="tt-copy-invite" class="u2-btn u2-btn-secondary tt-btn" hover-class="pressed" bindtap="onCopyInvite">一键复制小组约时间建议</button>
+      <button id="tt-copy-invite" class="u2-btn u2-btn-secondary tt-btn" hover-class="pressed" bindtap="onCopyInvite">复制本周约时间建议</button>
     </view>
   </block>
 

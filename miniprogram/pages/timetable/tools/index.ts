@@ -123,6 +123,7 @@ Page({
     peerError: '',
     peers: [] as PeerEntry[],
     participantCount: 1,
+    pendingPeers: 0,
     grid: computeCommonFreeGrid([0]) as CommonFreeGrid,
     gpaItems: [] as GpaCourseItem[],
     gpaSummary: calculateGpaSummary([]) as GpaSummary,
@@ -281,7 +282,8 @@ Page({
   refreshSlotState(week: number) {
     const myMask = encodeBusyMask(this.courses, week);
     const myCode = encodeSlotCode(this.courses, week);
-    const masks = [myMask, ...this.data.peers.map((peer) => peer.mask)];
+    const active = this.data.peers.filter((peer) => peer.week === week);
+    const masks = [myMask, ...active.map((peer) => peer.mask)];
     const weekendCount = countWeekendCourses(this.courses, week);
     const weekendNote = weekendCount > 0
       ? `口令编码周一至周五 30 格；你第 ${week} 周另有 ${weekendCount} 门周末课未计入此口令。`
@@ -292,6 +294,7 @@ Page({
       myCode,
       weekendNote,
       participantCount: masks.length,
+      pendingPeers: this.data.peers.length - active.length,
       grid: computeCommonFreeGrid(masks),
     });
   },
@@ -399,10 +402,7 @@ Page({
         code: decoded.code,
       },
     ];
-    const weekNote = decoded.week !== this.data.week
-      ? `已加入（注意：该口令为第 ${decoded.week} 周，你当前查看第 ${this.data.week} 周）`
-      : '';
-    this.setData({ peers: nextPeers, peerInput: '', peerAlias: '', peerError: weekNote });
+    this.setData({ peers: nextPeers, peerInput: '', peerAlias: '', peerError: '' });
     this.refreshSlotState(this.data.week);
   },
 

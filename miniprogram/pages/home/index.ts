@@ -1,6 +1,7 @@
 import { loadGoals, nearestGoal } from '../../services/goals/index';
 import { loadPlan, planCheckInSummary } from '../../services/goals/plan';
 import { shanghaiToday } from '../../services/dates/index';
+import { isValidStartDate } from '../../services/timetable/semester';
 import { Course } from '../../services/timetable/types';
 import { TimetableSettings, emptySettings, loadSettings } from '../../services/timetable/settings';
 import { listCourses } from '../../services/timetable/index';
@@ -192,8 +193,24 @@ function buildHero(options: {
   };
 }
 
+function groupTimeline(rows: TimelineRow[], expandedKeys: string[]) {
+  const groups = new Map<string, TimelineRow[]>();
+  for (const row of rows) {
+    const signature = row.kind === 'course' ? JSON.stringify([row.title, row.sectionText]) : row.key;
+    const group = groups.get(signature);
+    if (group) group.push(row);
+    else groups.set(signature, [row]);
+  }
+  return [...groups.values()].map(items => ({
+    ...items[0], items, count: items.length, expanded: expandedKeys.includes(items[0].key),
+  }));
+}
+
 Page({
+  expandedKeys: [] as string[],
   data: {
+    timeline: groupTimeline([], []),
+    setup: { hasStart: false, hasCourses: false },
     liteMode: false,
     brief: emptyBrief(emptySettings(), '2026-01-01', 0),
     state: 'loading' as LoadState,
@@ -279,6 +296,8 @@ Page({
         const brief = buildTodayBrief({ courses: effectiveCourses, settings: effectiveSettings, today, clockMinutes: clock, goals: loadGoals() });
         this.setData({
           brief,
+          timeline: groupTimeline(brief.rows, this.expandedKeys),
+          setup: { hasStart: isValidStartDate(effectiveSettings.startDate), hasCourses: effectiveCourses.length > 0 },
           state: 'ready',
           demoMode,
           hero: buildHero({ state: 'ready', brief, courses: effectiveCourses, settings: effectiveSettings, hasTimes: brief.hasTimes, clockMinutes: clock }),
@@ -391,6 +410,7 @@ Page({
     });
     this.setData({
       dateTile: dateTileOf(today),
+      timeline: groupTimeline(brief.rows, this.expandedKeys),
       brief,
       hero: buildHero({
         state: 'ready',
@@ -499,6 +519,21 @@ Page({
     return openUiTab('timetable').catch(() => {
       wx.showToast({ title: '课表页暂时打不开，稍后再试', icon: 'none' });
     });
+  },
+  onTimelineTap(event: TapEvent) {
+    const row = this.data.timeline.find(item => item.key === event.currentTarget.dataset.id);
+    if (row && row.count > 1) this.toggleGroup(event);
+    else this.openCourse(event);
+  },
+  toggleGroup(event: TapEvent) {
+    const key = event.currentTarget.dataset.id;
+    if (!key) return;
+    this.expandedKeys = this.expandedKeys.includes(key)
+      ? this.expandedKeys.filter((id: string) => id !== key) : [...this.expandedKeys, key];
+    this.setData({ timeline: groupTimeline(this.data.brief.rows, this.expandedKeys) });
+  },
+  manageCourses() {
+    wx.navigateTo({ url: '/pages/timetable/manage/index' });
   },
   openImport() {
     wx.navigateTo({ url: '/pages/timetable/import/index' });

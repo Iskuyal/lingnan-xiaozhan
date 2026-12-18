@@ -874,3 +874,44 @@ test('首页此刻课表卡：分钟倒计时定时器按生命周期启停，fi
     assert.deepEqual(cleared, [timers[0].id, timers[1].id]);
   });
 });
+test('约空档：跨周队友保留但不参与本周统计，切周和移除后重算',async()=>{
+  const stub=makePageWxStub(()=>({ok:true}));
+  await withGlobalWx(stub.wx,async()=>{
+    const p=loadDistPage('timetable/tools',stub);
+    p.courses=[];
+    p.refreshSlotState(1);
+    p.addPeerFromText('LN-W02-00000001');
+    p.addPeerFromText('LN-W01-00000002');
+    assert.equal(p.data.peers.length,2);
+    assert.equal(p.data.participantCount,2);
+    assert.equal(p.data.grid.freeCount,29);
+    p.onCopyInvite();
+    assert.match(stub.calls.clipboard[0],/第 1 周 2 人共同空档/);
+    p.onNextWeek();
+    assert.equal(p.data.participantCount,2);
+    assert.equal(p.data.grid.freeCount,29);
+    p.onRemovePeer({currentTarget:{dataset:{id:p.data.peers[0].id}}});
+    assert.equal(p.data.participantCount,1);
+    assert.equal(p.data.grid.freeCount,30);
+    p.onPrevWeek();
+    assert.equal(p.data.participantCount,2);
+  });
+});
+test('首页：仅同名同节次折叠，展开后保留原课程，刷新不丢展开状态',async()=>{
+  const settings=loadModule('dist/services/timetable/settings.js').emptySettings();
+  settings.startDate='2026-09-07';
+  const courses=['a','b','c'].map(id=>sampleCourse({id,teacher:id+'老师',name:id==='c'?'英语':'高数',weekday:3,weeks:[1]}));
+  const stub=makePageWxStub((name,data)=>data.action==='list'?{ok:true,courses,count:3,semester:'秋',updatedAt:''}:{ok:true,settings});
+  await withGlobalWx(stub.wx,async()=>{
+    const page=loadDistPage('home',stub);
+    await page.onLoad({today:'2026-09-09',clock:'596'});
+    assert.equal(page.data.brief.rows.length,3);
+    assert.equal(page.data.timeline.length,2);
+    assert.equal(page.data.setup.hasStart,true);
+    assert.equal(page.data.setup.hasCourses,true);
+    const group=page.data.timeline.find(r=>r.count===2);
+    page.toggleGroup({currentTarget:{dataset:{id:group.key}}});
+    page.refreshHeroClock();
+    assert.equal(page.data.timeline.find(r=>r.count===2).expanded,true);
+  });
+});

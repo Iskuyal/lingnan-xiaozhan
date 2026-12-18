@@ -77,8 +77,13 @@ test('核心语义令牌对比度全部达到 WCAG AA（≥ 4.5:1）', () => {
 
 test('Liquid Glass 同心圆角、控件层材质令牌与双降级分支生效', () => {
   const appJson = JSON.parse(fs.readFileSync(path.resolve('miniprogram/app.json'), 'utf8'));
-  assert.equal(appJson.window.navigationBarBackgroundColor, '#f5f5f7');
-  assert.equal(appJson.window.backgroundColor, '#f5f5f7');
+  const theme = JSON.parse(fs.readFileSync(path.resolve('miniprogram/theme.json'), 'utf8'));
+  assert.equal(appJson.window.navigationBarBackgroundColor, '@navBgColor');
+  assert.equal(appJson.window.navigationBarTextStyle, '@navTxtStyle');
+  assert.equal(appJson.window.backgroundColor, '@bgColor');
+  assert.equal(theme.light.navBgColor, '#f5f5f7');
+  assert.equal(theme.light.bgColor, '#f5f5f7');
+  assert.equal(theme.dark.navBgColor, '#0b0b0e');
 
   const tokens = readAppTokens();
   const expected = {
