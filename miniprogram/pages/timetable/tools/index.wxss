@@ -51,7 +51,7 @@
   margin-top: 12px;
 }
 .tt-week-btn {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 12px;
   display: inline-flex;
   align-items: center;
@@ -170,6 +170,10 @@ button.tt-add-btn:not([size='mini']) {
   margin-top: 10px;
 }
 .tt-peer-chip {
+  box-sizing: border-box;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   padding: 5px 10px;
   border-radius: 999px;
   background: var(--brand-soft, #fceef0);

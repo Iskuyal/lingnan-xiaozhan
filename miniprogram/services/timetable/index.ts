@@ -189,7 +189,8 @@ export async function undoScopedCourse(requestId: string): Promise<void> {
 /** 删除一条已保存的课程，返回剩余条数，并同步清理该课本机随手记。 */
 export async function deleteCourse(id: string): Promise<number> {
   const result = await callTimetable<{ count: number }>({ action: 'deleteCourse', id });
-  removeCourseNote(id);
+  try { removeCourseNote(id); }
+  catch { wx.showToast({ title: '课程已删除，本机随手记清理失败', icon: 'none' }); }
   return typeof result.count === 'number' ? result.count : 0;
 }
 

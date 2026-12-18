@@ -173,11 +173,12 @@ Page({
     this.setData({ loading: true, loadNote: '' });
     try {
       const [courseRes, settings] = await Promise.all([
-        listCourses().catch(() => ({ courses: [] as Course[], semester: '', updatedAt: '', count: 0 })),
+        listCourses(),
         loadSettings(),
       ]);
       const useDemo = courseRes.courses.length === 0 && isDemoTimetableActive();
       const demo = useDemo ? buildDemoTimetable() : null;
+      if (!demo && settings.loadError) throw new Error(settings.loadError);
       const activeSettings = demo !== null ? demo.settings : settings;
       this.courses = demo !== null ? demo.courses : courseRes.courses;
       this.activeSettings = activeSettings;
@@ -213,23 +214,24 @@ Page({
       this.setData({
         loading: false,
         demoMode: false,
-        loadNote: '当前未读到云端课表，仍可直接粘贴队友口令或手动添加试算课程。',
+        loadNote: '课表读取失败，空档和导出已暂停。仍可手动试算绩点。',
+        myCode: '',
       });
-      this.refreshSlotState(this.data.week);
-      this.refreshIcsPreview(this.data.icsScope, this.data.week);
     } finally {
       this.bootstrapped = true;
     }
   },
 
   async refreshSourceData() {
+    this.setData({ loading: true, loadNote: '' });
     try {
       const [courseRes, settings] = await Promise.all([
-        listCourses().catch(() => ({ courses: this.courses, semester: '', updatedAt: '', count: this.courses.length })),
+        listCourses(),
         loadSettings(),
       ]);
       const useDemo = courseRes.courses.length === 0 && isDemoTimetableActive();
       const demo = useDemo ? buildDemoTimetable() : null;
+      if (!demo && settings.loadError) throw new Error(settings.loadError);
       this.courses = demo !== null ? demo.courses : courseRes.courses;
       this.activeSettings = demo !== null ? demo.settings : settings;
       const totalWeeks = weekSpanWithSemester(this.courses, this.activeSettings);
@@ -264,6 +266,7 @@ Page({
         remainingCreditsText: remainingCreditsInput,
       });
       this.setData({
+        loading: false,
         demoMode: useDemo,
         hasTimetable: this.courses.length > 0,
         totalWeeks,
@@ -275,7 +278,7 @@ Page({
       this.refreshSlotState(week);
       this.refreshIcsPreview(this.data.icsScope, week);
     } catch {
-      this.refreshIcsPreview(this.data.icsScope, this.data.week);
+      this.setData({ loading: false, myCode: '', loadNote: '课表刷新失败，空档和导出已暂停。请重试。' });
     }
   },
 
@@ -351,6 +354,7 @@ Page({
   },
 
   onCopyMyCode() {
+    if (this.data.loadNote || this.data.loading) return;
     wx.setClipboardData({
       data: this.data.myCode,
       success: () => wx.showToast({ title: '空档口令已复制', icon: 'none' }),
@@ -417,6 +421,7 @@ Page({
   },
 
   onCopyInvite() {
+    if (this.data.loadNote || this.data.loading) return;
     const text = buildStudyInviteText(this.data.week, this.data.participantCount, this.data.grid);
     wx.setClipboardData({
       data: text,
@@ -426,6 +431,7 @@ Page({
   },
 
   openFocusWithSlot() {
+    if (this.data.loadNote || this.data.loading) return;
     const topic = firstFreeSlotTopic(this.data.grid, this.data.participantCount);
     wx.navigateTo({ url: `/pages/study/focus/index?topic=${encodeURIComponent(topic)}` });
   },
@@ -512,6 +518,7 @@ Page({
   },
 
   onShareIcsFile() {
+    if (this.data.loadNote || this.data.loading) return;
     const result = this.buildCurrentIcs();
     if (result === null) return;
     const wxAny = wx as unknown as {
@@ -539,6 +546,7 @@ Page({
   },
 
   onCopyIcsText() {
+    if (this.data.loadNote || this.data.loading) return;
     const result = this.buildCurrentIcs();
     if (result === null) return;
     wx.setClipboardData({
@@ -557,6 +565,7 @@ Page({
   },
 
   onShareAppMessage() {
+    if (this.data.loadNote || this.data.loading) return timetableToolsShare();
     return timetableToolsShare(this.data.myCode, this.data.week);
   },
 });

@@ -73,30 +73,18 @@ function sanitizeRecord(raw: unknown): CourseNoteRecord {
 }
 
 function readAllNotes(): NoteStoreMap {
-  if (typeof wx === 'undefined' || typeof wx.getStorageSync !== 'function') return {};
-  try {
-    const raw = wx.getStorageSync(COURSE_NOTES_STORAGE_KEY);
-    if (typeof raw !== 'string' || raw.trim() === '') return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const result: NoteStoreMap = {};
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (key.trim() === '') continue;
-      result[key] = sanitizeRecord(value);
-    }
-    return result;
-  } catch {
-    return {};
-  }
+  if (typeof wx === 'undefined') return {};
+  const raw: unknown = wx.getStorageSync(COURSE_NOTES_STORAGE_KEY);
+  if (raw === '' || raw == null) return {};
+  if (typeof raw !== 'string') throw new Error('随手记格式异常');
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('随手记格式异常');
+  return parsed as NoteStoreMap;
 }
 
 function writeAllNotes(map: NoteStoreMap): void {
-  if (typeof wx === 'undefined' || typeof wx.setStorageSync !== 'function') return;
-  try {
-    wx.setStorageSync(COURSE_NOTES_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // 存储配额受限时静默兜底，不中断页面交互
-  }
+  if (typeof wx === 'undefined') return;
+  wx.setStorageSync(COURSE_NOTES_STORAGE_KEY, JSON.stringify(map));
 }
 
 function normalizeCourseId(courseId: string): string {
@@ -106,8 +94,8 @@ function normalizeCourseId(courseId: string): string {
 export function loadCourseNote(courseId: string): CourseNoteRecord {
   const id = normalizeCourseId(courseId);
   if (id === '') return emptyRecord();
-  const map = readAllNotes();
-  return map[id] ?? emptyRecord();
+  try { return sanitizeRecord(readAllNotes()[id]); }
+  catch { return emptyRecord(); }
 }
 
 /** 删除整门课程对应的本机随手记（删课成功后调用，避免孤儿记录残留）。 */
@@ -120,11 +108,10 @@ export function removeCourseNote(courseId: string): void {
   writeAllNotes(map);
 }
 
-function saveCourseNote(courseId: string, record: CourseNoteRecord): CourseNoteRecord {
+function saveCourseNote(map: NoteStoreMap, courseId: string, record: CourseNoteRecord): CourseNoteRecord {
   const id = normalizeCourseId(courseId);
   const clean = sanitizeRecord(record);
   if (id === '') return clean;
-  const map = readAllNotes();
   if (clean.absenceCount === 0 && clean.todos.length === 0) {
     delete map[id];
   } else {
@@ -136,16 +123,18 @@ function saveCourseNote(courseId: string, record: CourseNoteRecord): CourseNoteR
 
 /** 调整考勤/缺勤计数（下限为 0，上限 99）。 */
 export function adjustCourseAbsence(courseId: string, delta: number): CourseNoteRecord {
-  const current = loadCourseNote(courseId);
+  const map = readAllNotes();
+  const current = sanitizeRecord(map[normalizeCourseId(courseId)]);
   const step = Number.isInteger(delta) ? delta : 0;
   const nextCount = Math.max(0, Math.min(99, current.absenceCount + step));
-  return saveCourseNote(courseId, { ...current, absenceCount: nextCount });
+  return saveCourseNote(map, courseId, { ...current, absenceCount: nextCount });
 }
 
 /** 清零考勤/缺勤计数。 */
 export function resetCourseAbsence(courseId: string): CourseNoteRecord {
-  const current = loadCourseNote(courseId);
-  return saveCourseNote(courseId, { ...current, absenceCount: 0 });
+  const map = readAllNotes();
+  const current = sanitizeRecord(map[normalizeCourseId(courseId)]);
+  return saveCourseNote(map, courseId, { ...current, absenceCount: 0 });
 }
 
 let todoSeq = 0;
@@ -160,7 +149,10 @@ export function addCourseTodo(courseId: string, titleRaw: string, dueDateRaw: st
   if (dueDate !== '' && !isValidDate(dueDate)) {
     return { ok: false, error: '截止日期格式应为 YYYY-MM-DD' };
   }
-  const current = loadCourseNote(id);
+  let map: NoteStoreMap;
+  try { map = readAllNotes(); }
+  catch { return { ok: false, error: '读取随手记失败，未写入，请重试' }; }
+  const current = sanitizeRecord(map[id]);
   if (current.todos.length >= MAX_COURSE_TODOS) {
     return { ok: false, error: `单门课程最多保留 ${MAX_COURSE_TODOS} 条待办，请先清理已完成项` };
   }
@@ -172,22 +164,28 @@ export function addCourseTodo(courseId: string, titleRaw: string, dueDateRaw: st
     done: false,
     createdAt: Date.now(),
   };
-  const saved = saveCourseNote(id, { ...current, todos: [...current.todos, todo] });
-  return { ok: true, todo, note: saved };
+  try {
+    const saved = saveCourseNote(map, id, { ...current, todos: [...current.todos, todo] });
+    return { ok: true, todo, note: saved };
+  } catch {
+    return { ok: false, error: '未能保存随手记，请检查本机存储后重试' };
+  }
 }
 
 /** 切换待办完成状态并按「未完成优先」重新排序。 */
 export function toggleCourseTodo(courseId: string, todoId: string): CourseNoteRecord {
-  const current = loadCourseNote(courseId);
+  const map = readAllNotes();
+  const current = sanitizeRecord(map[normalizeCourseId(courseId)]);
   const nextTodos = current.todos.map((item) => (
     item.id === todoId ? { ...item, done: !item.done } : item
   ));
-  return saveCourseNote(courseId, { ...current, todos: nextTodos });
+  return saveCourseNote(map, courseId, { ...current, todos: nextTodos });
 }
 
 /** 删除一条待办。 */
 export function removeCourseTodo(courseId: string, todoId: string): CourseNoteRecord {
-  const current = loadCourseNote(courseId);
+  const map = readAllNotes();
+  const current = sanitizeRecord(map[normalizeCourseId(courseId)]);
   const nextTodos = current.todos.filter((item) => item.id !== todoId);
-  return saveCourseNote(courseId, { ...current, todos: nextTodos });
+  return saveCourseNote(map, courseId, { ...current, todos: nextTodos });
 }

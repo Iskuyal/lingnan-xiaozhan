@@ -115,7 +115,7 @@ export function formatCustomScript(
   return lines.join('\n');
 }
 
-function normalizeItem(raw: unknown): DefenseHistoryItem | null {
+export function normalizeItem(raw: unknown): DefenseHistoryItem | null {
   if (raw === null || typeof raw !== 'object') return null;
   const src = raw as Record<string, unknown>;
   const id = typeof src.id === 'string' && src.id !== '' ? src.id : '';

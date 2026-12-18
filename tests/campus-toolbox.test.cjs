@@ -325,6 +325,7 @@ test('课表工具箱页：队友口令比对、移除与本机绩点试算闭�
   ];
   page.setData({
     week: 14,
+    loading: false,
     gpaItems: tools.dedupeCoursesForGpa(page.courses),
     gpaSummary: tools.calculateGpaSummary(tools.dedupeCoursesForGpa(page.courses)),
   });

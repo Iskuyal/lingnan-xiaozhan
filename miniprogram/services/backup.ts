@@ -1,3 +1,10 @@
+import { MAX_GOALS, normalizeGoal } from './goals/index';
+import { mergeSavedPlans, normalizePlan } from './goals/plan';
+import { MAX_HISTORY_RECORDS, normalizeFocusHistory } from './goals/focus';
+import { MAX_DEFENSE_HISTORY, normalizeItem } from './defense/history';
+import { MAX_EXAM_CARDS, normalizeExamCards } from '../pages/goals/exams';
+import { MAX_COURSE_TODOS } from './timetable/notes';
+
 /**
  * 本机数据一键备份与换机恢复（纯客户端，0 云端上传，不触碰云端课表）。
  *
@@ -51,10 +58,10 @@ export type BackupApplyResult =
 
 const ALLOWED_SET = new Set<string>(BACKUP_ALLOWED_KEYS);
 const ARRAY_LIMITS: Record<string, { label: string; timeField: string; max: number }> = {
-  'goal-days/v1': { label: '目标日', timeField: 'updatedAt', max: 50 },
-  'study-focus/v1': { label: '专注记录', timeField: 'finishedAt', max: 120 },
-  'defense-history/v1': { label: '答辩复盘', timeField: 'savedAt', max: 20 },
-  'exam-cards/v1': { label: '考场卡', timeField: 'updatedAt', max: 50 },
+  'goal-days/v1': { label: '目标日', timeField: 'updatedAt', max: MAX_GOALS },
+  'study-focus/v1': { label: '专注记录', timeField: 'finishedAt', max: MAX_HISTORY_RECORDS },
+  'defense-history/v1': { label: '答辩复盘', timeField: 'savedAt', max: MAX_DEFENSE_HISTORY },
+  'exam-cards/v1': { label: '考场卡', timeField: 'updatedAt', max: MAX_EXAM_CARDS },
 };
 
 function hasOwn(obj: object, key: string): boolean {
@@ -224,12 +231,26 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
     }
     const typedKey = key as BackupKey;
     if (hasOwn(ARRAY_LIMITS, typedKey)) {
-      if (parseJsonArray(val) === null) {
+      const rows = parseJsonArray(val);
+      if (rows === null) {
         return { ok: false, error: `字段 ${typedKey} 不是合法的记录列表` };
+      }
+      const { label, max } = ARRAY_LIMITS[typedKey];
+      if (rows.length > max) return { ok: false, error: `${label}共 ${rows.length} 条，超过上限 ${max} 条。未写入。` };
+      const ids = new Set<string>();
+      for (const row of rows) {
+        const valid = typedKey === 'goal-days/v1' ? normalizeGoal(row) !== null
+          : typedKey === 'study-focus/v1' ? normalizeFocusHistory([row]).length === 1
+          : typedKey === 'exam-cards/v1' ? normalizeExamCards([row]).length === 1
+          : normalizeItem(row) !== null;
+        if (!valid || typeof row.id !== 'string' || !row.id.trim() || ids.has(row.id)) {
+          return { ok: false, error: `${label}记录无效或编号重复，已停止恢复` };
+        }
+        ids.add(row.id);
       }
       cleanData[typedKey] = val;
     } else if (typedKey === 'study-plan/v1') {
-      if (parseJsonObject(val) === 'invalid') {
+      if (normalizePlan(parseJsonObject(val)) === null) {
         return { ok: false, error: '学习计划数据格式损坏，无法恢复' };
       }
       cleanData[typedKey] = val;
@@ -423,14 +444,11 @@ export function applyLocalBackup(
       conflicts += (parseJsonArray(incomingVal) ?? []).filter(row => ids.has(row.id)).length;
       plan.set(key, mergeArrayJson(existingVal, incomingVal, cfg.timeField));
     } else if (key === 'study-plan/v1') {
-      const prevObj = parseJsonObject(existingVal ?? undefined);
-      if (prevObj === 'invalid') return { ok: false, error: '本机学习计划损坏，已停止合并' };
-      const nextObj = parseJsonObject(incomingVal);
-      if (nextObj !== null && nextObj !== 'invalid') {
-        const prevCreated = prevObj !== null && typeof prevObj.createdAt === 'number' ? prevObj.createdAt : -1;
-        const nextCreated = typeof nextObj.createdAt === 'number' ? nextObj.createdAt : 0;
-        if (nextCreated >= prevCreated) plan.set(key, incomingVal);
-      }
+      const previous = normalizePlan(parseJsonObject(existingVal ?? undefined));
+      const next = normalizePlan(parseJsonObject(incomingVal));
+      if (!next || (existingVal !== null && !previous)) return { ok: false, error: '学习计划损坏，已停止合并' };
+      if (previous) conflicts++;
+      plan.set(key, previous ? JSON.stringify(mergeSavedPlans(previous, next)) : incomingVal);
     } else if (key === 'ln_timetable_course_notes_v1') {
       if (parseJsonObject(current[key]) === 'invalid') return { ok: false, error: '本机随手记损坏，已停止合并' };
       plan.set(key, mergeCourseNotesJson(existingVal, incomingVal));
@@ -449,8 +467,8 @@ export function applyLocalBackup(
       if (count > max) return { ok: false, error: `${label}恢复后共 ${count} 条，超过上限 ${max} 条。未写入，请先整理记录。` };
     } else if (key === 'ln_timetable_course_notes_v1') {
       for (const note of Object.values(JSON.parse(value)) as { todos?: unknown[] }[]) {
-        if (Array.isArray(note?.todos) && note.todos.length > 30) {
-          return { ok: false, error: `单门课程待办共 ${note.todos.length} 条，超过上限 30 条。未写入。` };
+        if (Array.isArray(note?.todos) && note.todos.length > MAX_COURSE_TODOS) {
+          return { ok: false, error: `单门课程待办共 ${note.todos.length} 条，超过上限 ${MAX_COURSE_TODOS} 条。未写入。` };
         }
       }
     }

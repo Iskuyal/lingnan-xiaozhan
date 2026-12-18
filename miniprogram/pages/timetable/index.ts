@@ -875,6 +875,10 @@ Page({
     if (id === undefined || id === '') return;
     this.showSheet(id);
   },
+  updateSheetNote(change: () => CourseNoteRecord) {
+    try { this.setSheetNote(change()); this.setData({ noteError: '' }); }
+    catch { this.setData({ noteError: '随手记更新失败，请检查本机存储后重试' }); }
+  },
   setSheetNote(note: CourseNoteRecord) {
     const doneCount = note.todos.filter((item) => item.done).length;
     this.setData({
@@ -921,12 +925,12 @@ Page({
   onNoteAbsenceMinus() {
     const course = this.data.sheetCourse;
     if (course === null || this.guardDemoNote()) return;
-    this.setSheetNote(adjustCourseAbsence(course.id, -1));
+    this.updateSheetNote(() => adjustCourseAbsence(course.id, -1));
   },
   onNoteAbsencePlus() {
     const course = this.data.sheetCourse;
     if (course === null || this.guardDemoNote()) return;
-    this.setSheetNote(adjustCourseAbsence(course.id, 1));
+    this.updateSheetNote(() => adjustCourseAbsence(course.id, 1));
   },
   onNoteAbsenceReset() {
     const course = this.data.sheetCourse;
@@ -939,7 +943,7 @@ Page({
       success: (res) => {
         if (!res.confirm || this.data.demoMode) return;
         if (this.data.sheetCourse === null || this.data.sheetCourse.id !== targetId) return;
-        this.setSheetNote(resetCourseAbsence(targetId));
+        this.updateSheetNote(() => resetCourseAbsence(targetId));
       },
     });
   },
@@ -973,13 +977,13 @@ Page({
     const course = this.data.sheetCourse;
     const todoId = event.currentTarget.dataset.id;
     if (course === null || typeof todoId !== 'string' || todoId === '' || this.guardDemoNote()) return;
-    this.setSheetNote(toggleCourseTodo(course.id, todoId));
+    this.updateSheetNote(() => toggleCourseTodo(course.id, todoId));
   },
   onNoteRemoveTodo(event: DatasetEvent) {
     const course = this.data.sheetCourse;
     const todoId = event.currentTarget.dataset.id;
     if (course === null || typeof todoId !== 'string' || todoId === '' || this.guardDemoNote()) return;
-    this.setSheetNote(removeCourseTodo(course.id, todoId));
+    this.updateSheetNote(() => removeCourseTodo(course.id, todoId));
   },
   membersOf(courseId: string): SheetMember[] {
     for (const column of this.data.grid.columns) {

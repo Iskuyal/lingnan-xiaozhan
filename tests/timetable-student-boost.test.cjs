@@ -879,6 +879,7 @@ test('约空档：跨周队友保留但不参与本周统计，切周和移除�
   await withGlobalWx(stub.wx,async()=>{
     const p=loadDistPage('timetable/tools',stub);
     p.courses=[];
+    p.setData({loading:false});
     p.refreshSlotState(1);
     p.addPeerFromText('LN-W02-00000001');
     p.addPeerFromText('LN-W01-00000002');
@@ -913,5 +914,61 @@ test('首页：仅同名同节次折叠，展开后保留原课程，刷新不�
     page.toggleGroup({currentTarget:{dataset:{id:group.key}}});
     page.refreshHeroClock();
     assert.equal(page.data.timeline.find(r=>r.count===2).expanded,true);
+  });
+});
+test('工具箱：首次和刷新读失败均不能分享空表或旧口令，重试可恢复',async()=>{
+  let fail=true;
+  const stub=makePageWxStub((name,data)=>{
+    if(data.action==='list'&&fail)throw Error('offline');
+    return {ok:true,courses:[sampleCourse()],settings:loadModule('dist/services/timetable/settings.js').emptySettings()};
+  });
+  await withGlobalWx(stub.wx,async()=>{
+    const p=loadDistPage('timetable/tools',stub);
+    await p.onLoad({});
+    for(let i=0;i<2;i++){
+      assert.ok(p.data.loadNote);
+      p.onCopyMyCode();p.onCopyInvite();
+      assert.equal(stub.calls.clipboard.length,0);
+      assert.doesNotMatch(p.onShareAppMessage().path,/code=/);
+      fail=false;
+      await p.onShow();
+      assert.equal(p.data.loadNote,'');
+      assert.match(p.onShareAppMessage().path,/code=/);
+      fail=true;
+      await p.onShow();
+    }
+  });
+});
+test('首页：仅填无关节次的作息时仍引导补齐，不能宣称已上完',async()=>{
+  const settings=loadModule('dist/services/timetable/settings.js').emptySettings();
+  settings.startDate='2026-09-07';
+  settings.sectionTimes[0]={start:'08:00',end:'08:45'};
+  const stub=makePageWxStub(()=>({ok:true,courses:[sampleCourse({weekday:3,weeks:[1]})],settings}));
+  await withGlobalWx(stub.wx,async()=>{
+    const p=loadDistPage('home',stub);
+    await p.onLoad({today:'2026-09-09',clock:'596'});
+    assert.equal(p.data.hero.mode,'unknown-times');
+    assert.equal(p.data.setup.hasTimes,false);
+  });
+});
+test('工具箱：课程可读但作息读取异常时不把第 1 周当作当前周',async()=>{
+  let failed=true;
+  const stub=makePageWxStub((name,data)=>{
+    if(data.action==='getSettings'&&failed) return {ok:false,error:'读取失败'};
+    return {ok:true,courses:[sampleCourse()],settings:loadModule('dist/services/timetable/settings.js').emptySettings()};
+  });
+  await withGlobalWx(stub.wx,async()=>{
+    const p=loadDistPage('timetable/tools',stub);
+    await p.onLoad({});
+    assert.ok(p.data.loadNote);
+    assert.doesNotMatch(p.onShareAppMessage().path,/code=/);
+    failed=false;
+    await p.onShow();
+    assert.match(p.onShareAppMessage().path,/code=/);
+    failed=true;
+    await p.onShow();
+    p.onCopyInvite();
+    assert.ok(p.data.loadNote);
+    assert.equal(stub.calls.clipboard.length,0);
   });
 });

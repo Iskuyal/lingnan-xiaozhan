@@ -81,3 +81,36 @@ test('备份：预览保留同编号的更新记录，明确冲突数量',t=>{
   assert.equal(result.preview.goals,2);
   assert.equal(store.get(key),rows(1));
 });
+test('合并同一学习计划的旧备份不会抹掉本机新打卡',t=>{
+  const store=fixture(t), plan=require('../dist/services/goals/plan.js');
+  const original=plan.buildPlan({goalName:'英语',goalDate:'2027-01-01',today:'2026-12-14',courses:[],settings:require('../dist/services/timetable/settings.js').emptySettings(),constraints:plan.emptyConstraints(),now:1});
+  const local=plan.toggleBlockCheckIn(original,original.blocks[0].id,9);
+  store.set('study-plan/v1',JSON.stringify(local));
+  const result=backup.applyLocalBackup(incoming({'study-plan/v1':JSON.stringify(original)}),'merge');
+  assert.equal(result.ok,true);
+  assert.deepEqual(plan.loadPlan().checkIns,local.checkIns);
+  assert.equal(result.conflicts,1);
+});
+test('校验码合格也不能用无效日期覆盖有效目标',t=>{
+  const store=fixture(t);
+  for(const mode of ['merge','overwrite']) {
+    const bad=incoming({[key]:JSON.stringify([{id:'0',date:'bad',updatedAt:9}])});
+    assert.equal(backup.applyLocalBackup(bad,mode).ok,false);
+    assert.equal(store.get(key),rows(1));
+  }
+});
+test('随手记：新增只读一次，异常不覆盖其他课，写失败明确返回',t=>{
+  const store=fixture(t), notes=require('../dist/services/timetable/notes.js');
+  const k=notes.COURSE_NOTES_STORAGE_KEY;
+  store.set(k,JSON.stringify({a:{absenceCount:1,todos:[]},b:{absenceCount:2,todos:[]}}));
+  let reads=0;
+  wx.getStorageSync=k=>{if(++reads>1)throw Error('busy');return store.get(k)};
+  assert.equal(notes.addCourseTodo('a','复习','').ok,true);
+  assert.equal(JSON.parse(store.get(k)).b.absenceCount,2);
+  const saved=store.get(k);
+  assert.equal(notes.addCourseTodo('a','作业','').ok,false);
+  wx.getStorageSync=k=>store.get(k);
+  wx.setStorageSync=()=>{throw Error('full')};
+  assert.equal(notes.addCourseTodo('a','作业','').ok,false);
+  assert.equal(store.get(k),saved);
+});

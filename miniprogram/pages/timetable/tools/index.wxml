@@ -6,10 +6,13 @@
   </view>
 
   <view wx:if="{{demoMode}}" class="tt-warn-note tt-gap">当前使用本机示例课表进行试算，不写入云端；导入真实课表后自动切换。</view>
-  <view wx:if="{{loadNote !== ''}}" class="u2-notice u2-notice-info tt-gap">{{loadNote}}</view>
+  <view wx:if="{{loadNote !== ''}}" class="u2-notice u2-notice-info tt-gap">{{loadNote}}<button class="u2-btn u2-btn-secondary" bindtap="refreshSourceData">重新读取</button></view>
 
   <!-- 约空档：支持最多 8 人小组聚合与热力标注 -->
-  <block wx:if="{{activeTab === 'slots'}}">
+  <block wx:if="{{activeTab !== 'gpa' && (loading || loadNote !== '')}}">
+    <view wx:if="{{loading}}" class="u2-card">正在读取课表…</view>
+  </block>
+  <block wx:elif="{{activeTab === 'slots'}}">
     <view class="u2-card tt-card">
       <view class="tt-row-between">
         <view class="u2-card-title">我的第 {{week}} 周空档口令</view>

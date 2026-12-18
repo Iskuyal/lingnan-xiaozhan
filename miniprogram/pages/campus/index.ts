@@ -235,7 +235,7 @@ Page({
     this.previewFingerprint = plan.fingerprint;
     this.parsedBackup = result.payload;
     const backupSummary = `本机 ${plan.before} 条 · 备份 ${result.preview.totalItems} 条 · 恢复后 ${plan.preview.totalItems} 条`
-      + (plan.conflicts ? `。同一编号 ${plan.conflicts} 条，保留较新记录` : '');
+      + (plan.conflicts ? `。重合 ${plan.conflicts} 条，保留较新记录，同一计划合并打卡` : '');
     const ignored = result.ignoredKeys.length > 0
       ? `已自动忽略未知字段：${result.ignoredKeys.join('、')}`
       : '';

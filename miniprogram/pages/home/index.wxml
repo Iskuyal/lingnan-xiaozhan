@@ -91,7 +91,7 @@
   </view>
 
   <view wx:elif="{{hero.mode === 'unknown-times'}}" id="hero-unknown-times" class="u2-notice u2-notice-info home-notice">
-    <view class="u2-notice-title">还没有填写作息时间</view>
+    <view class="u2-notice-title">今天的作息时间还没填全</view>
     <view class="home-notice-copy">{{hero.meta}}</view>
   </view>
 
@@ -117,11 +117,11 @@
     <view class="u2-card-copy">课表读取完成后显示下一节课与今日时间线。</view>
   </view>
 
-  <view wx:if="{{state === 'ready' && !demoMode && (!setup.hasCourses || !setup.hasStart || !brief.hasTimes)}}" id="setup-list" class="u2-card home-setup">
+  <view wx:if="{{state === 'ready' && !demoMode && (!setup.hasCourses || !setup.hasStart || !setup.hasTimes)}}" id="setup-list" class="u2-card home-setup">
     <view class="u2-card-title">完善课表</view>
     <view class="home-setup-row">导入课表<text wx:if="{{setup.hasCourses}}" class="u2-muted">已完成</text><text wx:else class="u2-text-link" bindtap="openImport">去导入 ›</text></view>
     <view class="home-setup-row">设置开学日<text wx:if="{{setup.hasStart}}" class="u2-muted">已完成</text><text wx:else class="u2-text-link" bindtap="openTimetableSettings">去设置 ›</text></view>
-    <view class="home-setup-row">填写作息时间<text wx:if="{{brief.hasTimes}}" class="u2-muted">已完成</text><text wx:else id="fill-settings" class="u2-text-link" bindtap="openTimetableSettings">去设置 ›</text></view>
+    <view class="home-setup-row">填写作息时间<text wx:if="{{setup.hasTimes}}" class="u2-muted">已完成</text><text wx:else id="fill-settings" class="u2-text-link" bindtap="openTimetableSettings">去设置 ›</text></view>
     <view wx:if="{{hero.mode === 'unknown-times'}}" id="week-link-unknown" class="u2-text-link" bindtap="openTimetable">直接看周课表 ›</view>
   </view>
 

@@ -3,7 +3,7 @@ import { loadPlan, planCheckInSummary } from '../../services/goals/plan';
 import { shanghaiToday } from '../../services/dates/index';
 import { isValidStartDate } from '../../services/timetable/semester';
 import { Course } from '../../services/timetable/types';
-import { TimetableSettings, emptySettings, loadSettings } from '../../services/timetable/settings';
+import { TimetableSettings, emptySettings, loadSettings, sectionTimeAt } from '../../services/timetable/settings';
 import { listCourses } from '../../services/timetable/index';
 import { TodayBrief, TimelineRow, buildTodayBrief } from '../../services/timetable/brief';
 import { sectionCountdownBadge } from '../../services/timetable/now';
@@ -161,7 +161,7 @@ function buildHero(options: {
       meta: '已导入的课程仍在周课表里，可以查看其他日期。', sectionText: '', footNote: '',
     };
   }
-  if (!hasTimes) {
+  if (!hasTimes || classes.some(row => !heroTimeRange(row, courses, settings))) {
     return {
       mode: 'unknown-times', key: '', label: '今天的安排', isRunning: false, countdownText: '', timeRange: '', title: '先按节次看',
       meta: '先展示今天的课程，不判断哪节正在上；填好作息后这里会显示几点上课与精确倒计时。', sectionText: '', footNote: '',
@@ -193,6 +193,13 @@ function buildHero(options: {
   };
 }
 
+function hasCourseTimes(courses: Course[], settings: TimetableSettings): boolean {
+  return courses.length > 0 && courses.every(course => {
+    const ranges = course.sectionRanges.length ? course.sectionRanges : [{ start: course.startSection, end: course.endSection }];
+    return ranges.every(range => sectionTimeAt(settings, range.start) && sectionTimeAt(settings, range.end));
+  });
+}
+
 function groupTimeline(rows: TimelineRow[], expandedKeys: string[]) {
   const groups = new Map<string, TimelineRow[]>();
   for (const row of rows) {
@@ -210,7 +217,7 @@ Page({
   expandedKeys: [] as string[],
   data: {
     timeline: groupTimeline([], []),
-    setup: { hasStart: false, hasCourses: false },
+    setup: { hasStart: false, hasCourses: false, hasTimes: false },
     liteMode: false,
     brief: emptyBrief(emptySettings(), '2026-01-01', 0),
     state: 'loading' as LoadState,
@@ -297,7 +304,7 @@ Page({
         this.setData({
           brief,
           timeline: groupTimeline(brief.rows, this.expandedKeys),
-          setup: { hasStart: isValidStartDate(effectiveSettings.startDate), hasCourses: effectiveCourses.length > 0 },
+          setup: { hasStart: isValidStartDate(effectiveSettings.startDate), hasCourses: effectiveCourses.length > 0, hasTimes: hasCourseTimes(effectiveCourses, effectiveSettings) },
           state: 'ready',
           demoMode,
           hero: buildHero({ state: 'ready', brief, courses: effectiveCourses, settings: effectiveSettings, hasTimes: brief.hasTimes, clockMinutes: clock }),

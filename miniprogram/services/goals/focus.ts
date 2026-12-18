@@ -10,7 +10,7 @@ import { addDays, weekdayOf } from '../timetable/semester';
 
 export const FOCUS_STORAGE_KEY = 'study-focus/v1';
 export const FOCUS_PRESETS = [25, 45, 60] as const;
-const MAX_HISTORY_RECORDS = 120;
+export const MAX_HISTORY_RECORDS = 120;
 
 export interface FocusSessionRecord {
   id: string;

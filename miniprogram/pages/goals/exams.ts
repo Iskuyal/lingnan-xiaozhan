@@ -78,7 +78,7 @@ export function validateExamInput(input: ExamInput): string {
   return '';
 }
 
-function normalizeExamCards(raw: unknown): ExamCard[] {
+export function normalizeExamCards(raw: unknown): ExamCard[] {
   if (!Array.isArray(raw)) return [];
   const rows: ExamCard[] = [];
   for (const item of raw) {
