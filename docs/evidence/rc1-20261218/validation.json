@@ -1,0 +1,108 @@
+{
+  "source": {
+    "sourceCommit": "8fbb9a71d60af76ad85f949a5bb8f27a822ab3e6",
+    "sourcePayloadSha256": "230b2a31ba9993aa7077f76dc72f380a07b4e478e7ff732ecee685ffad5ed7d2",
+    "sourceFiles": 409,
+    "sourceZipSha256": "4ed979155eaa3c6ba7874eecf39c422d1e8c6009fdf7ae99d1244e7d633c5f79",
+    "submitted": false
+  },
+  "actions": "https://github.com/Iskuyal/lingnan-xiaozhan/actions/runs/50229455189",
+  "actionsConclusion": "success",
+  "tests": {
+    "passed": 1791,
+    "failed": 0,
+    "skipped": 0
+  },
+  "simulator": {
+    "passed": true,
+    "checks": [
+      "课表初始加载成功（1 门课程：大学英语 一教201）",
+      "弹出「确认课表变更」弹窗，点击取消后课表保持一教201且提示已取消",
+      "再次弹窗点击确认后写入生效，大学英语教室已更新为博雅楼302",
+      "模型不可用降级文案清晰且提供重试入口，已保存课表正常展示"
+    ]
+  },
+  "layout": {
+    "method": "native WXML plus WXSS reflow in Chrome",
+    "pages": [
+      "pages/home/index",
+      "pages/timetable/index",
+      "pages/timetable/edit/index",
+      "pages/timetable/import/index",
+      "pages/departments/index",
+      "pages/advancement/index",
+      "pages/goals/index",
+      "pages/goals/plan/index",
+      "pages/lost-found/index",
+      "pages/lost-found/publish/index",
+      "pages/campus/ai-trust/index",
+      "pages/campus/index"
+    ],
+    "passedWidths": [
+      320,
+      390
+    ]
+  },
+  "sourceArchiveRehearsal": {
+    "npm ci --ignore-scripts": "passed",
+    "npm run typecheck": "passed",
+    "npm run build": "passed"
+  },
+  "package": {
+    "filename": "第九届传智杯-AI小程序赛道-岭南小栈-RC1演练版.zip",
+    "bytes": 5243142,
+    "sha256": "65ad25e9339d3c4a6327d9b3c7ed9f72fabc564e7afe1de7b2d8392e12b45a63",
+    "crcPassed": true,
+    "members": 8,
+    "manifest": {
+      "sourceCommit": "8fbb9a71d60af76ad85f949a5bb8f27a822ab3e6",
+      "sourcePayloadSha256": "230b2a31ba9993aa7077f76dc72f380a07b4e478e7ff732ecee685ffad5ed7d2",
+      "sourceFiles": 409,
+      "sourceZipSha256": "4ed979155eaa3c6ba7874eecf39c422d1e8c6009fdf7ae99d1244e7d633c5f79",
+      "submitted": false,
+      "stage": "RC1 rehearsal",
+      "video": "owner-approved historical recording, 2026-11-17",
+      "files": [
+        {
+          "name": "01_岭南小栈作品介绍.pdf",
+          "sha256": "283bbc9215c47507e7bb68faa8c9e5e26b7465303fb5a542b592229800f85d89",
+          "bytes": 307625
+        },
+        {
+          "name": "02_岭南小栈技术报告.pdf",
+          "sha256": "a57d0f6713f8c456b56ab6781b44caa3e26e6564a3a6d57c0345f2e00d2a77ba",
+          "bytes": 433720
+        },
+        {
+          "name": "03_岭南小栈演示视频.mp4",
+          "sha256": "887d189587b498790b5575fab6b40ab3b4dccc32d2a21682f6d824607584c052",
+          "bytes": 2834592
+        },
+        {
+          "name": "04_岭南小栈完整源码.zip",
+          "sha256": "4ed979155eaa3c6ba7874eecf39c422d1e8c6009fdf7ae99d1244e7d633c5f79",
+          "bytes": 1556300
+        },
+        {
+          "name": "05_运行与提交说明.md",
+          "sha256": "34d9dd304534aba9097a2a6747968101f9e590780ba5e8bee113dcdb2ccb605c",
+          "bytes": 1448
+        },
+        {
+          "name": "06_评审意见落实说明.md",
+          "sha256": "66c36f1ebd7d7c0d99dfeb00462fa7eff775e94a46abfc0d26ef09c1640525d2",
+          "bytes": 1330
+        },
+        {
+          "name": "08_岭南小栈作品说明书.pdf",
+          "sha256": "3ee59a3373815d34df43cadc999a742a6cb9a13d5eb7a2d1f9faaf356466cf3b",
+          "bytes": 498858
+        }
+      ]
+    }
+  },
+  "realDevice": false,
+  "newModelCalls": 0,
+  "ownerSigned": false,
+  "submitted": false
+}
