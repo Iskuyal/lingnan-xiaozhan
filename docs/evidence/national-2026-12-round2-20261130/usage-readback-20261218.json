@@ -1,0 +1,51 @@
+{
+  "capturedAt": "2026-12-18T04:54:12.271Z",
+  "result": {
+    "ok": true,
+    "action": "usage",
+    "failureClass": "",
+    "message": "",
+    "detail": "当月累计 172 次调用、174510 token、0.04364900000000003 元（上限 50 元，告警线 40 元）",
+    "feature": "usage",
+    "provider": "",
+    "model": "",
+    "text": "",
+    "safety": null,
+    "usage": null,
+    "usageSummary": {
+      "month": "2026-12",
+      "calls": 172,
+      "failures": 6,
+      "promptTokens": 130216,
+      "completionTokens": 44294,
+      "totalTokens": 174510,
+      "costYuan": 0.04364900000000003,
+      "capYuan": 50,
+      "warnRatio": 0.8,
+      "warnThresholdYuan": 40,
+      "warn": false,
+      "exceeded": false,
+      "priceInputPerMillion": 0.25,
+      "priceOutputPerMillion": 0.25,
+      "updatedAt": "2026-12-03T02:56:44.895Z"
+    },
+    "capWarning": "",
+    "warnings": [],
+    "truncated": false,
+    "citations": [],
+    "advancement": null,
+    "probe": null,
+    "transparency": null,
+    "timings": {
+      "preflightMs": 136
+    },
+    "elapsedMs": 137,
+    "stage": "",
+    "userDailyLimit": {
+      "day": "2026-12-18",
+      "used": 0,
+      "limit": 60,
+      "remaining": 60
+    }
+  }
+}

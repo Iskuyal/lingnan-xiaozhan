@@ -4,7 +4,7 @@
   "accountingReconciled": false,
   "maxCloudCalls": 12,
   "maxEstimatedCostYuan": 0.05,
-  "usageSnapshot": "待执行前登记：第二轮首次评测尚未登记账本，见同目录 usage-before-20261130.json（accountReadable=false），读不到账本不能当作已登记",
+  "usageSnapshot": "docs/evidence/national-2026-12-round2-20261130/usage-readback-20261218.json",
   "safetyQuota": "执行前经 getApiQuota/第三方额度查询登记；遇审核/额度/记账/未知费用失败立即停止，不重试。",
   "personalDailyLimit": "执行前读实际日用量登记；默认上限60，不调额。",
   "historicalCostAcceptance": {
@@ -12,5 +12,6 @@
     "note": "历史未知费用继续保留未知，不补猜；沿用2026-10-30授权口径。"
   },
   "configurationChanges": false,
-  "sourceCodeCommit": "9726c19"
+  "sourceCodeCommit": "9726c19",
+  "usageRegisteredAt": "2026-12-18T04:54:12.271Z"
 }
