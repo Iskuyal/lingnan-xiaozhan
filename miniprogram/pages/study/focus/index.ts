@@ -12,7 +12,8 @@ import {
   formatClock,
   loadFocusHistory,
   progressPercent,
-  recordFocusSession,
+  FocusSessionRecord,
+  saveFocusSession,
   removeFocusSession,
 } from '../../../services/goals/focus';
 import { focusShare } from '../../../services/share';
@@ -29,6 +30,7 @@ interface TapEvent {
 
 interface FocusToast {
   recordId: string;
+  displaced: FocusSessionRecord | null;
   minutes: number;
   checkedPlanNow: boolean;
   blockId: string;
@@ -230,15 +232,17 @@ Page({
 
     const nowMs = Date.now();
     let recordId = '';
+    let displaced: FocusSessionRecord | null = null;
     try {
-      const saved = recordFocusSession({
+      const saved = saveFocusSession({
         date: this.todayText(),
         minutes,
         blockId: this.data.boundBlockId,
         topic: this.data.boundLabel || '自由专注',
         finishedAt: nowMs,
       });
-      recordId = saved[0]?.id ?? '';
+      recordId = saved.entry.id;
+      displaced = saved.displaced ?? null;
     } catch (error) {
       wx.showModal({ title: '保存失败', content: error instanceof Error ? error.message : String(error), showCancel: false });
       return;
@@ -268,6 +272,7 @@ Page({
       finished: true,
       focusToast: {
         recordId,
+        displaced,
         minutes,
         checkedPlanNow,
         blockId: this.data.boundBlockId,
@@ -284,7 +289,7 @@ Page({
     if (toast === null) return;
     try {
       if (toast.recordId !== '') {
-        removeFocusSession(toast.recordId);
+        removeFocusSession(toast.recordId, toast.displaced ?? undefined);
       }
       if (toast.checkedPlanNow && toast.blockId !== '') {
         const plan = loadPlan();

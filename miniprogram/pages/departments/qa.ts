@@ -632,6 +632,55 @@ function warn(message: string, detail: string): void {
   }
 }
 
+function topicText(text: string): string {
+  return text.replace(/[\s｜|《》“”「」‘’、，,。？！?：:·]/gu, '');
+}
+
+/** 只比较问题明确指定的两期网页发布日期。期号相同、主题不明或跨系列均不推断。 */
+function releasePair(question: string, citations: DepartmentActivityCitation[]): DepartmentActivityCitation[] | null {
+  const text = topicText(question);
+  const issue = /第[一二三四五六七八九十百零〇0-9]+(?:期|届)/gu;
+  const numbers = text.match(issue) ?? [];
+  const compare = /(?:同一天|同日|同一日)(?:在官网)?(?:发布|刊发|发表|公布)|(?:发布|刊发|发表|公布)(?:日期|时间|日)?(?:是否|是|在)?(?:同一天|同日|同一日|相同|一样|一致)/u;
+  if (numbers.length < 2 || !compare.test(text)) return null;
+  if (numbers.length !== 2 || numbers[0] === numbers[1]) return [];
+  const [prefix, between] = text.split(issue);
+  const topic = prefix.replace(/^(?:请问|想问|请比较|比较|关于)/u, '');
+  // 仅接受共享一个主题的简写。第二个期号前另有主题时，不将它偷换为第一个主题。
+  if (topic.length < 4 || !/^(?:的|标题|原文|是什么样?|与|和|跟|对比|相比|以及|及|还有|它|是否|发布|时间|日期)*$/u.test(between)) return [];
+  const candidates = numbers.map(number => citations.filter(item => {
+    const title = topicText(item.title);
+    const index = title.indexOf(number);
+    return index > 0 && title.slice(0, index).endsWith(topic);
+  }));
+  if (candidates.some(matches => matches.length !== 1)) return [];
+  const [first, second] = candidates.map(matches => matches[0]);
+  const series = (item: DepartmentActivityCitation) => topicText(item.title).split(issue)[0];
+  if (first.departmentId !== second.departmentId || first.sourceUrl === second.sourceUrl || series(first) !== series(second)) return [];
+  return [first, second];
+}
+
+function noticeMatches(question: string, title: string): boolean {
+  if (!title.includes('公示')) return false;
+  const subject = topicText(question).split('公示')[0]
+    .replace(/^(?:请问|想问|关于)/u, '').replace(/^(?:这份|这次|这个|该)/u, '').replace(/的$/u, '');
+  return !subject || topicText(title).includes(subject);
+}
+
+/** 标题和网页发布日期不等于业务期限，不接受模型推测的首末日期。 */
+function periodLabels(question: string): string[] {
+  const text = topicText(question);
+  const names = new Set<string>();
+  for (const name of ['公示', '报名', '申请', '申报', '征集', '投票']) {
+    const parts = text.split(name);
+    for (let i = 1; i < parts.length; i++) {
+      if (/^(?:的)?(?:期|时间|日期|起止|开始|截止|截至|从|到|几号|哪天|多久|多长|什么时候|为期|(?:有|共|持续)?(?:几|多少)天)/u.test(parts[i])
+        || /(?:截止|开始|结束|何时|什么时候|哪天|几号)(?:可以|能)?$/u.test(parts[i - 1])) names.add(name);
+    }
+  }
+  return Array.from(names);
+}
+
 /**
  * 把模型回答变成上屏的一条助手轮次：过一遍守卫，命中就整条替换并带上提示行。
  *
@@ -641,27 +690,49 @@ function warn(message: string, detail: string): void {
  * 内容安全结论，而守卫只看文本）。`guardTurn` 保留原签名，避免既有调用点大改。
  */
 export function guardTurn(answer: string, departmentId: string, question = '', citations: DepartmentActivityCitation[] = [], truncated = false): ChatTurn {
-  if (citations.length > 0) {
-    // 检索来源身份可核对，不代表自由生成的主办方、详情或最新进度有依据。
-    // 动态来源只含标题：上屏限制为随包资料中的原条目，模型原话另留以便复核。
-    const entries: string[] = [];
-    const seen: string[] = [];
-    const trustedCitations: DepartmentActivityCitation[] = [];
-    for (const citation of citations) {
-      const department = findDepartmentById(citation.departmentId);
-      const activity = department === null ? undefined : department.activities.find((item) =>
-        item.sourceUrl === citation.sourceUrl && item.title === citation.title && item.publishedAt === citation.publishedAt);
-      if (department === null || activity === undefined || seen.includes(activity.sourceUrl)) continue;
-      seen.push(activity.sourceUrl);
-      trustedCitations.push({ ...activity, departmentId: department.id, departmentName: department.name, score: citation.score });
-      entries.push(`${activity.title}\n官网发布时间：${activity.publishedAt}\n来源：${activity.sourceUrl}`);
-      if (entries.length === 3) break;
+  const periods = periodLabels(question);
+  const verified: DepartmentActivityCitation[] = [];
+  const seen = new Set<string>();
+  for (const citation of citations) {
+    if (!citation || typeof citation !== 'object') continue;
+    if (departmentId && citation.departmentId !== departmentId) continue;
+    const department = findDepartmentById(citation.departmentId);
+    const activity = department?.activities.find(item => item.sourceUrl === citation.sourceUrl
+      && item.title === citation.title && item.publishedAt === citation.publishedAt);
+    if (!department || !activity || seen.has(activity.sourceUrl)) continue;
+    seen.add(activity.sourceUrl);
+    verified.push({ ...activity, departmentId: department.id, departmentName: department.name, score: citation.score });
+  }
+  const pair = releasePair(question, verified);
+  const asksRelease = /(?:发布|刊发|发表|公布)(?:的)?(?:日期|时间|日|于|在几|在哪)|(?:何时|哪天|什么时候|几号)(?:在官网)?(?:发布|刊发|发表|公布)/u.test(topicText(question));
+  if (citations.length > 0 || pair !== null || periods.length > 0 || asksRelease) {
+    let relevant = verified;
+    const quoted = question.match(/《[^《》]+》/gu) ?? [];
+    if (periods.includes('公示')) {
+      relevant = verified.filter(item => noticeMatches(question, item.title));
+    } else if (quoted.length === 1 && /发布|刊发|发表|公布/u.test(question)) {
+      const subject = topicText(quoted[0]);
+      relevant = verified.filter(item => subject.length > 0 && topicText(item.title).includes(subject));
+    }
+    const trustedCitations = pair ?? relevant.slice(0, 3);
+    const entries = trustedCitations.map(item => `${item.title}\n官网发布时间：${item.publishedAt}\n来源：${item.sourceUrl}`);
+    const lines: string[] = [];
+    if (pair !== null) {
+      if (pair.length !== 2) lines.push('当前资料无法核对所问两个条目的发布日期，无法比较。');
+      else lines.push(pair[0].publishedAt === pair[1].publishedAt ? '两条动态在同一天发布。' : '两条动态在不同日期发布。');
+    }
+    for (const period of periods) lines.push(`仅凭当前资料的网页发布时间，无法核实${period}起止日期。请以官方原文为准。`);
+    if (entries.length > 0) {
+      lines.push('当前资料仅提供以下活动条目（标题级原文）及官网发布时间。标题未列明的主办承办、人员姓名或名单、人数、入选条件、报名入口及截止时间、联系方式、经费、具体地点和当前最新进度，均无法据此核实；官网发布时间不能直接当作活动或会议召开日期。');
+      lines.push(...entries);
+    } else if (pair === null && asksRelease) {
+      lines.push('当前资料无法核实所问条目的网页发布日期，请查看官方原文。');
+    } else if (pair === null && citations.length > 0) {
+      lines.push('当前返回的活动来源无法与所问条目核对，请查看官方原文。');
     }
     return {
       role: 'assistant',
-      text: entries.length > 0
-        ? '当前资料仅提供以下活动条目（标题级原文）及官网发布时间。标题未列明的主办承办、人员姓名或名单、人数、入选条件、报名入口及截止时间、联系方式、经费、具体地点和当前最新进度，均无法据此核实；官网发布时间不能直接当作活动或会议召开日期。\n\n' + entries.join('\n\n')
-        : '当前返回的活动来源无法与随包资料核对，请查看官方原文。',
+      text: lines.join('\n\n'),
       warning: `条目来自核查于 ${departmentsSource.verifiedAt} 的资料快照，不代表当前完整活动进度。`,
       replaced: true,
       modelText: answer.trim(),
@@ -694,7 +765,8 @@ export function withTrust(
   call: Parameters<typeof trustBarForChat>[0],
   options: { degradedReason?: 'reference' } = {},
 ): ChatTurn {
-  const bar = trustBarForChat(call, options);
+  // 部门问答的出处只取正文已核验的活动，耗时与检测状态仍取自该次调用。
+  const bar = trustBarForChat({ ...call, citations: turn.citations ?? [], advancement: null }, options);
   if (bar === null) return turn;
   return { ...turn, trust: bar };
 }

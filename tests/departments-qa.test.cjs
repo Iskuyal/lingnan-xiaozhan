@@ -1063,3 +1063,137 @@ test('12-02 回归：指代性「上述校区」不触发误替换，编造校�
   assert.equal(fabricated.replaced, true, '资料外具体校区名仍必须拦下');
   assert.ok(Array.from(fabricated.reasons).includes('校区表述'));
 });
+
+function activityEvidence(id) {
+  const department = require('../dist/services/departments.js').departments.find(d => d.id === id);
+  return department.activities.map(a => ({ ...a, departmentId: id, departmentName: department.name, score: 1 }));
+}
+
+test('标题级守卫：只用问题指定的同系列两期比较发布日期，顺序和无关条目不能改变结论', () => {
+  const { guardTurn } = qa();
+  const id = 'student-club-management';
+  const list = activityEvidence(id);
+  const [first, second, third] = ['第一期', '第二期', '第三期'].map(s => list.find(a => a.title.includes(s)));
+  const unrelated = activityEvidence('student-union')[0];
+  const question = require('../docs/evidence/national-2026-12/department-questions.json').questions.find(q => q.id === 'f07').q;
+  const same = guardTurn('两次在不同日期举办。', id, question, [unrelated, first, second, third]);
+  assert.match(same.text, /同一天发布/);
+  assert.ok(same.text.includes(third.title));
+  assert.deepEqual(Array.from(same.citations, a => a.sourceUrl), [third.sourceUrl, second.sourceUrl]);
+  assert.doesNotMatch(same.text, /第一期|在不同日期举办/);
+  const other = guardTurn('同一天发布。', '', '请问学生社团进社区第一期与第三期是否同日发布？', [second, third, first]);
+  assert.match(other.text, /不同日期发布/);
+  assert.ok(other.text.includes(first.publishedAt) && other.text.includes(third.publishedAt));
+  assert.doesNotMatch(other.text, /第二期/);
+});
+
+test('标题级守卫：异主题、异部门、缺项、伪日期、重复引用均不足以断言两期同日', () => {
+  const { guardTurn } = qa();
+  const id = 'student-club-management';
+  const list = activityEvidence(id);
+  const second = list.find(a => a.title.includes('第二期'));
+  const third = list.find(a => a.title.includes('第三期'));
+  const query = '学生社团进社区第二期和第三期同一天发布吗？';
+  for (const [scope, question, refs] of [
+    [id, query, [second, second]],
+    [id, query, [second, { ...third, publishedAt: '2099-01-01' }]],
+    [id, query, [second, { ...third, departmentId: 'student-union' }]],
+    ['student-union', query, [second, third]],
+    [id, '校园文明教育第二期和第三期同一天发布吗？', [second, third]],
+    [id, '学生社团进社区第二期和校园文明教育第三期同一天发布吗？', [second, third]],
+    [id, '第二期与第三期是否同日发布？', [second, third]],
+    [id, '学生社团进社区第二期和第三期同一天举办吗？', [second, third]],
+  ]) {
+    const turn = guardTurn('两期同一天发布。', scope, question, refs);
+    assert.doesNotMatch(turn.text, /同一天发布|不同日期发布|2099/);
+    assert.ok(!turn.citations.some(a => a.publishedAt === '2099-01-01'));
+  }
+});
+
+test('标题级守卫：明确公示起止日期缺失，保留公示原文与网页日期，不混入无关培训', () => {
+  const id = 'student-youth-league';
+  const list = activityEvidence(id);
+  const notice = list.find(a => a.title.includes('公示'));
+  const other = list.find(a => !a.title.includes('公示'));
+  const question = require('../docs/evidence/national-2026-12/department-questions.json').questions.find(q => q.id === 'f12').q;
+  for (const q of [question, '请问该名单公示从什么时候开始，哪天截止？']) {
+    const turn = qa().guardTurn('公示为期 7 天。', id, q, [other, notice]);
+    assert.match(turn.text, /无法核实公示起止日期/);
+    assert.ok(turn.text.includes(notice.title) && turn.text.includes(notice.publishedAt));
+    assert.deepEqual(Array.from(turn.citations, c => c.sourceUrl), [notice.sourceUrl]);
+    assert.doesNotMatch(turn.text, /为期 7 天/);
+    assert.equal(turn.modelText, '公示为期 7 天。');
+  }
+});
+test('标题级守卫：活动举办日与发布日期分开，缺来源时不采信模型给出的比较或公示期', () => {
+  const { guardTurn } = qa();
+  const scope = 'student-club-management';
+  const refs = activityEvidence(scope);
+  const date = guardTurn('同一天发布。', scope, '学生社团进社区第二期和第三期同一天举办吗？各自的发布日期呢？', refs);
+  assert.doesNotMatch(date.text, /同一天发布|不同日期发布/);
+  const absent = guardTurn('同一天发布。', scope, '学生社团进社区第二期和第三期同日发布吗？', []);
+  assert.match(absent.text, /无法比较/);
+  const none = guardTurn('公示截止 2099-01-01。', '', '名单公示到几号？', []);
+  assert.match(none.text, /无法核实公示起止日期/);
+  assert.doesNotMatch(none.text, /2099/);
+  const mismatch = guardTurn('机器人比赛公示了。', '', '机器人比赛公示期几天？', activityEvidence('student-youth-league'));
+  assert.equal(mismatch.citations.length, 0);
+  assert.doesNotMatch(mismatch.text, /青马工程/);
+});
+test('标题级守卫：明确以书名号指定一篇发布动态时，不展示同部门其他日期', () => {
+  const refs = activityEvidence('student-union');
+  const target = refs.find(item => item.title.includes('提案大赛'));
+  const turn = qa().guardTurn('2099 年', '', `《${target.title}》的发布日期是几号？`, refs);
+  assert.deepEqual(Array.from(turn.citations, item => item.sourceUrl), [target.sourceUrl]);
+  assert.ok(turn.text.includes(target.publishedAt));
+  assert.doesNotMatch(turn.text, /2099/);
+});
+
+test('标题级守卫：公示和报名混问逐项说明，缺失来源不放行模型推断，不把非对象当作有效条目', () => {
+  const refs = activityEvidence('student-youth-league');
+  const notice = refs.find(item => item.title.includes('公示'));
+  const { guardTurn } = qa();
+  const mixed = guardTurn('报名截止于公示当天。', '', '名单公示期和报名截止日期分别是什么？', [notice]);
+  assert.match(mixed.text, /无法核实公示起止日期/);
+  assert.match(mixed.text, /无法核实报名起止日期/);
+  assert.doesNotMatch(mixed.text, /报名截止于公示当天/);
+  const broken = guardTurn('公示期是 7 天。', '', '公示期几天？', [null, {}, { ...notice, publishedAt: '2099-01-01' }]);
+  assert.equal(broken.citations.length, 0);
+  assert.doesNotMatch(broken.text, /7 天|2099/);
+  const noRefs = guardTurn('申报截至2099年。', '', '申报起止日期？', []);
+  assert.match(noRefs.text, /无法核实申报起止日期/);
+  assert.doesNotMatch(noRefs.text, /2099/);
+});
+
+for (const [question, expected] of [
+  ['名单公示有几天？', /无法核实公示起止日期/],
+  ['名单公示为期多久？', /无法核实公示起止日期/],
+  ['什么时候截止报名？', /无法核实报名起止日期/],
+  ['《校园提案大赛》的发布日期是哪天？', /无法核对|无法核实/],
+  ['学生社团进社区第二期和第三期的发布日期一样吗？', /无法比较/],
+]) {
+  test('标题级守卫无来源时不能采信模型日期：' + question, () => {
+    const raw = '2099年1月1日，两期同一天发布。';
+    const turn = qa().guardTurn(raw, '', question, []);
+    assert.doesNotMatch(turn.text, /2099|同一天发布/);
+    assert.match(turn.text, expected);
+    assert.equal(turn.modelText, raw);
+    assert.equal(turn.citations.length, 0);
+  });
+}
+
+test('部门证据条与正文使用相同的已核验来源，全部剔除时不可展开', () => {
+  const { guardTurn, withTrust } = qa();
+  const refs = activityEvidence('student-union');
+  const target = refs.find(item => item.title.includes('提案大赛'));
+  const other = refs.find(item => !item.title.includes('提案大赛'));
+  const fake = { ...target, publishedAt: '2099-01-01' };
+  for (const citations of [[other, fake, target, target], [other, fake]]) {
+    const turn = guardTurn('2099年', '', '《校园提案大赛》的发布日期是哪天？', citations);
+    const shown = withTrust(turn, { ok: true, citations, advancement: null, safety: { checked: true }, elapsedMs: 212 });
+    assert.deepEqual(Array.from(shown.trust.sources, item => item.sourceUrl), Array.from(turn.citations, item => item.sourceUrl));
+    assert.equal(shown.trust.expandable, citations.includes(target));
+    assert.equal(shown.trust.tone, citations.includes(target) ? 'verified' : 'warn');
+    assert.doesNotMatch(JSON.stringify(shown.trust), /2099/);
+  }
+});

@@ -235,10 +235,11 @@ Page({
       success: (result: ModalResult) => {
         if (result.confirm !== true) return;
         try {
-          removeExamCard(id);
-          wx.showToast({ title: '已删除', icon: 'success' });
+          const removed = removeExamCard(id);
+          wx.showToast(removed ? { title: '已删除', icon: 'success' } : { title: '考场卡已不存在', icon: 'none' });
         } catch (error) {
           wx.showToast({ title: problemOf(error), icon: 'none' });
+          return;
         }
         this.reload();
       },

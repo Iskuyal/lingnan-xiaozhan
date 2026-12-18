@@ -16,7 +16,7 @@ export const MAX_PEER_ALIAS_LENGTH = 8;
 export const MAX_SLOT_WEEK = 30;
 
 const VALID_30BIT_MASK = 0x3fffffff;
-const CODE_PATTERN = /LN-W(\d{1,2})-([0-9A-F]{8})/i;
+const CODE_PATTERN = /LN-W(\d{1,2})-([0-9A-F]{8})(?![0-9A-Z])/i;
 
 export interface DecodedSlotCodeOk {
   ok: true;
@@ -148,7 +148,10 @@ export function decodeSlotCode(raw: string): DecodedSlotCode {
   if (typeof raw !== 'string' || raw.trim() === '') {
     return { ok: false, error: '请先粘贴同学的空档口令（格式如 LN-W14-0B4E2180）' };
   }
-  const match = CODE_PATTERN.exec(raw.trim().toUpperCase());
+  if ((raw.match(/LN-W/gi) ?? []).length > 1) {
+    return { ok: false, error: '每次只能加入一条口令，请分别粘贴' };
+  }
+  const match = CODE_PATTERN.exec(raw);
   if (match === null) {
     return { ok: false, error: '未识别到有效口令，请确认包含 LN-W周次-8位十六进制编码' };
   }

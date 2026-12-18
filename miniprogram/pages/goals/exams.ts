@@ -6,6 +6,7 @@
  * - 排序规则：未结束（今天及未来）按日期升序、起始时间升序排列；已结束排在下方按日期降序；
  * - 坏条目逐条过滤，绝不因单条脏数据导致目标日页崩溃。
  */
+import { readLocalList } from '../../services/local-list';
 import { diffDays, isValidDate, shanghaiToday } from '../../services/dates/index';
 
 export const EXAM_CARDS_STORAGE_KEY = 'exam-cards/v1';
@@ -98,24 +99,12 @@ export function normalizeExamCards(raw: unknown): ExamCard[] {
   return rows.slice(0, MAX_EXAM_CARDS);
 }
 
+function readExamCards(mode: 'display' | 'write'): ExamCard[] {
+  return readLocalList(EXAM_CARDS_STORAGE_KEY, '考场卡', normalizeExamCards, mode);
+}
+
 export function loadExamCards(): ExamCard[] {
-  if (!storageAvailable()) return [];
-  let raw: unknown;
-  try {
-    raw = wx.getStorageSync(EXAM_CARDS_STORAGE_KEY);
-  } catch {
-    return [];
-  }
-  if (raw === '' || raw === null || raw === undefined) return [];
-  let parsed: unknown = raw;
-  if (typeof raw === 'string') {
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return [];
-    }
-  }
-  return normalizeExamCards(parsed);
+  return readExamCards('display');
 }
 
 function saveExamCards(cards: ExamCard[]): void {
@@ -130,7 +119,7 @@ function saveExamCards(cards: ExamCard[]): void {
 export function addExamCard(input: ExamInput, now: number = Date.now()): ExamCard {
   const err = validateExamInput(input);
   if (err !== '') throw new Error(err);
-  const current = loadExamCards();
+  const current = readExamCards('write');
   if (current.length >= MAX_EXAM_CARDS) {
     throw new Error(`最多保存 ${MAX_EXAM_CARDS} 场考试，请先删除已结束场次`);
   }
@@ -149,7 +138,7 @@ export function addExamCard(input: ExamInput, now: number = Date.now()): ExamCar
 }
 
 export function removeExamCard(id: string): boolean {
-  const current = loadExamCards();
+  const current = readExamCards('write');
   const next = current.filter((item) => item.id !== id);
   if (next.length === current.length) return false;
   saveExamCards(next);

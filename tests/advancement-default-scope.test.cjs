@@ -128,3 +128,56 @@ test('回归锁：以前被反问年份地区的三道题必须直接回答，�
     }
   }
 });
+test('竞赛全称中的全国不扩大地区范围，省外或全国招生政策仍拒答', () => {
+  for (const question of [
+    '获全国职业技能大赛银奖，广东普通专升本加分规则怎么规定？',
+    '全国职业院校大赛国赛获奖能在普通专插本投档时加分吗？',
+    '广东普通专升本考生在全国职业院校技能大赛获奖，有加分政策吗？',
+  ]) {
+    const result = advancement.ask(question);
+    assert.equal(result.behavior, 'answer', question);
+    assert.ok(result.citations.some(c => c.passageId === 'gd-zsb-2026#bonus'), question);
+    assert.equal(result.resolvedScope.region, '广东省');
+  }
+  for (const question of [
+    '全国普通专升本有竞赛加分规定吗？',
+    '福建普通专升本参加全国职业技能大赛如何加分？',
+    '全国职业技能大赛的加分办法全国都一样吗？普通专升本适用吗？',
+  ]) assert.equal(advancement.ask(question).behavior, 'refuse', question);
+});
+
+test('未收录的考纲及下载入口停在本地，省级考核构成仍可核实', () => {
+  for (const question of [
+    '广东普通专升本院校自命题考试大纲有没有下载入口？',
+    '可以给我三二分段转段考纲吗？',
+    '某高校的转段考核大纲具体写了哪些内容？',
+  ]) {
+    const result = advancement.ask(question);
+    assert.equal(result.behavior, 'refuse', question);
+    assert.deepEqual(result.citations, []);
+    assert.ok(result.links.length > 0);
+    assert.match(result.answer, /大纲/);
+  }
+  const supported = advancement.ask('广东三二分段转段招生考核由哪些部分构成？');
+  assert.equal(supported.behavior, 'answer');
+  assert.ok(supported.citations.some(c => c.passageId === 'gd-segmented-2026#parts'));
+});
+
+test('同一就业行动方案所列岗位目标和专升本招生规模可在同一范围核对', () => {
+  for (const [q, job] of [
+    ['广东就业行动方案中，科研助理岗位和普通专升本招生计划分别有多少？', 'research-assistant'],
+    ['广东普通专插本计划招生多少人？事业单位岗位安排多少？', 'public-institution'],
+    ['广东高校毕业生公务员岗位数和专升本招生规模各是多少？', 'civil-servant'],
+  ]) {
+    const reply = advancement.ask(q);
+    assert.equal(reply.behavior, 'answer', q);
+    assert.equal(reply.resolvedScope.category, 'internship_实习招聘', q);
+    assert.deepEqual(new Set(reply.citations.map(c => c.passageId)), new Set([
+      'gd-employment-2026#upgrade-plan', 'gd-employment-2026#' + job,
+    ]), q);
+  }
+  for (const question of ['普通专升本计划招生多少人？', '考过公务员后想报普通专升本，什么时候考试？']) {
+    assert.equal(advancement.ask(question).resolvedScope?.category, 'ordinary_专升本', question);
+  }
+  assert.equal(advancement.ask('2025 年广东专升本招生计划和事业单位岗位有多少？').behavior, 'refuse');
+});
