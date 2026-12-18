@@ -14,7 +14,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: 验证云函数锁文件可干净安装
         run: |
-          for function in ai timetable newsSync; do
+          for function in ai timetable newsSync lost-found; do
             npm ci --ignore-scripts --prefix "cloudfunctions/$function"
           done
       - name: 检查文档链接与锚点
@@ -24,6 +24,6 @@ jobs:
       - name: 审计锁定依赖
         run: |
           npm audit --audit-level=low
-          for function in ai timetable newsSync; do
+          for function in ai timetable newsSync lost-found; do
             npm audit --audit-level=low --prefix "cloudfunctions/$function"
           done

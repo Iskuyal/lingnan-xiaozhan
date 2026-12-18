@@ -56,26 +56,27 @@ async function run() {
     const calendar = await waitForPage('pages/calendar/index');
     await calendar.waitFor(800);
 
-    const groupTitles = await Promise.all((await calendar.$$('.cal-group .section-title')).map((node) => node.text()));
+    const groupTitles = await Promise.all((await calendar.$$('.cal-group .u2-section-title')).map((node) => node.text()));
     assert.deepEqual(groupTitles, ['学校校历', '四六级', '计算机等级', '普通话'], `分组标题不对：${groupTitles.join('、')}`);
     checks.push('校历与考试页按「学校校历 / 四六级 / 计算机等级 / 普通话」分组渲染');
 
     // 四级笔试卡：日期与倒计时都要与脚本独立算的一致
     const cardTexts = await Promise.all((await calendar.$$('.cal-card')).map(async (node) => ({
-      title: await (await node.$('.cal-title-item')).text(),
-      state: await (await node.$('.cal-state')).text(),
-      lines: await Promise.all((await node.$$('.cal-val')).map((line) => line.text())),
+      title: await (await node.$('.cal-title')).text(),
+      state: await (await node.$('.cal-top .u2-tag')).text(),
+      lines: [await (await node.$('.cal-date')).text(), ...await Promise.all((await node.$$('.st-kv-val')).map((line) => line.text()))],
     })));
     const cet4 = cardTexts.find((card) => card.title.includes('大学英语四级笔试'));
     assert.ok(cet4, '没有找到四级笔试卡片');
     const expectedDays = diffDays(today, '2026-12-12');
-    assert.equal(cet4.state, `还有 ${expectedDays} 天`, `四级笔试倒计时不对：${cet4.state}`);
+    const expectedState = expectedDays > 0 ? `还有 ${expectedDays} 天` : expectedDays === 0 ? '就是今天' : `已结束 ${-expectedDays} 天`;
+    assert.equal(cet4.state, expectedState, `四级笔试倒计时不对：${cet4.state}`);
     assert.ok(cet4.lines.includes('2026-12-12 09:00–11:20'), `四级笔试缺考试日期：${cet4.lines.join(' | ')}`);
     assert.ok(
       cet4.lines.some((line) => line.includes('以本校教务处通知为准')),
       '四级笔试卡应当写明报名以本校通知为准',
     );
-    checks.push(`四级笔试卡：考试 2026-12-12 09:00–11:20、倒计时「还有 ${expectedDays} 天」、报名行写「以本校教务处通知为准」`);
+    checks.push(`四级笔试卡：考试 2026-12-12 09:00–11:20、状态「${expectedState}」、报名行写「以本校教务处通知为准」`);
     await shot('01-calendar-list');
 
     // 没有官方日期的三类：不显示日期行，也不显示倒计时
@@ -129,7 +130,7 @@ async function run() {
     let runHint = '';
     const hintDeadline = Date.now() + 8000;
     while (Date.now() < hintDeadline && !runHint.includes('按')) {
-      const hints = await fitness.$$('.fit-hint');
+      const hints = await fitness.$$('#fit-run-hint');
       for (const node of hints) {
         const text = await node.text();
         if (text.includes('按')) { runHint = text; break; }
@@ -141,8 +142,8 @@ async function run() {
 
     await (await fitness.$('#fit-calc')).tap();
     await fitness.waitFor(600);
-    assert.equal(await (await fitness.$('.fit-total')).text(), '100', '七项 100 分档应得总分 100');
-    assert.equal(await (await fitness.$('.fit-grade')).text(), '优秀');
+    assert.equal(Number(await (await fitness.$('.fit-hero-total')).text()), 100, '七项 100 分档应得总分 100');
+    assert.equal(await (await fitness.$('.fit-hero-badge')).text(), '优秀');
     const itemRows = await fitness.$$('.fit-table-row');
     assert.equal(itemRows.length, 7, `明细行数应为 7，实际 ${itemRows.length}`);
     checks.push('体测估算：七项齐全时给出总分 100、等级「优秀」与 7 行明细');
@@ -154,7 +155,7 @@ async function run() {
     await fill('#fit-weight', 80);
     await (await fitness.$('#fit-calc')).tap();
     await fitness.waitFor(600);
-    assert.equal(await (await fitness.$('.fit-total')).text(), '97');
+    assert.equal(Number(await (await fitness.$('.fit-hero-total')).text()), 97);
     assert.equal((await fitness.data('result')).items[0].score, 80);
     checks.push('体测估算：BMI 超重 26.1 按 80 分计，其余六项满分时总分 97');
 
@@ -162,7 +163,7 @@ async function run() {
     await fill('#fit-vital', '');
     await (await fitness.$('#fit-calc')).tap();
     await fitness.waitFor(600);
-    assert.equal((await fitness.$$('.fit-total')).length, 0);
+    assert.equal((await fitness.$$('.fit-hero-total')).length, 0);
     assert.deepEqual((await fitness.data('result')).missing, ['肺活量']);
     assert.equal((await fitness.data('result')).standardScore, 82);
     checks.push('体测估算：仅肺活量缺失时不给总分，BMI 仍计分；加权标准分为 82');
