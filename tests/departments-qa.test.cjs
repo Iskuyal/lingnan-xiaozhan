@@ -1197,3 +1197,14 @@ test('部门证据条与正文使用相同的已核验来源，全部剔除时�
     assert.doesNotMatch(JSON.stringify(shown.trust), /2099/);
   }
 });
+
+for (const question of ['报名何时截止？', '报名哪一天结束？', '《校园提案大赛》是哪一天发布的？', '这次公示要持续几天？', '还有什么需要注意的吗？']) {
+  test('无来源的具体日期不能因问法变化而上屏 ' + question, () => {
+    for (const answer of ['截止日期是2099年1月1日。', '从 2099-01-01 起。', '1月1号截止。']) {
+      const turn = qa().guardTurn(answer, '', question, []);
+      assert.doesNotMatch(turn.text, /2099|1月1号/);
+      assert.match(turn.text, /无法核实/);
+      assert.equal(turn.modelText, answer);
+    }
+  });
+}

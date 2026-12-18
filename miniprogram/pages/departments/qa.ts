@@ -674,7 +674,7 @@ function periodLabels(question: string): string[] {
   for (const name of ['公示', '报名', '申请', '申报', '征集', '投票']) {
     const parts = text.split(name);
     for (let i = 1; i < parts.length; i++) {
-      if (/^(?:的)?(?:期|时间|日期|起止|开始|截止|截至|从|到|几号|哪天|多久|多长|什么时候|为期|(?:有|共|持续)?(?:几|多少)天)/u.test(parts[i])
+      if (/^(?:的)?(?:期|时间|日期|起止|开始|截止|截至|从|到|几号|哪一天|哪天|何时|多久|多长|什么时候|为期|(?:要)?(?:有|共|持续)?(?:几|多少)天)/u.test(parts[i])
         || /(?:截止|开始|结束|何时|什么时候|哪天|几号)(?:可以|能)?$/u.test(parts[i - 1])) names.add(name);
     }
   }
@@ -704,7 +704,7 @@ export function guardTurn(answer: string, departmentId: string, question = '', c
     verified.push({ ...activity, departmentId: department.id, departmentName: department.name, score: citation.score });
   }
   const pair = releasePair(question, verified);
-  const asksRelease = /(?:发布|刊发|发表|公布)(?:的)?(?:日期|时间|日|于|在几|在哪)|(?:何时|哪天|什么时候|几号)(?:在官网)?(?:发布|刊发|发表|公布)/u.test(topicText(question));
+  const asksRelease = /(?:发布|刊发|发表|公布)(?:的)?(?:日期|时间|日|于|在几|在哪)|(?:何时|哪天|哪一天|什么时候|几号)(?:在官网)?(?:发布|刊发|发表|公布)/u.test(topicText(question));
   if (citations.length > 0 || pair !== null || periods.length > 0 || asksRelease) {
     let relevant = verified;
     const quoted = question.match(/《[^《》]+》/gu) ?? [];
@@ -737,6 +737,15 @@ export function guardTurn(answer: string, departmentId: string, question = '', c
       replaced: true,
       modelText: answer.trim(),
       citations: trustedCitations,
+      ...(truncated ? { truncated: true } : {}),
+    };
+  }
+  // 问题可能只有“那还有呢”。缺少可核验的活动条目时，不能直接采信答句里的具体日期。
+  const explicitDate = /(?:[0-9零〇一二三四五六七八九]{4}年)?[0-9一二三四五六七八九十]{1,3}月[0-9一二三四五六七八九十廿]{1,3}[日号]|[0-9]{4}[-/.][0-9]{1,2}[-/.][0-9]{1,2}/u;
+  if (explicitDate.test(answer.normalize('NFKC').replace(/https?:\/\/[^\s，。]+/gu, '').replace(/\s/gu, ''))) {
+    return {
+      role: 'assistant', text: '当前资料无法核实具体日期，请查看官方原文。',
+      replaced: true, modelText: answer.trim(), citations: [],
       ...(truncated ? { truncated: true } : {}),
     };
   }

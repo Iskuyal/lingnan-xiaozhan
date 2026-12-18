@@ -70,3 +70,101 @@ test('专注页：若完成时间无法保存，不报成功、不改原记录',
   assert.equal(errors.length, 1);
   assert.deepEqual(focus.loadFocusHistory(), before);
 });
+
+function checkedTimer(t) {
+  const ctx = timerPage(t, 0);
+  const key = 'study-plan/v1';
+  const blockId = 'focus-block';
+  const initial = {
+    goalId: 'g1', goalName: '英语', today: date, goalDate: '2026-12-30', createdAt: now - 100,
+    blocks: [{ id: blockId, weekday: 1, startSection: 1, endSection: 2, minutes: 45, topic: '听力', week: 1 }],
+  };
+  wx.setStorageSync(key, JSON.stringify(initial));
+  ctx.page.onLoad({ today: date, blockId });
+  ctx.page.onCompleteAndCheckIn();
+  assert.equal(ctx.page.data.focusToast.checkedPlanNow, true);
+  const readPlan = () => JSON.parse(wx.getStorageSync(key));
+  assert.equal(readPlan().checkIns[blockId], now);
+  const notices = [];
+  wx.showToast = ({ title }) => notices.push(title);
+  return { ...ctx, key, blockId, readPlan, notices };
+}
+
+for (const mode of ['读计划异常', '计划损坏', '写计划异常', '写专注异常']) {
+  test('绑定专注撤销：' + mode + '时不报成功、不丢记录，两处恢复后可重试', t => {
+    const { page, key, blockId, readPlan, notices } = checkedTimer(t);
+    const saved = focus.loadFocusHistory();
+    const plan = readPlan();
+    const read = wx.getStorageSync;
+    const write = wx.setStorageSync;
+    wx.getStorageSync = name => {
+      if (mode === '读计划异常' && name === key) throw new Error('busy');
+      if (mode === '计划损坏' && name === key) return '{';
+      return read(name);
+    };
+    wx.setStorageSync = (name, value) => {
+      if ((mode === '写计划异常' && name === key) ||
+        (mode === '写专注异常' && name === focus.FOCUS_STORAGE_KEY)) throw new Error('busy');
+      write(name, value);
+    };
+    page.onUndoFocusToast();
+    wx.getStorageSync = read;
+    wx.setStorageSync = write;
+    assert.deepEqual(focus.loadFocusHistory(), saved);
+    assert.deepEqual(readPlan(), plan);
+    assert.equal(page.data.focusToast?.recordId, saved[0].id);
+    assert.equal(notices.length, 1);
+    assert.doesNotMatch(notices[0], /已撤销/);
+    page.onUndoFocusToast();
+    assert.equal(page.data.focusToast, null);
+    assert.deepEqual(focus.loadFocusHistory(), []);
+    assert.equal(readPlan().checkIns?.[blockId], undefined);
+    assert.match(notices.at(-1), /已撤销/);
+  });
+}
+
+for (const kind of ['原计划重新打卡', '同段编号的新计划']) {
+  test('绑定专注撤销：保留' + kind + '的完成状态', t => {
+    const { page, key, blockId, readPlan } = checkedTimer(t);
+    const updated = readPlan();
+    if (kind === '原计划重新打卡') updated.checkIns[blockId] = now + 100;
+    else updated.createdAt = now + 100;
+    wx.setStorageSync(key, JSON.stringify(updated));
+    page.onUndoFocusToast();
+    assert.deepEqual(readPlan(), updated);
+    assert.deepEqual(focus.loadFocusHistory(), []);
+    assert.equal(page.data.focusToast, null);
+  });
+}
+
+test('绑定专注撤销：第二次写入及回滚都失败时明确告知，重试不反向打卡', t => {
+  const { page, key, blockId, readPlan, notices } = checkedTimer(t);
+  const write = wx.setStorageSync;
+  let planWrites = 0;
+  wx.setStorageSync = (name, value) => {
+    if (name === focus.FOCUS_STORAGE_KEY || (name === key && ++planWrites > 1)) throw new Error('busy');
+    write(name, value);
+  };
+  page.onUndoFocusToast();
+  assert.match(notices.at(-1), /未能还原.*重试/);
+  assert.equal(focus.loadFocusHistory().length, 1);
+  assert.equal(readPlan().checkIns?.[blockId], undefined);
+  assert.ok(page.data.focusToast);
+  wx.setStorageSync = write;
+  page.onUndoFocusToast();
+  assert.equal(readPlan().checkIns?.[blockId], undefined);
+  assert.deepEqual(focus.loadFocusHistory(), []);
+  assert.equal(page.data.focusToast, null);
+});
+
+test('绑定专注完成：原学习段已被替换时不虚报已打卡', t => {
+  const { page } = timerPage(t, 0);
+  wx.setStorageSync('study-plan/v1', JSON.stringify({
+    goalName: '英语', today: date, goalDate: '2026-12-30', createdAt: now - 100, blocks: [],
+  }));
+  page.data.boundBlockId = 'removed';
+  page.onCompleteAndCheckIn();
+  assert.equal(page.data.focusToast.checkedPlanNow, false);
+  assert.doesNotMatch(page.data.focusToast.title, /打卡/);
+  assert.equal(focus.loadFocusHistory().length, 1);
+});

@@ -33,9 +33,17 @@ interface FocusToast {
   displaced: FocusSessionRecord | null;
   minutes: number;
   checkedPlanNow: boolean;
+  checkedAt: number;
+  checkedPlanKey: string;
   blockId: string;
   title: string;
   sub: string;
+}
+
+/** 新计划可能复用同一个节次编号。撤销只认当时的目标与学习段。 */
+function checkInKey(plan: StudyPlan, blockId: string): string {
+  const block = plan.blocks.find(item => item.id === blockId);
+  return block ? JSON.stringify([plan.createdAt, plan.goalId, plan.goalName, plan.goalDate, plan.today, block]) : '';
 }
 
 Page({
@@ -249,15 +257,18 @@ Page({
     }
 
     let checkedPlanNow = false;
+    let checkedPlanKey = '';
     if (this.data.boundBlockId !== '') {
       const plan: StudyPlan | null = loadPlan();
       if (plan !== null) {
         const already = Boolean(plan.checkIns && plan.checkIns[this.data.boundBlockId]);
-        if (!already) {
+        const key = checkInKey(plan, this.data.boundBlockId);
+        if (!already && key !== '') {
           const updated = toggleBlockCheckIn(plan, this.data.boundBlockId, nowMs);
           try {
             savePlan(updated);
             checkedPlanNow = true;
+            checkedPlanKey = key;
           } catch {
             // 专注记录已落盘，计划打卡失败时不覆盖专注记录
           }
@@ -275,6 +286,8 @@ Page({
         displaced,
         minutes,
         checkedPlanNow,
+        checkedAt: checkedPlanNow ? nowMs : 0,
+        checkedPlanKey,
         blockId: this.data.boundBlockId,
         title: checkedPlanNow ? `已记录本次专注 ${minutes} 分钟并打卡` : `已记录本次专注 ${minutes} 分钟`,
         sub: '仅存本机，可立即撤销',
@@ -287,17 +300,30 @@ Page({
   onUndoFocusToast() {
     const toast = this.data.focusToast;
     if (toast === null) return;
+    let previousPlan: StudyPlan | null = null;
     try {
+      if (toast.checkedPlanNow && toast.blockId !== '') {
+        const plan = loadPlan();
+        // 展示时允许降级为空。撤销时无法核实原打卡，不能先删专注或报告成功。
+        if (plan === null) throw new Error('无法读取原计划，请重试');
+        if (toast.checkedPlanKey && checkInKey(plan, toast.blockId) === toast.checkedPlanKey
+          && plan.checkIns?.[toast.blockId] === toast.checkedAt) {
+          savePlan(toggleBlockCheckIn(plan, toast.blockId));
+          previousPlan = plan;
+        }
+      }
       if (toast.recordId !== '') {
         removeFocusSession(toast.recordId, toast.displaced ?? undefined);
       }
-      if (toast.checkedPlanNow && toast.blockId !== '') {
-        const plan = loadPlan();
-        if (plan !== null && plan.checkIns && plan.checkIns[toast.blockId]) {
-          savePlan(toggleBlockCheckIn(plan, toast.blockId, Date.now()));
+    } catch (error) {
+      if (previousPlan !== null) {
+        try {
+          savePlan(previousPlan);
+        } catch {
+          wx.showToast({ title: '打卡未能还原，请重试撤销', icon: 'none' });
+          return;
         }
       }
-    } catch (error) {
       wx.showToast({ title: error instanceof Error ? error.message : '撤销失败', icon: 'none' });
       return;
     }
