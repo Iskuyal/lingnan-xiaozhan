@@ -1,5 +1,7 @@
 # 岭南小栈 RC1 复审与交付演练 · 2026-12-18
 
+最新候选源码及三档全页验证见[收尾记录](closeout/README.md)。
+
 ## 后续增量
 
 [历史 14 题复核](department-agent-review.md) · [脱敏正文](department-display-extract.json) · [守卫离线重放](department-guard-replay.md) · [第二轮评测](round2-runbook.md) · [演练包重建](rebuild.md)
