@@ -1,4 +1,4 @@
-<view class="u2-page">
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
   <view class="page-head">
     <view class="u2-h1">AI 服务透明度与用量</view>
     <view class="u2-lead">实时读取月度公开汇总，不含任何学生个人数据。</view>

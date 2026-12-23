@@ -7,6 +7,8 @@
  * - 读取本机存储时忽略损坏条目，环境缺少存储能力时优雅返回空列表。
  */
 
+import { readLocalList } from '../local-list';
+
 const STORAGE_KEY = 'defense-history/v1';
 export const MAX_DEFENSE_HISTORY = 20;
 
@@ -115,7 +117,7 @@ export function formatCustomScript(
   return lines.join('\n');
 }
 
-function normalizeItem(raw: unknown): DefenseHistoryItem | null {
+export function normalizeItem(raw: unknown): DefenseHistoryItem | null {
   if (raw === null || typeof raw !== 'object') return null;
   const src = raw as Record<string, unknown>;
   const id = typeof src.id === 'string' && src.id !== '' ? src.id : '';
@@ -131,22 +133,12 @@ function normalizeItem(raw: unknown): DefenseHistoryItem | null {
   return { id, kind, title, summary, contentText, savedAt, createdAtText };
 }
 
-function canReadStorage(): boolean {
-  return typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function';
-}
-
 function canWriteStorage(): boolean {
   return typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function';
 }
 
-/** 安全读取本机复盘本列表；环境不可用或数据损坏时降级为空数组。 */
-export function loadDefenseHistory(): DefenseHistoryItem[] {
-  if (!canReadStorage()) return [];
-  try {
-    const raw = wx.getStorageSync(STORAGE_KEY);
-    if (raw === '' || raw === null || raw === undefined) return [];
-    const parsed: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (!Array.isArray(parsed)) return [];
+function readDefenseHistory(mode: 'display' | 'write'): DefenseHistoryItem[] {
+  return readLocalList(STORAGE_KEY, '复盘本', (parsed) => {
     const out: DefenseHistoryItem[] = [];
     const seen = new Set<string>();
     for (const entry of parsed) {
@@ -156,9 +148,11 @@ export function loadDefenseHistory(): DefenseHistoryItem[] {
       out.push(item);
     }
     return out.sort((a, b) => b.savedAt - a.savedAt).slice(0, MAX_DEFENSE_HISTORY);
-  } catch {
-    return [];
-  }
+  }, mode);
+}
+
+export function loadDefenseHistory(): DefenseHistoryItem[] {
+  return readDefenseHistory('display');
 }
 
 function persistHistory(items: DefenseHistoryItem[]): void {
@@ -187,7 +181,7 @@ export function saveDefenseHistoryItem(
     savedAt: now,
     createdAtText: formatShanghaiTime(now),
   };
-  const current = loadDefenseHistory();
+  const current = readDefenseHistory('write');
   const next = [item, ...current].slice(0, MAX_DEFENSE_HISTORY);
   persistHistory(next);
   return item;
@@ -195,7 +189,7 @@ export function saveDefenseHistoryItem(
 
 /** 从本机复盘本删除一条记录，返回删除后的最新列表。 */
 export function removeDefenseHistoryItem(id: string): DefenseHistoryItem[] {
-  const current = loadDefenseHistory();
+  const current = readDefenseHistory('write');
   const next = current.filter((item) => item.id !== id);
   if (next.length !== current.length) persistHistory(next);
   return next;

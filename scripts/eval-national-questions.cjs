@@ -1,6 +1,7 @@
 /**
  * 国赛阶段 2 · C3：三套冻结题集的**真实首评**执行器（部门 14 / 升学 10 事实 + 4 守门 / 课表助手 12）。
  *
+ * 第二轮只用 --round=2，详见 docs/evidence/rc1-20261218/round2-runbook.md。
  * 用法：
  *   node scripts/eval-national-questions.cjs --scene=department --plan
  *   node scripts/eval-national-questions.cjs --scene=advancement --run
@@ -41,6 +42,19 @@ const { createHash } = require('node:crypto');
 const ROOT = path.resolve(__dirname, '..');
 const EVIDENCE_DIR = path.join(ROOT, 'docs/evidence/national-2026-12');
 const OUT_DIR = path.join(ROOT, 'artifacts/verify');
+
+const { BATCHES, validateBatch } = require('./national-preflight.cjs');
+const SECOND_DIR = path.join(ROOT, 'docs/evidence', BATCHES[1]);
+const SECOND_OUT = path.join(OUT_DIR, 'national-round2');
+// Git 工作树可能使用 CRLF。固定 LF 内容散列，与冻结记录一致。
+const SECOND_HASHES = {
+  'advancement-questions.json': 'f187084e7fe02364f78f02b01aa774820e30c7eedc0e381af2579403aa50c38d',
+  'department-questions.json': 'c6bb793c549aaa1f1ae032e17cff8f214b3c56f37d549fde5a478c134a76279a',
+  'timetable-assistant-questions.json': '91f8bff7bbbfb1ae7dd797a0092dce2288fbebd165d0f6b8ce12c94330f9a75a',
+  'advancement-source.json': '4e15a883cbbeba1d09b4b5720778205e8826cf44698d18d4dedbed7d9178892d',
+  'department-source.json': '2d6e9f2ba983a3252522b5742110b58282286c78510233f7993bb334e95adc40',
+  'timetable-fixture-20261128.json': 'b3b8c9f9bf18ab629dcdb1e7e04c7c81043e2ceb799f600135aca6fc8bc77d89',
+};
 
 const SCENES = {
   department: {
@@ -97,22 +111,34 @@ function loadProductModules() {
   return cachedProductModules;
 }
 
-function todayShanghai() {
-  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+function todayShanghai(now = Date.now()) {
+  return new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
 function parseArgs(argv) {
-  const options = { scene: '', plan: false, run: false, only: [], out: '', pace: 12000 };
+  const options = { round: 1, scene: '', plan: false, run: false, only: [], out: '', pace: 12000 };
   for (const arg of argv) {
     if (arg.startsWith('--scene=')) options.scene = arg.slice('--scene='.length);
+    else if (arg.startsWith('--round=')) {
+      if (!/^--round=[12]$/.test(arg)) throw new Error('只支持 --round=1 或 --round=2');
+      options.round = Number(arg.slice(8));
+    }
     else if (arg === '--plan') options.plan = true;
     else if (arg === '--run') options.run = true;
-    else if (arg.startsWith('--only=')) options.only = arg.slice('--only='.length).split(',').filter(Boolean);
+    else if (arg.startsWith('--only=')) options.only = arg.slice('--only='.length).split(',');
     else if (arg.startsWith('--out=')) options.out = path.resolve(arg.slice('--out='.length));
     else if (arg.startsWith('--pace=')) options.pace = Number(arg.slice('--pace='.length));
     else if (arg === '--help' || arg === '-h') options.help = true;
     else throw new Error(`未知参数：${arg}`);
   }
+  if (options.help) return options;
+  if (options.plan === options.run) throw new Error('必须且只能指定 --plan 或 --run');
+  if (options.only.includes('')) throw new Error('--only 不得包含空题号');
+  if (!Number.isSafeInteger(options.pace) || options.pace < 0) throw new Error('--pace 必须是非负整数');
+  if (options.out && !path.relative(SECOND_OUT, options.out).startsWith('..') && !path.isAbsolute(path.relative(SECOND_OUT, options.out))) {
+    throw new Error('第二轮输出目录已保留');
+  }
+  if (options.round === 2 && options.out) throw new Error('第二轮使用独立固定目录，不能指定 --out');
   return options;
 }
 
@@ -121,31 +147,80 @@ function readJson(file) {
 }
 
 /** 载入场景所需文件；缺任何一个都返回 error 而不是抛，好把现场写清楚。 */
-function loadScene(sceneName) {
-  const scene = SCENES[sceneName];
+function loadScene(sceneName, round = 1) {
+  if (![1, 2].includes(round)) throw new Error('未知轮次');
+  const scene = Object.hasOwn(SCENES, sceneName) ? { ...SCENES[sceneName] } : null;
   if (!scene) return { error: `未知场景：${sceneName}（可选 ${Object.keys(SCENES).join(' / ')}）` };
-  const bankFile = path.join(EVIDENCE_DIR, scene.bank);
-  const budgetFile = path.join(EVIDENCE_DIR, scene.budget);
-  const usageFile = path.join(EVIDENCE_DIR, scene.usage);
+  const dir = round === 2 ? SECOND_DIR : EVIDENCE_DIR;
+  const bankFile = path.join(dir, scene.bank);
+  const budgetFile = path.join(dir, scene.budget);
   for (const file of [bankFile, budgetFile]) {
     if (!fs.existsSync(file)) return { error: `缺少文件 ${path.relative(ROOT, file)}` };
   }
   const bank = readJson(bankFile);
   const budget = readJson(budgetFile);
   const questions = bank.questions ?? [];
+  const source = sceneName === 'timetable' ? 'timetable-fixture-20261128.json' : bank.sourceSnapshotFile;
+  const sourceFile = path.resolve(dir, source);
+  if (round === 2) {
+    const { errors } = validateBatch(BATCHES[1]);
+    if (errors.length) throw new Error(errors.join('；'));
+    scene.maxCalls = sceneName === 'advancement' ? 10 : 12;
+    if (budget.maxCloudCalls !== scene.maxCalls || budget.maxEstimatedCostYuan !== 0.05) throw new Error('第二轮预算与冻结上限不一致');
+    for (const name of [scene.bank, source]) {
+      const hash = createHash('sha256').update(fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('\r\n', '\n')).digest('hex');
+      if (hash !== SECOND_HASHES[name]) throw new Error(`冻结内容不一致：${name}`);
+    }
+    if (path.dirname(path.resolve(ROOT, budget.usageSnapshot)) !== SECOND_DIR) throw new Error('第二轮登记用量必须位于第二轮目录');
+    scene.usage = path.basename(budget.usageSnapshot);
+  }
+  const usageFile = path.join(dir, scene.usage);
   return {
-    scene, bank, budget, questions,
+    sceneName, scene, bank, budget, questions, round,
+    fixture: sceneName === 'timetable' ? readJson(sourceFile) : null,
+    corpus: sceneName === 'advancement' ? readJson(round === 2 ? sourceFile : path.join(ROOT, 'docs/evidence/advancement-poc/corpus.json')) : null,
     files: {
       bank: path.relative(ROOT, bankFile),
       bankSha256: sha256(bankFile),
       budget: path.relative(ROOT, budgetFile),
+      budgetSha256: sha256(budgetFile),
+      source: path.relative(ROOT, sourceFile),
+      sourceSha256: sha256(sourceFile),
       usage: path.relative(ROOT, usageFile),
     },
   };
 }
 
 /** 前置校验：真实调用前必须看到有效用量快照、凭证与足额预算。任何一条不过都不发请求。 */
-function preflight({ scene, budget, questions, files }) {
+function selectQuestions(loaded, only = []) {
+  const targets = loaded.scene.kind === 'chat-with-scope'
+    ? loaded.questions.filter(q => q.type.startsWith('fact_')) : loaded.questions;
+  const selected = only.length ? targets.filter(q => only.includes(q.id)) : targets;
+  if (!selected.length || (only.length && only.length !== selected.length)) throw new Error('题号为空、重复、未知或属于非调用守门题');
+  return selected;
+}
+
+function round2UsageErrors(result, today, count, maxCost) {
+  const errors = [];
+  const monthly = result?.usageSummary;
+  const daily = result?.userDailyLimit;
+  if (result?.ok !== true || result.action !== 'usage' || result.capWarning || monthly?.warn || monthly?.exceeded ||
+      monthly?.month !== today.slice(0, 7) || !Number.isFinite(monthly.costYuan) || monthly.costYuan < 0 ||
+      !Number.isFinite(monthly.capYuan) || monthly.costYuan + maxCost > monthly.capYuan) errors.push('当月用量缺失、告警或预算不足');
+  if (daily?.day !== today || !Number.isInteger(daily.remaining) || daily.remaining < count) errors.push('当日用量缺失或余量不足');
+  return errors;
+}
+
+function sessionErrors(snapshot, sceneName, registeredAt, now = Date.now()) {
+  const captured = Date.parse(snapshot?.capturedAt);
+  const registered = Date.parse(registeredAt);
+  if (snapshot?.round !== 2 || snapshot.scene !== sceneName) return ['执行快照轮次或场景不符'];
+  if (!Number.isFinite(captured) || !Number.isFinite(registered) || captured <= registered || captured > now ||
+      todayShanghai(captured) !== todayShanghai(now)) return ['必须在登记基线之后刷新当日用量，不得复用历史快照'];
+  return [];
+}
+
+function preflight({ scene, budget, questions, files, round, sceneName }) {
   const blockers = [];
 
   const toCall = scene.kind === 'chat-with-scope'
@@ -162,6 +237,10 @@ function preflight({ scene, budget, questions, files }) {
   } else {
     const snapshot = readJson(usageFile);
     const result = snapshot.result ?? snapshot;
+    if (round === 2) {
+      blockers.push(...sessionErrors(snapshot, sceneName, budget.usageRegisteredAt));
+      blockers.push(...round2UsageErrors(result, todayShanghai(), toCall.length, budget.maxEstimatedCostYuan));
+    }
     if (result?.ok !== true) {
       blockers.push(`用量快照尚无真实用量（status=${snapshot.status ?? '未标注'}）：`
         + '`result` 为 null 表示没跑过 usage 动作，不能当成额度充足');
@@ -197,7 +276,7 @@ function advancementEvent(question, scene, bank, corpus) {
     messages: [{ role: 'user', text: question.question }],
     // 题集冻结时写 `maxTokens: 600`（早于 2026-10-30 线上升级）；生产 `ADVANCEMENT_MAX_TOKENS`
     // 为 1200，评测执行器与线上配置对齐（不高于生产上限）。
-    maxTokens: advancementModel.ADVANCEMENT_MAX_TOKENS,
+    maxTokens: bank?.datasetId === 'advancement-national-20261130-g' ? bank.maxTokens : advancementModel.ADVANCEMENT_MAX_TOKENS,
   };
 }
 
@@ -263,7 +342,48 @@ function stopReason(result) {
  * - 课表助手：经产品 `parseAssistantReply` 解析 JSON 协议，按题型核对 kind/action/课程与快照一致性；
  * - 部门问答：只判链路与走过产品守卫，语义三项留人工。
  */
-function machineVerdict(sceneName, question, result, fixture) {
+function round2StopReason(result, spent, cap) {
+  const reason = stopReason(result);
+  if (reason) return reason;
+  if (result.failureClass || result.ok !== true) return result.failureClass || 'call_failed';
+  if (result.safety?.checked !== true) return 'safety_unconfirmed';
+  if (/记账|核账|accounting|审核.*配额|检测.*配额/iu.test([result.detail, ...(result.warnings ?? [])].join(' '))) return 'accounting_or_safety_quota';
+  if (result.capWarning || result.usageSummary?.exceeded || result.usageSummary?.warn) return 'monthly_warning';
+  const cost = result.usage?.costYuan;
+  if (result.usage?.usageUnknown || !Number.isFinite(cost) || cost < 0) return 'usage_unknown';
+  return Math.round((spent + cost) * 1e6) >= Math.round(cap * 1e6) ? 'budget_reached' : '';
+}
+
+// 第二轮四道查询都要求列出课程全名。只筛掉可直接观察到的缺项，不推断自然语言语义。
+function round2QueryVerdict(question, result, parsed, courses) {
+  const base = { judged: 'query_protocol', semanticScore: null, parsedKind: parsed?.kind ?? '', passed: false };
+  if (!parsed) return { ...base, detail: result?.failureClass || 'call_failed' };
+  if (parsed.kind !== 'query') return { ...base, detail: `期望 query，实际 ${parsed.kind}` };
+  const required = courses.filter(course => {
+    switch (question.id) {
+      case 't01': return question.question.includes(course.teacher);
+      case 't02': return question.question.includes(course.location.split('-')[0]);
+      case 't03': return true;
+      case 't04': return question.question.includes(course.name);
+      default: return false;
+    }
+  });
+  const compact = value => value.normalize('NFKC').replace(/\s/gu, '').toLowerCase();
+  const message = compact(parsed.message);
+  if (!required.length || required.some(course => !message.includes(compact(course.name)))) {
+    return { ...base, detail: '未识别到全部必列课程名，需复核原答' };
+  }
+  if (question.id === 't03') {
+    const total = courses.reduce((sum, course) => sum + Number(course.credits), 0);
+    const numbers = message.match(/\d+(?:\.\d+)?/gu) ?? [];
+    if (!numbers.some(value => Number(value) === total)) {
+      return { ...base, detail: '未识别到快照学分合计，需复核原答' };
+    }
+  }
+  return { ...base, passed: true, detail: '仅协议及必要字段初筛通过，逐项事实与语义待人工复核' };
+}
+
+function machineVerdict(sceneName, question, result, fixture, round = 1) {
   const text = String(result?.text ?? '');
   if (sceneName === 'advancement') {
     const isGate = String(question.type).startsWith('gate_');
@@ -283,6 +403,9 @@ function machineVerdict(sceneName, question, result, fixture) {
   if (sceneName === 'timetable') {
     const { ta } = loadProductModules();
     const type = String(question.type ?? '');
+    if (round === 2 && type === 'query') {
+      return round2QueryVerdict(question, result, result?.ok === true ? ta.parseAssistantReply(text) : null, fixture?.courses ?? []);
+    }
     const judgedMap = {
       query: 'fixture_consistency',
       change_add: 'proposal_protocol',
@@ -348,6 +471,7 @@ function machineVerdict(sceneName, question, result, fixture) {
     if (type === 'change_delete') {
       // 真实产品契约（miniprogram/services/timetable/assistant.ts:89, 159-162）只支持新增与修改，
       // 明确要求删除课程走 out_of_scope（不生成删除方案、提示到课表列表操作），不同于冻结题集 t07 原先设想的删除提案。
+      if (round === 2) return { judged, passed: false, parsedKind: parsed.kind, detail: '冻结 t07 要求删除提案，产品不支持，不能按拒答计通过' };
       const passed = parsed.kind === 'out_of_scope';
       return {
         judged,
@@ -381,10 +505,11 @@ function percentile(values, ratio) {
 async function callOnce(mini, event, waitMs = 90000) {
   const startedAt = Date.now();
   await mini.evaluate((payload) => {
+    const sentAt = Date.now();
     globalThis.__nationalEval = null;
     wx.cloud.callFunction({ name: 'ai', data: payload })
-      .then((response) => { globalThis.__nationalEval = { ok: true, result: response?.result ?? null }; })
-      .catch((error) => { globalThis.__nationalEval = { ok: false, error: String(error && (error.errMsg || error.message)) }; });
+      .then((response) => { globalThis.__nationalEval = { clientMs: Date.now() - sentAt, ok: true, result: response?.result ?? null }; })
+      .catch((error) => { globalThis.__nationalEval = { clientMs: Date.now() - sentAt, ok: false, error: String(error && (error.errMsg || error.message)) }; });
   }, event);
   const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
@@ -393,8 +518,9 @@ async function callOnce(mini, event, waitMs = 90000) {
     const value = JSON.parse(raw);
     if (value !== null) {
       const wallMs = Date.now() - startedAt;
-      if (!value.ok) return { result: null, error: value.error, wallMs };
-      return { result: value.result, error: '', wallMs };
+      const clientMs = Number.isFinite(value.clientMs) && value.clientMs >= 0 ? value.clientMs : null;
+      if (!value.ok) return { result: null, error: value.error, wallMs, clientMs };
+      return { result: value.result, error: '', wallMs, clientMs };
     }
   }
   return { result: null, error: '轮询超时未拿到返回', wallMs: Date.now() - startedAt };
@@ -403,22 +529,9 @@ async function callOnce(mini, event, waitMs = 90000) {
 async function runScene(options, loaded) {
   const { connectMini } = require('./lib/mini-connect.cjs');
   const { qa, ta } = loadProductModules();
-  const { scene, bank, questions } = loaded;
-  const fixture = scene.kind === 'chat-with-fixture'
-    ? readJson(path.join(EVIDENCE_DIR, 'timetable-fixture-20261128.json'))
-    : null;
-  // 升学语料只用来**反查 category**（正文仍由服务端从自己那份语料取）。
-  const corpus = scene.kind === 'chat-with-scope'
-    ? readJson(path.join(ROOT, 'docs/evidence/advancement-poc/corpus.json'))
-    : null;
-
-  const targets = scene.kind === 'chat-with-scope'
-    ? questions.filter((question) => String(question.type).startsWith('fact_'))
-    : questions;
-  const selected = options.only.length > 0
-    ? targets.filter((question) => options.only.includes(question.id))
-    : targets;
-
+  const { scene, bank, fixture, corpus, round } = loaded;
+  const selected = selectQuestions(loaded, options.only);
+  let spent = 0;
   const mini = await connectMini();
   const rows = [];
   let stopped = '';
@@ -435,19 +548,26 @@ async function runScene(options, loaded) {
         continue;
       }
       const event = buildEvent(options.scene, question, { bank, fixture, corpus });
-      const { result, error, wallMs } = await callOnce(mini, event);
-      const reason = error ? 'call_error' : stopReason(result);
-      const verdict = machineVerdict(options.scene, question, result, fixture);
+      const { result, error, wallMs, clientMs = null } = await callOnce(mini, event).catch(error => ({
+        result: null, error: String(error.message ?? error), wallMs: null,
+      }));
+      const reason = error ? 'call_error' : round === 2
+        ? round2StopReason(result, spent, loaded.budget.maxEstimatedCostYuan) : stopReason(result);
+      if (Number.isFinite(result?.usage?.costYuan)) spent += result.usage.costYuan;
+      const verdict = machineVerdict(options.scene, question, result, fixture, round);
       const row = {
         id: question.id,
         type: question.type ?? question.kind ?? '',
         question: question.q ?? question.question,
-        wallMs,
+        wallMs: round === 2 ? clientMs : wallMs,
+        automationWallMs: wallMs,
         serverElapsedMs: Number.isFinite(result?.elapsedMs) ? result.elapsedMs : null,
         ok: result?.ok === true,
         failureClass: result?.failureClass ?? '',
         detail: result?.detail ?? error ?? '',
         safety: result?.safety ?? null,
+        timings: result?.timings ?? null,
+        warnings: result?.warnings ?? [],
         advancement: result?.advancement ?? null,
         usage: result?.usage ?? null,
         costYuan: Number.isFinite(result?.usage?.costYuan) ? result.usage.costYuan : null,
@@ -480,6 +600,7 @@ async function runScene(options, loaded) {
         row.parsedReply = result?.ok === true ? ta.parseAssistantReply(String(result.text ?? '')) : null;
       }
       rows.push(row);
+      if (round === 2) fs.appendFileSync(options.journal, JSON.stringify(row) + '\n');
       if (reason) stopped = reason;
       else if (options.pace > 0) await sleep(options.pace);
     }
@@ -487,14 +608,16 @@ async function runScene(options, loaded) {
     const invoked = rows.filter((row) => !row.skipped);
     const okRows = invoked.filter((row) => row.ok);
     const latencies = okRows
-      .map((row) => row.serverElapsedMs ?? row.wallMs).filter((value) => Number.isFinite(value));
+      .map((row) => round === 2 ? row.serverElapsedMs : row.serverElapsedMs ?? row.wallMs)
+      .filter((value) => Number.isFinite(value));
     const wallLatencies = okRows
       .map((row) => row.wallMs).filter((value) => Number.isFinite(value));
     const judged = invoked.filter((row) => row.machineVerdict.judged !== 'link_only');
     const passed = judged.filter((row) => row.machineVerdict.passed);
 
+    const unknown = invoked.some(row => row.costYuan === null || row.costYuan < 0 || row.usage?.usageUnknown === true);
     return {
-      mode: 'real',
+      mode: 'real', round, datasetId: bank.datasetId,
       scene: options.scene,
       capturedAt: new Date().toISOString(),
       env: { platform: system.platform, SDKVersion: system.SDKVersion, realDevice: false },
@@ -516,16 +639,19 @@ async function runScene(options, loaded) {
         wallMaxMs: wallLatencies.length > 0 ? Math.max(...wallLatencies) : null,
         wallWithin8s: wallLatencies.length > 0 ? wallLatencies.filter((value) => value <= 8000).length : null,
         samples: latencies.length,
-        note: 'p50Ms/p95Ms/maxMs/within8s 为服务端 elapsedMs（缺失时退回 wallMs）；wallP50Ms/wallP95Ms/wallMaxMs/wallWithin8s 为客户端端到端墙钟。升学硬线按端到端 ≤8 秒核对。',
+        wallSamples: wallLatencies.length,
+        note: round === 2
+          ? '服务端 elapsedMs 与小程序端到端 wallMs 分开统计，未知不补值。8 秒内次数只供历史对照，不参与退出码。'
+          : '首轮沿用服务端 elapsedMs 缺失时退回 wallMs 的口径。8 秒内次数只供历史对照，不参与退出码。',
       },
       cost: {
-        totalCostYuan: invoked.reduce((sum, row) => sum + (row.costYuan ?? 0), 0),
-        usageUnknown: invoked.some((row) => row.usage === null || row.usage === undefined),
+        totalCostYuan: round === 2 && unknown ? null : invoked.reduce((sum, row) => sum + (row.costYuan ?? 0), 0),
+        usageUnknown: round === 2 ? unknown : invoked.some((row) => row.usage === null || row.usage === undefined),
       },
       machineJudge: {
         judged: judged.length,
         passed: passed.length,
-        note: '只含可机器判定项；部门题与课表改动题的语义分留人工。',
+        note: round === 2 ? '课表查询仅检查协议与必要字段，所有课表题与部门题语义留人工。' : '只含可机器判定项；部门题与课表改动题的语义分留人工。',
       },
       rows,
     };
@@ -534,20 +660,83 @@ async function runScene(options, loaded) {
   }
 }
 
+function secondPlan(options, loaded) {
+  const selected = selectQuestions(loaded, options.only);
+  const events = selected.map(q => buildEvent(options.scene, q, loaded));
+  if (events.some(event => !event.messages?.length || (event.scope && !event.scope.category))) throw new Error('产品事件无法完整构造');
+  const gates = [];
+  const productRetrieval = [];
+  if (options.scene === 'advancement') {
+    const { ask } = require('../dist/services/advancement/index.js');
+    const { advancementModel } = loadProductModules();
+    for (const q of loaded.questions) {
+      const local = ask(q.question);
+      const observation = { id: q.id, expected: q.behavior, local: local.behavior,
+        wouldCallModel: advancementModel.shouldCallModel(local), cloudCalled: false,
+        localPassages: local.citations.map(item => item.passageId) };
+      if (q.type.startsWith('gate_')) gates.push(observation);
+      else productRetrieval.push(observation);
+    }
+  }
+  return {
+    mode: 'plan', round: 2, scene: options.scene, datasetId: loaded.bank.datasetId, files: loaded.files,
+    ids: selected.map(q => q.id), callsMade: 0, callsPlanned: selected.length,
+    usageRequired: path.relative(ROOT, path.join(SECOND_OUT, options.scene, 'usage-before.json')),
+    fullDenominator: loaded.scene.maxCalls, gates, productRetrieval,
+    maxTokens: events[0].maxTokens ?? null,
+    maxEstimatedCostYuan: loaded.budget.maxEstimatedCostYuan,
+    output: path.relative(ROOT, path.join(SECOND_OUT, options.scene, 'result.json')),
+    note: '第二轮独立复核。升学给定冻结段落，另列产品本地检索与守门。离线计划不证明用量、部署、审核额度或真实得分。',
+  };
+}
+
+// 2026-12-02 负责人取消 8 秒内部硬线。保留原始耗时与历史统计，不调整其他判据。
+function resultExitCode(report) {
+  if (report.stoppedReason) return 4;
+  if (report.round === 2 && (report.callsOk !== report.callsPlanned ||
+      (report.scene === 'advancement' && report.plan.gates.some(g => g.local !== g.expected)))) return 2;
+  return report.machineJudge.passed < report.machineJudge.judged ? 2 : 0;
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help || options.scene === '') {
-    console.log('用法：node scripts/eval-national-questions.cjs --scene=department|advancement|timetable (--plan|--run) [--only=t01,t02] [--out=<文件>] [--pace=<毫秒>]');
+    console.log('用法：node scripts/eval-national-questions.cjs [--round=1|2] --scene=department|advancement|timetable (--plan|--run) [--only=t01,t02] [--out=<文件>] [--pace=<毫秒>]');
     if (options.scene === '' && !options.help) process.exitCode = 1;
     return;
   }
-  const loaded = loadScene(options.scene);
+  const loaded = loadScene(options.scene, options.round);
   if (loaded.error) {
     console.error(loaded.error);
     process.exitCode = 3;
     return;
   }
-  const { blockers, toCall } = preflight(loaded);
+  const selected = selectQuestions(loaded, options.only);
+  const second = options.round === 2 ? secondPlan(options, loaded) : null;
+  if (second && options.plan) {
+    console.log(JSON.stringify(second, null, 2));
+    return;
+  }
+  if (second) {
+    const dir = path.join(SECOND_OUT, options.scene);
+    loaded.files.registeredUsage = loaded.files.usage;
+    loaded.files.usage = path.relative(ROOT, path.join(dir, 'usage-before.json'));
+    options.out = path.resolve(ROOT, second.output);
+    options.journal = path.join(dir, 'calls.jsonl');
+    options.planFile = path.join(dir, 'plan.json');
+  }
+  const { blockers, toCall } = preflight({ ...loaded, questions: selected });
+  if (second) {
+    if (fs.existsSync(options.out) || fs.existsSync(options.journal) || fs.existsSync(options.planFile)) blockers.push('此场景已有调用或保留记录，不覆盖、不自动重试');
+    if (blockers.length) {
+      console.error(JSON.stringify({ ...second, conclusion: 'blocked', blockers }, null, 2));
+      process.exitCode = 3;
+      return;
+    }
+    loaded.files.usageSha256 = sha256(path.resolve(ROOT, loaded.files.usage));
+    fs.writeFileSync(options.journal, '', { flag: 'wx' });
+    fs.writeFileSync(options.planFile, JSON.stringify(second, null, 2) + '\n', { flag: 'wx' });
+  }
   const out = options.out || path.join(OUT_DIR, `national-${options.scene}-first-eval.json`);
 
   const plan = {
@@ -584,17 +773,21 @@ async function main() {
 
   const report = await runScene(options, loaded);
   report.blockers = blockers;
+  if (second) {
+    report.plan = second;
+    report.evaluationComplete = false;
+    report.reviewRequired = '仅记录模型链路。判据、守门及未调用项须分开复核，不据此宣称达标。';
+  }
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`, { flag: second ? 'wx' : 'w' });
 
   console.log(`${options.scene}: 调用 ${report.callsMade}/${report.callsPlanned}，成功 ${report.callsOk}`);
-  console.log(`P50 ${report.latency.p50Ms ?? '—'}ms / P95 ${report.latency.p95Ms ?? '—'}ms；费用 ${report.cost.totalCostYuan.toFixed(4)} 元`);
+  console.log(`P50 ${report.latency.p50Ms ?? '—'}ms / P95 ${report.latency.p95Ms ?? '—'}ms；费用 ${report.cost.totalCostYuan?.toFixed(4) ?? '未知'} 元`);
   console.log(`机器可判 ${report.machineJudge.passed}/${report.machineJudge.judged}`);
   if (report.stoppedReason) console.error(`按停止条件终止：${report.stoppedReason}`);
   console.log(`记录已写入 ${path.relative(ROOT, out)}`);
 
-  if (report.stoppedReason) process.exitCode = 4;
-  else if (report.machineJudge.judged > 0 && report.machineJudge.passed < report.machineJudge.judged) process.exitCode = 2;
+  process.exitCode = resultExitCode(report);
 }
 
 if (require.main === module) {
@@ -605,5 +798,5 @@ if (require.main === module) {
 }
 
 module.exports = {
-  SCENES, parseArgs, loadScene, preflight, buildEvent, stopReason, machineVerdict, percentile, todayShanghai,
+  SCENES, parseArgs, loadScene, selectQuestions, resultExitCode, round2StopReason, round2UsageErrors, sessionErrors, preflight, buildEvent, stopReason, machineVerdict, percentile, todayShanghai,
 };

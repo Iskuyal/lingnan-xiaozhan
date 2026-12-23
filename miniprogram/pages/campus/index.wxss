@@ -1,6 +1,7 @@
 /* 校园聚合页（docs/design/liquid-glass-2026-12 / 03 屏 A）：素白 16px 同心 2×2 等比矩阵，严禁在内容卡片叠玻璃。 */
 .campus-head { padding: 0 4px 12px; }
-.campus-tools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap, 12px); }
+.campus-switcher { margin-bottom: var(--gap, 12px); }
+.campus-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap, 12px); }
 .campus-tile {
   display: flex;
   flex-direction: column;
@@ -45,6 +46,110 @@
   color: var(--text-2, #6e6e73);
 }
 .campus-copy { margin-top: 12px; }
+
+/* 公开服务黄页 */
+.campus-dir-item + .campus-dir-item { border-top: 1px solid var(--divider, #e8e8ed); }
+.campus-dir-head { min-height: 58px; }
+.campus-dir-tag { flex: none; margin-right: 4px; }
+.campus-dir-detail {
+  padding: 0 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.campus-dir-line { font-size: 13px; font-weight: 400; line-height: 18px; color: var(--text, #1d1d1f); word-break: break-word; }
+.campus-dir-note { color: var(--text-2, #6e6e73); }
+.campus-dir-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.campus-dir-btn,
+button.campus-dir-btn:not([size='mini']) {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.campus-dir-src {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider, #e8e8ed);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text-3, #6e6e73);
+}
+.campus-dir-url { font-size: 12px; font-weight: 400; line-height: 16px; color: var(--text-3, #6e6e73); word-break: break-all; }
+.campus-dir-foot { margin-top: 8px; padding: 0 4px; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--text-3, #6e6e73); }
+
+/* 省电流畅模式开关 */
+.campus-switch {
+  width: 46px;
+  height: 28px;
+  padding: 2px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--fill, #e8e8ed);
+  border: 1px solid var(--divider, #e8e8ed);
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.campus-switch.is-on {
+  background: var(--success, #146b5e);
+  border-color: var(--success, #146b5e);
+  justify-content: flex-end;
+}
+.campus-switch-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-pill, 999px);
+  background: #ffffff;
+}
+
+/* 备份与恢复底抽屉 */
+.campus-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.campus-sheet-sub { font-size: 12px; font-weight: 400; line-height: 16px; color: var(--text-2, #6e6e73); }
+.campus-stat-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.campus-stat-cell {
+  padding: 8px 6px;
+  border-radius: var(--r-md, 12px);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--divider, #e8e8ed);
+  text-align: center;
+}
+.campus-stat-num { font-size: 18px; font-weight: 700; line-height: 22px; color: var(--text, #1d1d1f); }
+.campus-stat-cap { margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--text-2, #6e6e73); }
+.campus-sheet-full,
+button.campus-sheet-full:not([size='mini']) { width: 100%; margin: 0; }
+.campus-textarea {
+  width: 100%;
+  height: 92px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border-radius: var(--r-md, 12px);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--divider, #e8e8ed);
+  color: var(--text, #1d1d1f);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+.campus-sheet-note { margin: 0; font-size: 12px; line-height: 16px; }
+.campus-preview {
+  padding: 10px 12px;
+  border-radius: var(--r-md, 12px);
+  background: var(--success-soft, #ebf5f2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.campus-preview-title { font-size: 13px; font-weight: 600; line-height: 18px; color: var(--success, #146b5e); }
+.campus-preview-line { font-size: 12px; font-weight: 400; line-height: 16px; color: var(--text, #1d1d1f); word-break: break-word; }
+.campus-sheet-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap, 12px); }
+.campus-sheet-btn,
+button.campus-sheet-btn:not([size='mini']) { width: 100%; margin: 0; }
+.campus-sheet-btn.is-disabled,
+button.campus-sheet-btn[disabled]:not([size='mini']) { opacity: 0.48; }
 
 @media (max-width: 340px) {
   .campus-tile { padding: 12px; }

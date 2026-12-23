@@ -1,7 +1,30 @@
 /* 首页（docs/design/liquid-glass-2026-12 / 01 屏）：双层秩序 + Share 工具组 + Find 48px 液态玻璃搜索栏。 */
 .home-hero { margin-top: 0; text-align: left; }
+.home-hero.is-running::before { background: var(--success, #146b5e); }
 .home-hero-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
 .home-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand, #c41c23); flex: none; }
+.home-live-dot.is-running { background: var(--accent-green, #03a10e); }
+.home-hero-pills {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.home-countdown {
+  padding: 2px 8px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--brand-soft, #fceef0);
+  color: var(--brand, #c41c23);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.home-countdown.is-running {
+  background: var(--success-soft, #ebf5f2);
+  color: var(--success, #146b5e);
+}
 
 .home-demo-banner {
   margin: 0 0 12px;
@@ -206,3 +229,15 @@ button.home-plan-btn:not([size='mini']) {
   color: var(--brand, #c41c23);
   white-space: nowrap;
 }
+
+.home-setup { margin-top: 14px; padding: 16px; }
+.home-setup-row, .home-group-toggle {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.home-setup-row { justify-content: space-between; gap: 12px; }
+.home-setup-row .u2-text-link { display: flex; align-items: center; min-height: 44px; }

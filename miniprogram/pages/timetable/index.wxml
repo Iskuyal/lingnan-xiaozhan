@@ -1,4 +1,4 @@
-<view class="tt2-page">
+<view class="tt2-page {{liteMode ? 'u2-lite' : ''}}">
   <!-- 头部：Share 动词双 40px 液态玻璃工具组（左侧周次步进胶囊 + 右侧设置与导入工具组） -->
   <view wx:if="{{status === 'ready'}}" class="tt2-head">
     <view class="tt2-kicker tt-meta">{{semesterText}}</view>
@@ -221,8 +221,8 @@
       <view id="timetable-tools-shortcut" class="tt2-tool-row" hover-class="pressed" bindtap="openTools">
         <view class="tt2-tool-ic"><image class="tt2-tool-img" src="/assets/ui-v2/v2-group.svg" /></view>
         <view class="tt2-grow">
-          <view class="tt2-entry-title">共同空档与绩点试算</view>
-          <view class="tt2-entry-sub">和同学对比空课，或试算本学期学分绩点</view>
+          <view class="tt2-entry-title">共同空档、绩点与日历导出</view>
+          <view class="tt2-entry-sub">多人约空档、目标绩点反推与导出 .ics 手机日历</view>
         </view>
         <text class="tt2-chev">›</text>
       </view>
@@ -477,6 +477,63 @@
         <view class="tt2-kv" wx:if="{{sheetCourse.updatedAtText !== ''}}"><text class="tt2-key">最近修改</text><text class="tt2-val">{{sheetCourse.updatedAtText}}</text></view>
         <view class="tt2-kv" wx:if="{{sheetCourse.rawText !== ''}}"><text class="tt2-key">原文</text><text class="tt2-val">{{sheetCourse.rawText}}</text></view>
         <view class="tt2-source">{{sheetCourse.timeNote}}</view>
+      </view>
+
+      <!-- 本课随手记（设计稿 03 · 纯本机考勤计数 + 作业/器材 DDL，不改云端课表） -->
+      <view id="sheet-local-notes" class="tt2-card tt2-note-card">
+        <view class="tt2-note-head">
+          <text class="tt2-section-title">本课随手记</text>
+          <text class="tt2-tag">{{demoMode ? '演示预览' : '仅存本机'}}</text>
+        </view>
+
+        <view class="tt2-note-absence">
+          <view class="tt2-grow">
+            <view class="tt2-note-label">缺勤 / 请假记录</view>
+            <view class="tt2-note-sub">仅自己可见，不改动云端课表</view>
+          </view>
+          <view class="tt2-note-stepper">
+            <view id="note-absence-minus" class="tt2-note-step-btn {{sheetNote.absenceCount <= 0 ? 'off' : ''}}" hover-class="pressed" bindtap="onNoteAbsenceMinus" aria-label="减少缺勤次数">−</view>
+            <text id="note-absence-val" class="tt2-note-step-val">{{sheetNote.absenceCount}} 次</text>
+            <view id="note-absence-plus" class="tt2-note-step-btn" hover-class="pressed" bindtap="onNoteAbsencePlus" aria-label="增加缺勤次数">+</view>
+          </view>
+          <text wx:if="{{sheetNote.absenceCount > 0}}" id="note-absence-reset" class="tt2-note-reset" hover-class="pressed" bindtap="onNoteAbsenceReset">清零</text>
+        </view>
+
+        <view class="tt2-note-add-row">
+          <input
+            id="note-todo-input"
+            class="tt2-note-input"
+            value="{{noteInput}}"
+            maxlength="60"
+            cursor-spacing="24"
+            placeholder="记一条作业或实验器材…"
+            bindinput="onNoteInput"
+            bindconfirm="onNoteAddTodo"
+          />
+          <button id="note-todo-add" class="tt2-note-add-btn" hover-class="pressed" bindtap="onNoteAddTodo">添加</button>
+        </view>
+
+        <view class="tt2-note-due-row">
+          <picker mode="date" value="{{noteDueDate}}" bindchange="onNoteDueChange">
+            <view class="tt2-note-due-pick">截止日期（选填）：<text class="tt2-note-due-val">{{noteDueDate !== '' ? noteDueDate : '选择日期'}} ▾</text></view>
+          </picker>
+          <view class="tt2-note-due-right">
+            <text wx:if="{{noteDueDate !== ''}}" class="tt2-note-due-clear" bindtap="onNoteClearDue">清除</text>
+            <text wx:if="{{sheetNote.todos.length > 0}}" id="note-todo-count" class="tt2-note-due-pick">未完成 {{notePendingCount}} · 已完成 {{noteDoneCount}}</text>
+          </view>
+        </view>
+        <view wx:if="{{noteError !== ''}}" class="tt2-warn">{{noteError}}</view>
+
+        <view wx:if="{{sheetNote.todos.length > 0}}" class="tt2-note-todos">
+          <view wx:for="{{sheetNote.todos}}" wx:key="id" class="tt2-note-todo">
+            <view class="tt2-note-check {{item.done ? 'done' : ''}}" hover-class="pressed" data-id="{{item.id}}" bindtap="onNoteToggleTodo" aria-label="{{item.done ? '标记为未完成' : '标记为已完成'}}">{{item.done ? '✓' : ''}}</view>
+            <view class="tt2-grow" data-id="{{item.id}}" bindtap="onNoteToggleTodo">
+              <view class="tt2-note-todo-title {{item.done ? 'done' : ''}}">{{item.title}}</view>
+              <view wx:if="{{item.dueDate !== ''}}" class="tt2-note-due-tag">{{item.dueDate}} 截止</view>
+            </view>
+            <view class="tt2-note-del" hover-class="pressed" data-id="{{item.id}}" bindtap="onNoteRemoveTodo" aria-label="删除待办">×</view>
+          </view>
+        </view>
       </view>
       <block wx:if="{{sheetMembers.length > 1}}">
         <view class="tt2-section-title tt2-sheet-group">同一格还有 {{sheetMembers.length}} 门课</view>

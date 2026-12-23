@@ -206,6 +206,8 @@ button::after { border: 0; }
   .lg-dialog,
   .lg-dialog-cancel,
   .lg-layer-pill,
+  .lg-seg-item.on,
+  .lg-sheet,
   .u2-btn-secondary,
   .u2-btn-soft,
   .u2-icon-btn,
@@ -223,6 +225,7 @@ button::after { border: 0; }
   .tt2-btn-secondary,
   .tt2-btn-danger,
   .tt2-seg-item.on,
+  .tt-seg,
   .focus-seg-on {
     background: var(--surface, #ffffff) !important;
     -webkit-backdrop-filter: none !important;

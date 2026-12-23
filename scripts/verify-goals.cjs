@@ -108,13 +108,16 @@ async function run() {
     const edit = await waitForPage('pages/goals/edit/index');
     await edit.waitFor(500);
     await (await edit.$('#goal-name')).input('计算机二级考试');
-    await edit.callMethod('onDateChange', { detail: { value: '2026-12-05' } });
+    const now = Date.now();
+    const futureDate = shanghaiToday(now + 30 * 86400000);
+    await edit.callMethod('onDateChange', { detail: { value: futureDate } });
     const previewLabel = await (await edit.$('.ge-preview-state')).text();
     const previewMeta = await (await edit.$('.ge-preview-meta')).text();
-    const expectedFar = diffDays(shanghaiToday(), '2026-12-05');
+    const expectedFar = diffDays(shanghaiToday(now), futureDate);
     assert.equal(previewLabel, `还有 ${expectedFar} 天`, `预览天数不对：${previewLabel}`);
-    assert.match(previewMeta, /2026-12-05 · 不计入当天 · 今天（北京时间）\d{4}-\d{2}-\d{2}/);
-    checks.push(`新建页实时预览正确：距 2026-12-05 还有 ${expectedFar} 天，且标明不计入当天`);
+    assert.ok(previewMeta.startsWith(futureDate + ' · '));
+    assert.match(previewMeta, / · 不计入当天 · 今天（北京时间）\d{4}-\d{2}-\d{2}/);
+    checks.push(`新建页实时预览正确：距 ${futureDate} 还有 ${expectedFar} 天，且标明不计入当天`);
     await shot('03-goals-edit-new');
 
     await (await edit.$('#goal-save')).tap();

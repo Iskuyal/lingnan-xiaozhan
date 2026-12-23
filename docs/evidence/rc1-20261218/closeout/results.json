@@ -1,0 +1,420 @@
+{
+  "source": "26902f82338a8eb0d92706d4ceaadb95d0e50246",
+  "tests": {
+    "pass": 1863,
+    "failed": 0,
+    "skipped": 0
+  },
+  "devtools": {
+    "capturedAt": "2026-12-18T10:10:55.974Z",
+    "realAiCalls": 0,
+    "partA": {
+      "passed": true,
+      "checks": [
+        "课表初始加载成功（1 门课程：大学英语 一教201）",
+        "弹出「确认课表变更」弹窗，点击取消后课表保持一教201且提示已取消",
+        "再次弹窗点击确认后写入生效，大学英语教室已更新为博雅楼302",
+        "模型不可用降级文案清晰且提供重试入口，已保存课表正常展示"
+      ]
+    },
+    "partB": {
+      "captured": [
+        {
+          "name": "01-home",
+          "route": "pages/home/index",
+          "wxmlChars": 3325,
+          "screenshotSha256": "da2d68ac091afee5e4c3419deb129a67c27f6ceb4b774a0a4c05d5ca8cf1ff69"
+        },
+        {
+          "name": "02-timetable",
+          "route": "pages/timetable/index",
+          "wxmlChars": 6931,
+          "screenshotSha256": "4e84e4f037e74a3bb7e6b2ea96ec0eeaed5628ecf1a3ef2f60ff9938748c5fc1"
+        },
+        {
+          "name": "03-timetable-edit",
+          "route": "pages/timetable/edit/index",
+          "wxmlChars": 3646,
+          "screenshotSha256": "03fe5e5ec77372c5fea71376293d50360a8e4388924263a1621224616b2b4053"
+        },
+        {
+          "name": "04-timetable-import",
+          "route": "pages/timetable/import/index",
+          "wxmlChars": 1944,
+          "screenshotSha256": "f457e88faaeaee982745dfc2fc3e323345eb6cb0df172c680e6e69c37a053c97"
+        },
+        {
+          "name": "05-departments",
+          "route": "pages/departments/index",
+          "wxmlChars": 5577,
+          "screenshotSha256": "1d933c368c68f7686d2e53c9cfb7c0555682c53cb5b7413c12f9270231eebf56"
+        },
+        {
+          "name": "06-advancement",
+          "route": "pages/advancement/index",
+          "wxmlChars": 3934,
+          "screenshotSha256": "94688da6f5ec15d556e03611242317d576e429e861e1aafe718c210a004eb63c"
+        },
+        {
+          "name": "07-goals",
+          "route": "pages/goals/index",
+          "wxmlChars": 1396,
+          "screenshotSha256": "640be22df93bfde3ae786d9f5fc97611797bef9ed55ee9f3c5ed878fef145577"
+        },
+        {
+          "name": "08-goals-plan",
+          "route": "pages/goals/plan/index",
+          "wxmlChars": 355,
+          "screenshotSha256": "50b8ef24ee2c5e08e434aa2f585d12c1cc233a80b64856caaadcfa7f7b506463"
+        },
+        {
+          "name": "09-lost-found-index",
+          "route": "pages/lost-found/index",
+          "wxmlChars": 1478,
+          "screenshotSha256": "18b086e9546d907ba20146bf3acea0ae313cddb548ec712f5463c9a1bcfd13b5"
+        },
+        {
+          "name": "10-lost-found-publish",
+          "route": "pages/lost-found/publish/index",
+          "wxmlChars": 4405,
+          "screenshotSha256": "834119a91da854ed73f8d21559808d9eeffabe3f419d9702aec3d9070304dffe"
+        },
+        {
+          "name": "11-ai-trust",
+          "route": "pages/campus/ai-trust/index",
+          "wxmlChars": 2947,
+          "screenshotSha256": "59ea237434c673ae8a88d69981f2031dbda26fff65103e6f4bc5be7668469673"
+        },
+        {
+          "name": "12-campus",
+          "route": "pages/campus/index",
+          "wxmlChars": 7831,
+          "screenshotSha256": "fa0c9795a66a198d44a236069f7d21407ca7b582cb2afac9f702068a898e21d7"
+        },
+        {
+          "name": "study",
+          "route": "pages/study/index",
+          "wxmlChars": 3205,
+          "screenshotSha256": "e3cb5571daca2728097535ff82189510544174182e02a78c19a1ca6b699686ff"
+        },
+        {
+          "name": "study-focus",
+          "route": "pages/study/focus/index",
+          "wxmlChars": 1906,
+          "screenshotSha256": "3d7b7c2540eca894d6b5f17e2155e7cd2dac50b905ee615916c53b60f2ee72c1"
+        },
+        {
+          "name": "poster",
+          "route": "pages/poster/index",
+          "wxmlChars": 4234,
+          "screenshotSha256": "684aa1e2e3f7cb4da1e6c8a5ffc1977e123f5fd869fc2eeba63a35f3f4c3e151"
+        },
+        {
+          "name": "departments-detail",
+          "route": "pages/departments/detail/index",
+          "wxmlChars": 351,
+          "screenshotSha256": "7dee41ce571f37a12aa98343acb7d0d6a322095f1903efbe4bbc9d8d337a7690"
+        },
+        {
+          "name": "timetable-settings",
+          "route": "pages/timetable/settings/index",
+          "wxmlChars": 4933,
+          "screenshotSha256": "c081d65064a8b8febcf7fdf5e380cc7c3f3c49c14e4f8edd72c8e179b2933b06"
+        },
+        {
+          "name": "timetable-manage",
+          "route": "pages/timetable/manage/index",
+          "wxmlChars": 36755,
+          "screenshotSha256": "ade112e3c4e87a3e717b2f4843a3ce8191bb74c6f0f4505629210567f5425f26"
+        },
+        {
+          "name": "timetable-tools",
+          "route": "pages/timetable/tools/index",
+          "wxmlChars": 4063,
+          "screenshotSha256": "c36728d779ab736f1eea2c7be6f88cf355b08a173eee05ee998e79d69bb2eab9"
+        },
+        {
+          "name": "news",
+          "route": "pages/news/index",
+          "wxmlChars": 4575,
+          "screenshotSha256": "4d4a77be6775d535b3d8de34bf57e6f1ed05cbcf3bfd9e714d461de5fe731cb3"
+        },
+        {
+          "name": "news-detail",
+          "route": "pages/news/detail/index",
+          "wxmlChars": 346,
+          "screenshotSha256": "d7f763020a16fbeb4975ca2951bc9b4c5b218a23160ac2c3d7fa0fa2ebc78d28"
+        },
+        {
+          "name": "lost-found-detail",
+          "route": "pages/lost-found/detail/index",
+          "wxmlChars": 239,
+          "screenshotSha256": "e5b50a6ee0ee011f473ede04749193156889da213450614699b4d2830f2a2c24"
+        },
+        {
+          "name": "lost-found-claim",
+          "route": "pages/lost-found/claim/index",
+          "wxmlChars": 200,
+          "screenshotSha256": "a1ae88864afcaee479af3e68d36706c3a7f137ddf90ba04c2caef2d71956f633"
+        },
+        {
+          "name": "lost-found-mine",
+          "route": "pages/lost-found/mine/index",
+          "wxmlChars": 471,
+          "screenshotSha256": "70364ca1103c4bcc2b49033abea168ea01872365e8fb9436664d64754f8eaad1"
+        },
+        {
+          "name": "goals-edit",
+          "route": "pages/goals/edit/index",
+          "wxmlChars": 1864,
+          "screenshotSha256": "f2d277f05db01306eef3569ded8a1bb51a26088d3348bf23ee4a17475b839e53"
+        },
+        {
+          "name": "calendar",
+          "route": "pages/calendar/index",
+          "wxmlChars": 11857,
+          "screenshotSha256": "8eb952281a9653b7ba27dd37276893256d8fff4f54b40096a1697f2c909200d9"
+        },
+        {
+          "name": "fitness",
+          "route": "pages/fitness/index",
+          "wxmlChars": 2810,
+          "screenshotSha256": "902dc3ec2aa4286b4a4b671c6247898d472764f8501da4bbf6061a09087739ca"
+        },
+        {
+          "name": "defense",
+          "route": "pages/defense/index",
+          "wxmlChars": 2280,
+          "screenshotSha256": "19a0afcc93eb026f81b76c988895947d36b6481bbbc2d9d2fa0c6c9eb0a3a492"
+        }
+      ],
+      "narrow320": {
+        "passed": true,
+        "pages": 28
+      },
+      "standard390": {
+        "passed": true,
+        "pages": 28
+      },
+      "wide430": {
+        "passed": true,
+        "pages": 28
+      }
+    }
+  },
+  "offline": {
+    "checks": [
+      "空课表开启演示后显示示例课程",
+      "拒绝长编码和多条口令，仅同周队友参与计算",
+      "共同空档带入专注主题",
+      "离线查询升学报名资料并显示来源",
+      "坏备份被拒且没有可写入的预览"
+    ],
+    "blocked": [
+      {
+        "name": "ai",
+        "action": "chat"
+      },
+      {
+        "name": "lost-found",
+        "action": "listPosts"
+      },
+      {
+        "name": "lost-found",
+        "action": "listPosts"
+      }
+    ],
+    "simulator": true,
+    "realModelCalls": 0
+  },
+  "goals": {
+    "verifiedAt": "2026-12-18T10:10:28.170Z",
+    "platform": "devtools",
+    "model": "iPhone 12/13 (Pro)",
+    "SDKVersion": "3.17.2",
+    "checks": [
+      "学习页无目标时显示空态，不编造倒计时",
+      "没有数据时目标日页显示空态「下一个目标，是什么？」与新建入口",
+      "新建页实时预览正确：距 2027-01-17 还有 30 天，且标明不计入当天",
+      "新建后回到列表：条目落进「未到期」组，文案与本机存储一致",
+      "默认日期为今天：保存后落进「今天」组并显示「就是今天」",
+      "退出重进（重新加载页面）后两条目标日仍在，数据来自本机存储",
+      "修改生效：「计入当天」打开后剩余天数加一，列表与本机存储一致",
+      "删除经确认后生效：只剩另一条，本机存储同步",
+      "学习页显示最近一条目标日与正确剩余天数"
+    ],
+    "boundaries": [
+      "请求、剪贴板和本机存储先接管为内存夹具，不触碰真实目标或计划",
+      "原生日期选择器（系统滚轮）不在小程序元素树里，选日期用 page.callMethod(\"onDateChange\") 触发同形状载荷",
+      "「退出重进」以 mini.reLaunch 重新加载页面代表；杀进程重启仍是人工步骤"
+    ],
+    "screenshots": [
+      "01-home-no-goal.png",
+      "02-goals-empty.png",
+      "03-goals-edit-new.png",
+      "04-goals-list-one.png",
+      "05-goals-today-group.png",
+      "06-goals-reopen.png",
+      "07-goals-list-edited.png",
+      "08-goals-after-delete.png",
+      "09-home-with-goal.png"
+    ],
+    "result": "passed",
+    "realDevice": false
+  },
+  "campus": {
+    "verifiedAt": "2026-12-18T10:09:20.956Z",
+    "platform": "devtools",
+    "model": "iPhone 12/13 (Pro)",
+    "SDKVersion": "3.17.2",
+    "checks": [
+      "校历与考试页按「学校校历 / 四六级 / 计算机等级 / 普通话」分组渲染",
+      "四级笔试卡：考试 2026-12-12 09:00–11:20、状态「已结束 6 天」、报名行写「以本校教务处通知为准」",
+      "待公布与仅官方入口的卡片都没有日期行，也没有倒计时",
+      "复制原文链接把官方公告地址写进了剪贴板",
+      "体测估算：七项齐全时给出总分 100、等级「优秀」与 7 行明细",
+      "体测估算：BMI 超重 26.1 按 80 分计，其余六项满分时总分 97",
+      "体测估算：仅肺活量缺失时不给总分，BMI 仍计分；加权标准分为 82"
+    ],
+    "boundaries": [
+      "脚本自己独立算一遍日期与分数，不读页面数据，避免「页面写错脚本也跟着错」",
+      "长跑输入用元素 input 填 3′17″，换算提示由页面给出"
+    ],
+    "screenshots": [
+      "01-calendar-list.png",
+      "02-calendar-pending.png",
+      "03-fitness-input.png",
+      "04-fitness-result.png",
+      "05-fitness-incomplete.png"
+    ],
+    "result": "passed",
+    "realDevice": false
+  },
+  "cloudRootFiles": {
+    "ai": {
+      "files": 22,
+      "matched": 20,
+      "diff": {
+        "advancement-query.js": {
+          "local": "cf4659ba0a40d8d34f5041629df014b863a1e7291977685dfff1e6828fefd42d",
+          "remote": "a56c7948128294c6823ca26bd2ad57f5120c1a0c05d30c6bc54d50be13c03562"
+        },
+        "package-lock.json": {
+          "local": "184aedab6c729de02508358e0cc2da83b02c71968b2d91763a8e6096767457cd",
+          "remote": "535c0f40f85ab956b6c4aa356318eec2addf18b84fce0a9d42dee55f48f7b473"
+        }
+      }
+    },
+    "timetable": {
+      "files": 8,
+      "matched": 7,
+      "diff": {
+        "package-lock.json": {
+          "local": "96a5d6b0bf850931961653b9e9b0a316c394a4faf9c72c01a5a800dfc579b37c",
+          "remote": "da1c8012d7839e82e1f338946abfc0ae94db3f58238c7d08adb2d0aafd9e7b8c"
+        }
+      }
+    },
+    "newsSync": {
+      "files": 8,
+      "matched": 7,
+      "diff": {
+        "package-lock.json": {
+          "local": "a6e780daca213682da9212366cc74641cebc056eae040382f972634ba6dfde3b",
+          "remote": "816923f82b413b6dcd72f3b5066eea686ef8ba38c3d5d55f922e3065f6ffaa3a"
+        }
+      }
+    },
+    "lost-found": {
+      "files": 16,
+      "matched": 16,
+      "diff": {}
+    }
+  },
+  "round2Plans": {
+    "department": {
+      "callsMade": 0,
+      "callsPlanned": 12,
+      "datasetId": "department-national-20261130-g"
+    },
+    "advancement": {
+      "callsMade": 0,
+      "callsPlanned": 10,
+      "datasetId": "advancement-national-20261130-g"
+    },
+    "timetable": {
+      "callsMade": 0,
+      "callsPlanned": 12,
+      "datasetId": "timetable-assistant-national-20261130-g"
+    }
+  },
+  "delivery": {
+    "sha256": "d01dcc26b593ba82ba6f45ab6e4ffb15798cc84093368ef0942a1117e914dca7",
+    "bytes": 6986987,
+    "sourceCommit": "26902f82338a8eb0d92706d4ceaadb95d0e50246",
+    "sourceFiles": 410,
+    "members": 8,
+    "submitted": false,
+    "stage": "RC1 simulator rehearsal"
+  },
+  "manifest": {
+    "stage": "RC1 simulator rehearsal",
+    "submitted": false,
+    "sourceCommit": "26902f82338a8eb0d92706d4ceaadb95d0e50246",
+    "sourcePayloadSha256": "d395c69098773cbc49daa2b19c5eddb6a04a8c0cb22d6b77050f5bf52792436f",
+    "sourceFiles": 410,
+    "sourceZipSha256": "874b418df8c59cc2938d09a2eb9f204a521a29a28740ca653391a769e11422fc",
+    "video": "WeChat DevTools simulator",
+    "screenshots": {
+      "advancement.png": "94688da6f5ec15d556e03611242317d576e429e861e1aafe718c210a004eb63c",
+      "calendar.png": "8eb952281a9653b7ba27dd37276893256d8fff4f54b40096a1697f2c909200d9",
+      "campus-ai-trust.png": "59ea237434c673ae8a88d69981f2031dbda26fff65103e6f4bc5be7668469673",
+      "campus.png": "fa0c9795a66a198d44a236069f7d21407ca7b582cb2afac9f702068a898e21d7",
+      "defense.png": "19a0afcc93eb026f81b76c988895947d36b6481bbbc2d9d2fa0c6c9eb0a3a492",
+      "home.png": "da2d68ac091afee5e4c3419deb129a67c27f6ceb4b774a0a4c05d5ca8cf1ff69",
+      "lost-found-publish.png": "834119a91da854ed73f8d21559808d9eeffabe3f419d9702aec3d9070304dffe",
+      "study.png": "e3cb5571daca2728097535ff82189510544174182e02a78c19a1ca6b699686ff",
+      "timetable-import.png": "f457e88faaeaee982745dfc2fc3e323345eb6cb0df172c680e6e69c37a053c97",
+      "timetable-tools.png": "c36728d779ab736f1eea2c7be6f88cf355b08a173eee05ee998e79d69bb2eab9"
+    },
+    "files": [
+      {
+        "name": "01_岭南小栈作品介绍.pdf",
+        "bytes": 415943,
+        "sha256": "af25211f9eb1854012fcc84c1799ef445d8c8e7169f84f84ecb45501f57fac14"
+      },
+      {
+        "name": "02_岭南小栈技术报告.pdf",
+        "bytes": 666764,
+        "sha256": "340119a79227c547a9c0b74edf00576ebc536b3a473c712e4580daf4a0550d46"
+      },
+      {
+        "name": "03_岭南小栈演示视频.mp4",
+        "bytes": 4287778,
+        "sha256": "52ac193223b8eb03351883a0f5f4e432d4fb90bbd33302c1099e87f7a69959a4"
+      },
+      {
+        "name": "04_岭南小栈完整源码.zip",
+        "bytes": 1559320,
+        "sha256": "874b418df8c59cc2938d09a2eb9f204a521a29a28740ca653391a769e11422fc"
+      },
+      {
+        "name": "05_运行与提交说明.md",
+        "bytes": 936,
+        "sha256": "4299098fba7911b8c33d8be64ae0ffa3d443e58ba92f10e583756dea44385c37"
+      },
+      {
+        "name": "06_评审意见落实说明.md",
+        "bytes": 1114,
+        "sha256": "07960712f98bc39d15cc8da59472cfe9a28b99040888aae9cce37cab5f806c28"
+      },
+      {
+        "name": "08_岭南小栈作品说明书.pdf",
+        "bytes": 761405,
+        "sha256": "d7605ded4626b6d6112a627d9676cb229caa4877733ba7aad6c1c9b4703f6a54"
+      }
+    ]
+  },
+  "trueDevice": false,
+  "reviewSigned": false
+}

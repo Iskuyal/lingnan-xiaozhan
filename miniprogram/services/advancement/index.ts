@@ -95,6 +95,8 @@ const COMPARISON = /区别|哪个|还是|两个都|怎么选|一样吗/;
 const DATE_SENSITIVE = /报名|考试|时间|截止|几号|哪天/;
 /** 语料明确不含的数据：一律拒答并给官方入口，不用「相关段落」硬答。 */
 const OUT_OF_SCOPE: Array<{ word: string; kind: string }> = [
+  { word: '大纲', kind: '考试或考核大纲及下载地址' },
+  { word: '考纲', kind: '考试或考核大纲及下载地址' },
   { word: '分数线', kind: '录取分数线' },
   { word: '投档线', kind: '投档线' },
   { word: '录取结果', kind: '录取结果' },
@@ -151,7 +153,8 @@ for (const grams of PASSAGE_GRAMS) {
 function score(query: string, index: number): number {
   let total = 0;
   // 地方常用别名只用于检索，不改问题范围或展示原文。
-  const normalized = query.replace(/专插本/gu, '普通专升本');
+  const normalized = query.replace(/专插本/gu, '普通专升本')
+    .replace(/招生(?:计划|规模|人数|总量)/gu, '计划招生');
   for (const gram of new Set(bigrams(normalized))) {
     if (!PASSAGE_GRAMS[index].has(gram)) continue;
     const df = DOCUMENT_FREQUENCY.get(gram) ?? 1;
@@ -211,7 +214,9 @@ export function classify(question: string): Classification {
   if (/中高职贯通|中职升高职/.test(question)
     || (/中职/.test(question) && /高职|三二分段|贯通/.test(question))) return { kind: 'uncollected' };
   const normalized = question.split('三二分段专升本').join('三二分段');
-  const segmented = SEGMENTED_STRONG.test(normalized);
+  // 技能大赛在普通专升本加分和转段免考中都出现，明确问普通专升本时不能据此推断跨类别。
+  const topic = /普通专升本|普通专插本/.test(normalized) ? normalized.replace(/技能大赛/g, '') : normalized;
+  const segmented = SEGMENTED_STRONG.test(topic);
   const loose = SEGMENTED_LOOSE.test(normalized) && !DISAMBIGUATORS.test(normalized);
   const upgrade = UPGRADE_MARKERS.test(normalized);
   const employment = EMPLOYMENT_MARKERS.test(normalized);
@@ -228,6 +233,13 @@ export function classify(question: string): Classification {
       kind: 'ambiguous',
       categories: ['中高职贯通三二分段（中职升高职）', '三二分段专升本转段（高职升本科）'],
     };
+  }
+  // 招生总量是就业行动方案中同时适用于普通专升本的段落。与岗位目标合问时，
+  // 使用两类事实共有的就业范围，避免在普通考试范围中筛掉配套岗位条款。
+  const asksIntake = /计划招生|招生(?:计划|规模|人数|总量|多少)/u.test(normalized);
+  const asksJobs = /就业行动|岗位|公务员|国有企业|国企|事业单位|科研助理/u.test(normalized);
+  if (!segmented && /专升本|专插本/u.test(normalized) && asksIntake && asksJobs) {
+    return { kind: 'single', category: 'internship_实习招聘' };
   }
   // 明确考试名称优先于「免考」等跨类型通用词。
   if (/普通专升本|普通专插本/.test(normalized) && !/三二分段|转段|贯通/.test(normalized)) {
@@ -362,7 +374,9 @@ export function ask(question: string, topN: number = 2, scope: AskScope = {}): A
     };
   }
 
-  const regions = [...new Set(trimmed.match(REGIONS) ?? [])];
+  // 竞赛名称中的“全国”表示赛事层级。仅在识别地域时排除它，保留问题中的其他地区及检索原文。
+  const regionText = trimmed.replace(/全国(?=(?:或全省)?职业(?:院校)?(?:技能)?(?:大赛|竞赛))/gu, '');
+  const regions = [...new Set(regionText.match(REGIONS) ?? [])];
   const explicitRegion = regions.length > 0 ? regions[0] === '广东' ? '广东省' : regions[0] : scope.region;
   if (regions.some((value) => value !== '广东') || (explicitRegion !== undefined && explicitRegion !== '广东省')) {
     return { behavior: 'refuse', answer: '无法核实：当前语料只收录广东省资料，不能用它回答其他地区的问题。请查相应地区官方公告。',

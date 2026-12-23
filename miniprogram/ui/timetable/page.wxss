@@ -850,3 +850,202 @@ button.tt2-send:not([size='mini']) {
   .tt2-day-time { width: 58px; }
   .tt2-result-title { font-size: 21px; }
 }
+
+/* 课程详情底抽屉：本课随手记（设计稿 03 · 纯本机考勤 + 待办，严格 >=12px 与 400/600/700 字重） */
+.tt2-note-card {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tt2-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tt2-note-absence {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.tt2-note-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--text, #1d1d1f);
+}
+.tt2-note-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text-2, #6e6e73);
+}
+.tt2-note-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 2px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--canvas, #f5f5f7);
+  border: 1px solid var(--divider, #e8e8ed);
+  gap: 4px;
+  flex: none;
+}
+.tt2-note-step-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--surface, #ffffff);
+  color: var(--text, #1d1d1f);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 30px;
+  text-align: center;
+}
+.tt2-note-step-btn.off {
+  color: var(--text-2, #6e6e73);
+  opacity: 0.45;
+}
+.tt2-note-step-val {
+  min-width: 34px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--text, #1d1d1f);
+}
+.tt2-note-reset {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--brand, #c41c23);
+  padding: 4px;
+}
+.tt2-note-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tt2-note-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-md, 12px);
+  background: var(--canvas, #f5f5f7);
+  border: 1px solid var(--divider, #e8e8ed);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text, #1d1d1f);
+}
+.tt2-note-add-btn,
+button.tt2-note-add-btn:not([size='mini']) {
+  flex: none;
+  width: auto;
+  min-width: 60px;
+  height: 40px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid var(--divider, #e8e8ed);
+  background: var(--surface, #ffffff);
+  color: var(--brand, #c41c23);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tt2-note-due-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tt2-note-due-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.tt2-note-due-pick {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text-2, #6e6e73);
+}
+.tt2-note-due-val {
+  font-weight: 600;
+  color: var(--text, #1d1d1f);
+}
+.tt2-note-due-clear {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--brand, #c41c23);
+}
+.tt2-note-todos {
+  display: flex;
+  flex-direction: column;
+}
+.tt2-note-todo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--divider, #e8e8ed);
+}
+.tt2-note-check {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 6px;
+  border: 1.5px solid var(--text-2, #6e6e73);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--surface, #ffffff);
+}
+.tt2-note-check.done {
+  background: var(--success, #146b5e);
+  border-color: var(--success, #146b5e);
+}
+.tt2-note-todo-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text, #1d1d1f);
+  word-break: break-word;
+}
+.tt2-note-todo-title.done {
+  font-weight: 400;
+  color: var(--text-2, #6e6e73);
+  text-decoration: line-through;
+}
+.tt2-note-due-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--brand-soft, #fceef0);
+  color: var(--brand, #c41c23);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.tt2-note-del {
+  flex: none;
+  padding: 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--text-2, #6e6e73);
+}

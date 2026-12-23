@@ -1,5 +1,50 @@
 # 项目当前状态
 
+## 2026年12月23日 `ai` 云函数同步部署回读与 PR #156 主线合入准备
+
+在集成分支 `feat/integrate-rc1-2026-12-17@d5cd28c` 上完成当日全量本地复验、`ai` 云函数离线锁定依赖部署回读及 GitHub 收口同步，未触发任何付费 AI 调用：
+
+- **当日全量门禁复验**：`npm run typecheck`、`npm run build`、`npm test`（1863/1863 通过、0 失败、0 跳过、耗时 54.4s）、`npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 条既有未引用警告）、`npm run docs:check`、`git diff --check` 及根目录与四个云函数 `npm audit --audit-level=low`（均 0 漏洞）全部通过。
+- **`ai` 云函数部署与逐字节回读（`cloudbase-d2gjtbbwu3575cd7b`）**：部署前已完整备份旧包至 `artifacts/rollback-2026-12-23/ai`（22 个根文件 / 5883 文件）；按 `npm run build -> npm ci --omit=dev --ignore-scripts --prefix dist/cloudfunctions/ai -> deploy`（不加 `--remote-npm-install`）上传，0 漏洞、0 个原生 `.node` 二进制（5884 文件 / 7.0 MB / Active / 60s / Nodejs16.13）。回读至 `artifacts/verify/deploy-readback-ai-20261223`，**22/22 根文件 SHA-256 逐字节一致**（`advancement-query.js` 为 `cf4659ba0a40d8d34f5041629df014b863a1e7291977685dfff1e6828fefd42d`，消除 12-18 升学检索漂移），**106/106 锁文件生产依赖版本完全匹配**，回读审计 0 漏洞。`timetable` 与 `newsSync` 仍保留 12-18 核验的仅锁文件差异，`lost-found` 16/16 一致。
+- **GitHub 同步与未验边界**：已创建合入 `main` 的 [PR #156](https://github.com/Iskuyal/lingnan-xiaozhan/pull/156) 并同步评论 [Issue #155](https://github.com/Iskuyal/lingnan-xiaozhan/issues/155)。第二轮真实 AI 评测、部门 14 题人工签字、微信体验版双端真机验收、3–5 名学生实测、新版真机视频、正式 01–08 重编及学校统一上报回执仍待完成，详见[待办总表](tasks/pending.md)。
+
+## 2026年12月18日 RC1 候选 26902f8
+
+[最新复核与交付证据](evidence/rc1-20261218/closeout/README.md)覆盖此前同日中间结果。候选源码已推送，CI 与本地 1863 项测试通过。28 页原生采集、三档复排、两线退修复验、八项模拟器材料和干净构建已完成。AI 部署中的升学检索模块与本地不同，三项锁文件有差异。第二轮真实调用、双端真机、学生试用与提交仍待办。
+
+## 2026年12月18日 RC1 第二批修复
+
+基于 23b3b79，4f6c159 修复本机写入、专注撤销、口令解析和问答来源。43a395c 增补第二轮评测与全页复排，22d5c49 增加固定提交打包。类型检查和完整仓库 1850 项测试通过。历史 1791 项及旧演练包仍对应旧版本。[收尾计划](planning/rc1-closeout-20261218.md)与[部门离线重放](evidence/rc1-20261218/department-guard-replay.md)说明证据范围。
+
+## 2026年12月18日 RC1 独立复审与演练
+
+[候选源码 8fbb9a7 的验证与材料记录](evidence/rc1-20261218/README.md)更新了下方同日早期结果。初审 7 项退修，修复后两条独立复审通过。全量 1791/1791、类型检查、构建、严格预检及远端 CI 通过。第二轮三项预算已登记同一次真实用量回读，业务评测未重跑。01–08 演练包核验通过，尚未合入、发布或正式提交。
+
+
+## 2026年12月18日 RC1 集成分支修复与体验复验
+
+远端已存在集成基线 `cd5767f`，12 月 17 日的“未推送”仅描述当时状态。主线检查基线为 `5b303bf`。本轮在集成分支修复备份读取异常、超限截断、回滚误报与跨周混算，落实[四张定稿图](design/rc1-recovery/README.md)，更新校园验收脚本、依赖锁及失物招领云函数 CI 覆盖。
+
+- 以 `cd5767f..a2a1519` 为变更范围，本地类型检查、构建、1785 项测试（0 失败、0 跳过）及国赛静态预检通过。答辩 G0 有 4 个既有未引用条目警告，第二轮真实用量尚未登记。
+- 本机使用内存存储注入读写失败，验证合并、覆盖和重试还原。回滚重试依赖当前页面仍在内存中，退出小程序后不保证保留。
+- 微信开发者工具验证校历、体测、首页展开、跨周口令、超限拒绝与正常预览。模拟器未写入真实备份。浅深色配置有自动化断言，实际系统切换待双端验收。
+- 根目录与四个云函数在独立目录干净安装及依赖审计通过。远端 CI 以对应提交的 Actions 结果为准。本轮未部署、未发布，未进行 AI 付费评测、真人签字或国赛提交。
+
+## 2026年12月17日 双线并行特性集成、双轴审查缺陷 TDD 修复与门禁全绿（本地待推送）
+
+基于已推送的 `origin/main@5b303bf` 切出集成评审分支 `feat/integrate-rc1-2026-12-17`，以 `--no-ff` 零冲突合入队员 A 线 `feat/campus-darkmode-backup`（`1f6c2c5`）与负责人线 `origin/feat/timetable-student-boost`（`044d686`），并针对 `044d686` 的双轴代码审查结论及跨分支缺口完成先红后绿 TDD 修复（**纯客户端、测试与文档改动，`cloudfunctions/**` 零变更，未触发付费 AI 云调用，尚未推送远端**）：
+
+1. **队员 A 线特性集成（[深色模式与双校区/考试周设计说明](design/campus-darkmode-2026-12/README.md)）**：合入 `miniprogram/theme.json`、`miniprogram/app.json` 末尾追加 2 行深色声明（`"darkmode": true` 与 `"themeLocation": "theme.json"`，原生导航栏/底栏 `@variable` 占位切换暂缓待负责人拍板）、`styles/ui.wxss` 深色 AA 令牌与 `.u2-lite` 手动省电流畅模式、`services/backup.ts` 本机数据备份恢复与原子回滚、`data/campus-directory.ts` 10 条官网可核实广清双校区公开黄页（核查日 `2026-12-17`）、`pages/goals/exams.ts` 考试周考场速记卡与 `pages/calendar` 6 类高频考证关注清单（不编造 2027 考期）。
+2. **负责人线特性集成与 10 项审查缺陷/集成缺口 TDD 修复（[课表高频刚需与轻协作设计说明](design/timetable-student-boost-2026-12/README.md)）**：
+   - `services/timetable/tools.ts`：修复多人空档热力 `bestPartial` 阈值反转（3 人及以上且最大次优空闲 `< 2` 时不再误标 `0/3` 或 `1/3` 格）；`GpaSummary` 暴露 `rawGpaSum` 并在 `calculateTargetGpaPlan` 优先使用且采用 `Math.ceil`（配合 `maxAchievableGpa` 下取整），消除 `0.01` 向下舍入偏差。
+   - `services/timetable/ics.ts`：补齐 `Asia/Shanghai` `VTIMEZONE` 块、UTF-8 码点安全 75 字节 RFC 5545 折行、含 `courseIndex` 与 `weekday` 的防碰撞 `UID`、跳过 `weeksRecognized === false` 课程，并按 `weekdayOf` 将非周一开学日对齐至第 1 周周一。
+   - `services/timetable/notes.ts` 与 `services/timetable/index.ts`：复用 `services/dates/index.ts` 的 `compareText` 与 `isValidDate`（移除 `localeCompare` 与重复正则），补充 `wx` 存储可用性守卫；新增 `removeCourseNote` 并在 `deleteCourse` 成功后同步清理孤儿随手记。
+   - `pages/timetable` 与 `ui/timetable/page.wxss`：`demoMode` 下禁止随手记写入本机存储并提示仅作预览；`onNoteAbsenceReset` 确认回调校验 `sheetCourse.id` 防切课串写；删课与退出示例课表时重置随手记状态；为 4 枚符号按钮补齐 `aria-label`，并渲染「未完成 X · 已完成 Y」计数。
+   - `pages/timetable/tools`：新增 `onShow` 在从设置/导入页返回时重读课表与作息，保留已加队友、当前周次与已填试算成绩；`onPeerAliasInput` 截断上限对齐 `maxlength="8"`；部分作息缺失时按 `allDayEventCount > 0` 显示全天提示；移除用户可见文案中的字面反引号 `.ics`，禁用态按钮 `hover-class` 切为 `none`；对齐 `.tt-seg` 高度 `40px`、字号 `>= 12px`、字重 `400/600/700`、`.tt-cell-busy` 灰底 AA 对比度，非 AI 标签/次优格改用 `--warn`/`--warn-soft`/`--warn-line`。
+   - `pages/home`：新增 1 分钟倒计时刷新定时器（`onShow` 启动、`onHide`/`onUnload` 清理，注入 `fixedClock` 时不启动），本地复用已加载课表与作息刷新，不重复请求云函数。
+   - **跨分支集成补齐**：`services/backup.ts` 白名单扩充至 8 键（纳入 `ln_timetable_course_notes_v1`，支持按 `courseId` 与 `todo.id` 合并、覆盖、校验与回滚）并在 `pages/campus` 抽屉展示 `courseNotes`；`app.wxss` `prefers-reduced-transparency` 与 `styles/ui.wxss` `.u2-lite` 补入 `.tt-seg`；深色模式补覆写 `.tt-add-btn`（`#c41c23` / `#ffffff`）与 `.tt-gpa-hero`（`#c41c23 -> #9c141a` / `#ffffff`）保证白字对比度 `>= 4.5:1`；`pages/home`、`pages/timetable`、`pages/timetable/tools`、`pages/study` 4 页补齐根容器 `liteMode` 绑定（累计 10 页）；`tests/timetable-student-boost.test.cjs` 为 `globalThis.wx` 补齐 `try/finally` 清理；登记 `docs/design/README.md` 两项设计主题索引并更新设计稿令牌状态。
+3. **验证结果与未验边界**：`npm run typecheck`、`npm run build`（确认 `dist/theme.json` 已产出）、`npm test`（**1775/1775 通过、0 失败、0 跳过、0 取消**，较 `5b303bf` 净增 26 项，本轮先红 11 项后全绿）、`npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 警告）、`npm run docs:check` 与 `git diff --check` 全部退出码 0；`cloudfunctions/**` 差异为空，`miniprogram/app.json` 仅新增 2 行。未验边界：微信开发者工具模拟器与 iOS / Android 真机渲染/交互尚未实测；`app.json` 原生导航栏/底栏 `@variable` 占位切换尚未启用；4 项国赛人工收尾与 `docs/tasks/pending.md` 所列非阻塞项仍待负责人完成（详见 [待办总表](tasks/pending.md)）。
+
 ## 2026年12月17日 RC1 前双轴审查与 5 项交互/无障碍修复及单测修绿
 
 基于 `main@dc4c455` 完成失物招领日期敏感单测修复、基线 `75c2b4c...dc4c455` 的规范与规格双轴审查，并按 TDD 修复全部 3 项交互缺陷与 2 项样式无障碍遗漏（**纯客户端与测试改动，未改动云函数、未触发付费 AI 云调用、未推送远端**）：

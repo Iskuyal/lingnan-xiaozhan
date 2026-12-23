@@ -1,4 +1,4 @@
-<view class="u2-page">
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
   <view class="u2-home-head study-head">
     <view class="u2-home-head-main">
       <view class="u2-h1">学习</view>

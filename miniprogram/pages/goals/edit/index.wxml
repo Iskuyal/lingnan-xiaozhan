@@ -1,4 +1,4 @@
-<view class="u2-page">
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
   <block wx:if="{{status === 'missing'}}">
     <view class="u2-empty">
       <view class="u2-empty-icon">↺</view>

@@ -1,4 +1,4 @@
-<view class="u2-page">
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
   <view class="goals-head">
     <view class="goals-head-main">
       <view class="u2-h1"><text class="goals-h1-line">每个目标，</text><text class="goals-h1-line">都有准备的时间。</text></view>
@@ -104,6 +104,105 @@
     <view class="u2-actions">
       <button id="goal-new-empty" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="onCreate">新建目标日</button>
       <button id="goal-history" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="onViewSaved">查看保留的历史计划</button>
+    </view>
+  </view>
+
+  <view id="exam-cards-section" class="exam-section">
+    <view class="u2-section">
+      <view class="u2-section-title">考试周考场速记卡</view>
+      <view id="exam-add-btn" class="u2-text-link exam-add-link" hover-class="pressed" bindtap="onOpenExamForm">+ 记一场考试</view>
+    </view>
+
+    <block wx:if="{{examView.total > 0}}">
+      <view wx:if="{{examView.nextExam !== null}}" id="exam-next-card" class="u2-hero exam-next-card">
+        <view class="u2-hero-top">
+          <view class="u2-tag u2-tag-red">{{examView.nextExam.badge}}</view>
+          <view class="u2-xs u2-muted">即将开考 · 本机手录</view>
+        </view>
+        <view class="exam-next-subject">{{examView.nextExam.subject}}</view>
+        <view class="u2-row-sub u2-num">{{examView.nextExam.date}}<text wx:if="{{examView.nextExam.timeSlot !== ''}}"> · {{examView.nextExam.timeSlot}}</text></view>
+        <view class="exam-kv-grid">
+          <view class="exam-kv-cell">
+            <view class="exam-kv-label">考场教室</view>
+            <view class="exam-kv-val">{{examView.nextExam.room}}</view>
+          </view>
+          <view class="exam-kv-cell">
+            <view class="exam-kv-label">座位号</view>
+            <view class="exam-kv-val u2-num">{{examView.nextExam.seat !== '' ? examView.nextExam.seat : '待填'}}</view>
+          </view>
+        </view>
+        <view class="exam-card-foot">
+          <text class="exam-del-link" hover-class="pressed" data-id="{{examView.nextExam.id}}" bindtap="onDeleteExam">删除此场</text>
+        </view>
+      </view>
+
+      <view wx:if="{{examView.upcoming.length > 1}}" class="u2-list exam-list">
+        <block wx:for="{{examView.upcoming}}" wx:key="id">
+          <view wx:if="{{index > 0}}" class="u2-row exam-row">
+            <view class="u2-row-main">
+              <view class="u2-row-title">{{item.subject}}</view>
+              <view class="u2-row-sub u2-num">{{item.date}}<text wx:if="{{item.timeSlot !== ''}}"> {{item.timeSlot}}</text> · {{item.room}}<text wx:if="{{item.seat !== ''}}"> · {{item.seat}}</text></view>
+            </view>
+            <view class="exam-row-right">
+              <view class="u2-tag">{{item.badge}}</view>
+              <text class="exam-del-link" hover-class="pressed" data-id="{{item.id}}" bindtap="onDeleteExam">删除</text>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <view wx:if="{{examView.ended.length > 0}}" class="u2-list exam-list">
+        <view wx:for="{{examView.ended}}" wx:key="id" class="u2-row exam-row exam-row-ended">
+          <view class="u2-row-main">
+            <view class="u2-row-title">{{item.subject}}</view>
+            <view class="u2-row-sub u2-num">{{item.date}} · {{item.room}}<text wx:if="{{item.seat !== ''}}"> · {{item.seat}}</text></view>
+          </view>
+          <view class="exam-row-right">
+            <view class="u2-tag">{{item.badge}}</view>
+            <text class="exam-del-link" hover-class="pressed" data-id="{{item.id}}" bindtap="onDeleteExam">删除</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <view wx:else class="u2-card exam-empty-card">
+      <view class="u2-row-sub">手录考试科目、日期时段、考场教室与座位号，自动按开考时间排序并置顶即将开考场次；仅存本机，可在校园页备份迁移。</view>
+    </view>
+  </view>
+
+  <view wx:if="{{examFormOpen}}" id="exam-form-mask" class="lg-sheet-mask" catchtap="onCloseExamForm">
+    <view class="lg-sheet" role="dialog" aria-label="记一场考试" catchtap="stopExamTap">
+      <view class="lg-sheet-handle"></view>
+      <view class="u2-card-title">记一场考试</view>
+      <view class="exam-field">
+        <view class="exam-field-label">考试科目</view>
+        <input id="exam-input-subject" class="exam-input" value="{{examForm.subject}}" maxlength="32" cursor-spacing="24" data-field="subject" placeholder="例如：数据库原理与应用" bindinput="onExamInput" />
+      </view>
+      <view class="exam-field">
+        <view class="exam-field-label">考试日期</view>
+        <picker mode="date" value="{{examForm.date}}" bindchange="onExamDateChange">
+          <view id="exam-input-date" class="exam-input exam-picker u2-num">{{examForm.date}}</view>
+        </picker>
+      </view>
+      <view class="exam-field">
+        <view class="exam-field-label">考试时段（选填）</view>
+        <input id="exam-input-time" class="exam-input" value="{{examForm.timeSlot}}" maxlength="24" cursor-spacing="24" data-field="timeSlot" placeholder="例如：09:00-11:00" bindinput="onExamInput" />
+      </view>
+      <view class="exam-field-pair">
+        <view class="exam-field">
+          <view class="exam-field-label">考场教室</view>
+          <input id="exam-input-room" class="exam-input" value="{{examForm.room}}" maxlength="32" cursor-spacing="24" data-field="room" placeholder="例如：博雅楼 B602" bindinput="onExamInput" />
+        </view>
+        <view class="exam-field">
+          <view class="exam-field-label">座位号（选填）</view>
+          <input id="exam-input-seat" class="exam-input" value="{{examForm.seat}}" maxlength="16" cursor-spacing="24" data-field="seat" placeholder="例如：18 号" bindinput="onExamInput" />
+        </view>
+      </view>
+      <view wx:if="{{examError !== ''}}" class="u2-notice u2-notice-error exam-err">{{examError}}</view>
+      <view class="exam-form-actions">
+        <button class="u2-btn u2-btn-secondary exam-form-btn" hover-class="pressed" bindtap="onCloseExamForm">取消</button>
+        <button id="exam-save-btn" class="u2-btn u2-btn-primary exam-form-btn" hover-class="pressed" bindtap="onSaveExam">保存考场卡</button>
+      </view>
     </view>
   </view>
 

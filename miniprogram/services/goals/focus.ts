@@ -5,12 +5,13 @@
  * - 纯本机存储（`study-focus/v1`），0 云端写入、0 AI 请求；
  * - 脏数据按条目过滤，整串损坏时退回空数组，绝不把页面搞崩。
  */
+import { readLocalList } from '../local-list';
 import { isValidDate } from '../dates/index';
 import { addDays, weekdayOf } from '../timetable/semester';
 
 export const FOCUS_STORAGE_KEY = 'study-focus/v1';
 export const FOCUS_PRESETS = [25, 45, 60] as const;
-const MAX_HISTORY_RECORDS = 120;
+export const MAX_HISTORY_RECORDS = 120;
 
 export interface FocusSessionRecord {
   id: string;
@@ -71,66 +72,74 @@ export function normalizeFocusHistory(raw: unknown): FocusSessionRecord[] {
   return rows.slice(0, MAX_HISTORY_RECORDS);
 }
 
-export function loadFocusHistory(): FocusSessionRecord[] {
-  if (!storageAvailable()) return [];
-  let raw: unknown;
-  try {
-    raw = wx.getStorageSync(FOCUS_STORAGE_KEY);
-  } catch {
-    return [];
-  }
-  if (raw === '' || raw === null || raw === undefined) return [];
-  let parsed: unknown = raw;
-  if (typeof raw === 'string') {
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return [];
-    }
-  }
-  return normalizeFocusHistory(parsed);
+function readFocusHistory(mode: 'display' | 'write'): FocusSessionRecord[] {
+  return readLocalList(FOCUS_STORAGE_KEY, '专注记录', normalizeFocusHistory, mode);
 }
 
-export function recordFocusSession(input: {
+export function loadFocusHistory(): FocusSessionRecord[] {
+  return readFocusHistory('display');
+}
+
+interface FocusSessionInput {
   date: string;
   minutes: number;
   blockId?: string;
   topic?: string;
   finishedAt?: number;
-}): FocusSessionRecord[] {
+}
+
+export function recordFocusSession(input: FocusSessionInput): FocusSessionRecord[] {
+  return saveFocusSession(input).history;
+}
+
+/** 单独返回本次记录，时钟回拨时它未必排在历史首位。 */
+export function saveFocusSession(input: FocusSessionInput) {
   if (!storageAvailable()) throw new Error('当前环境无法保存专注记录');
   const date = typeof input.date === 'string' ? input.date.trim() : '';
   const minutes = Math.round(input.minutes);
   const finishedAt = typeof input.finishedAt === 'number' && Number.isFinite(input.finishedAt) && input.finishedAt > 0
     ? Math.round(input.finishedAt)
     : Date.now();
-  if (!isValidDate(date) || minutes < 1 || minutes > 180) {
+  if (!isValidDate(date) || !Number.isFinite(minutes) || minutes < 1 || minutes > 180
+    || !Number.isFinite(finishedAt) || finishedAt <= 0) {
     throw new Error('专注记录数据不完整，无法保存');
   }
+  const current = readFocusHistory('write');
+  const ids = new Set(current.map(row => row.id));
+  const prefix = `focus-${finishedAt.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  let id = prefix;
+  for (let i = 1; ids.has(id); i++) id = `${prefix}-${i}`;
   const entry: FocusSessionRecord = {
-    id: `focus-${finishedAt.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    id,
     date,
     minutes,
     blockId: typeof input.blockId === 'string' ? input.blockId.trim().slice(0, 64) : '',
     topic: typeof input.topic === 'string' ? input.topic.trim().slice(0, 40) : '',
     finishedAt,
   };
-  const next = normalizeFocusHistory([entry, ...loadFocusHistory()]);
+  // 先为刚完成的专注留一个位置，再按时间展示。保留被挤出的旧记录供页面即时撤销。
+  const displaced = current.length === MAX_HISTORY_RECORDS ? current.pop() : undefined;
+  const next = normalizeFocusHistory([entry, ...current]);
   try {
     wx.setStorageSync(FOCUS_STORAGE_KEY, JSON.stringify(next));
   } catch {
     throw new Error('保存专注记录失败：本机存储不可写');
   }
-  return next;
+  return { history: next, entry, displaced };
 }
 
 /** 撤销指定 id 的本机专注记录（配合 Arrive 悬浮撤销提示使用，0 云调用）。 */
-export function removeFocusSession(id: string): FocusSessionRecord[] {
+export function removeFocusSession(id: string, displaced?: FocusSessionRecord): FocusSessionRecord[] {
   const target = typeof id === 'string' ? id.trim() : '';
-  const current = loadFocusHistory();
-  if (target === '' || !storageAvailable()) return current;
+  const current = readFocusHistory('write');
+  if (target === '') return current;
+  if (!storageAvailable()) throw new Error('当前环境无法撤销专注记录');
   const next = current.filter((item) => item.id !== target);
   if (next.length === current.length) return current;
+  if (displaced && !next.some(row => row.id === displaced.id)) {
+    next.push(displaced);
+    next.sort((a, b) => b.finishedAt - a.finishedAt);
+  }
   try {
     wx.setStorageSync(FOCUS_STORAGE_KEY, JSON.stringify(next));
   } catch {

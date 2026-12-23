@@ -42,6 +42,15 @@ import {
   sectionTimeAt,
 } from '../../services/timetable/settings';
 import { TodayItem, TodaySummary, hasSectionTimes, summarizeToday } from '../../services/timetable/now';
+import {
+  CourseNoteRecord,
+  addCourseTodo,
+  adjustCourseAbsence,
+  loadCourseNote,
+  removeCourseTodo,
+  resetCourseAbsence,
+  toggleCourseTodo,
+} from '../../services/timetable/notes';
 import { formatWeekRange, weekDateFullLabels, weekDateLabels, weekIndexOf, weekSpanWithSemester, weekdayOf } from '../../services/timetable/semester';
 import { ChatMessage, callAi, chatEvent, chatMessages, failureRetryable, failureText, safetyNoteFor, transportMessage, userMessage } from '../../services/ai';
 import { TrustBar, toggleTrustBar, trustBarForChat } from '../../services/ai-trust';
@@ -68,6 +77,7 @@ import { loadPlan } from '../../services/goals/plan';
 import { SavedPlanView, savedPlanView } from '../../services/goals/saved';
 import { TimetableIntent, consumeTimetableIntent, openUiTab } from '../../ui/navigation';
 import { timetableShare } from '../../services/share';
+import { loadLiteMode } from '../../data/campus-directory';
 import {
   buildDemoTimetable,
   clearDemoTimetable,
@@ -403,6 +413,7 @@ function toSheet(course: Course, settings: TimetableSettings, week: number): She
 
 Page({
   data: {
+    liteMode: false,
     savedPlanPanel: savedPlanView(null, [], emptySettings(), '', false) as SavedPlanView,
     status: 'loading' as Status,
     demoMode: false,
@@ -470,6 +481,12 @@ Page({
     noticeRetried: false,
     noticeApplying: false,
     deleteDialog: null as { id: string; name: string } | null,
+    sheetNote: { absenceCount: 0, todos: [] } as CourseNoteRecord,
+    notePendingCount: 0,
+    noteDoneCount: 0,
+    noteInput: '',
+    noteDueDate: '',
+    noteError: '',
   },
   today: '',
   clockMinutes: 0,
@@ -497,6 +514,7 @@ Page({
     this.setData({ gridExpanded: expanded, gridUi });
   },
   onLoad(query: Query) {
+    this.setData({ liteMode: loadLiteMode() });
     const injectedToday = typeof query.today === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(query.today) ? query.today : '';
     this.fixedToday = injectedToday;
     this.today = injectedToday === '' ? localToday() : injectedToday;
@@ -522,7 +540,10 @@ Page({
   onShow() {
     this.today = this.fixedToday || localToday();
     this.clockMinutes = this.fixedClockMinutes ?? localMinutes();
-    this.setData({ savedPlanPanel: savedPlanView(loadPlan(), this.data.courses, this.data.settings, this.today, false, this.data.week) });
+    this.setData({
+      liteMode: loadLiteMode(),
+      savedPlanPanel: savedPlanView(loadPlan(), this.data.courses, this.data.settings, this.today, false, this.data.week),
+    });
     return this.load();
   },
   load() {
@@ -708,6 +729,15 @@ Page({
       grid: buildGrid([], 1),
       gridUi: presentWeekGrid(buildGrid([], 1)),
       view: { week: 1, weekLabel: '第 1 周', rows: [], days: [], total: 0 },
+      sheetOpen: false,
+      sheetCourse: null,
+      sheetMembers: [],
+      sheetNote: { absenceCount: 0, todos: [] },
+      notePendingCount: 0,
+      noteDoneCount: 0,
+      noteInput: '',
+      noteDueDate: '',
+      noteError: '',
       savedPlanPanel: savedPlanView(loadPlan(), [], empty, this.today || localToday(), false, 1),
     });
     wx.showToast({ title: '已清除演示课表', icon: 'none' });
@@ -845,17 +875,115 @@ Page({
     if (id === undefined || id === '') return;
     this.showSheet(id);
   },
+  updateSheetNote(change: () => CourseNoteRecord) {
+    try { this.setSheetNote(change()); this.setData({ noteError: '' }); }
+    catch { this.setData({ noteError: '随手记更新失败，请检查本机存储后重试' }); }
+  },
+  setSheetNote(note: CourseNoteRecord) {
+    const doneCount = note.todos.filter((item) => item.done).length;
+    this.setData({
+      sheetNote: note,
+      notePendingCount: note.todos.length - doneCount,
+      noteDoneCount: doneCount,
+    });
+  },
   showSheet(id: string) {
     const course = this.data.courses.find((item) => item.id === id);
     if (course === undefined) return;
+    const note: CourseNoteRecord = this.data.demoMode ? { absenceCount: 0, todos: [] } : loadCourseNote(id);
+    const doneCount = note.todos.filter((item) => item.done).length;
     this.setData({
       sheetOpen: true,
       sheetCourse: toSheet(course, this.data.settings, this.data.week),
       sheetMembers: this.membersOf(id),
+      sheetNote: note,
+      notePendingCount: note.todos.length - doneCount,
+      noteDoneCount: doneCount,
+      noteInput: '',
+      noteDueDate: '',
+      noteError: '',
     });
   },
   closeSheet() {
-    this.setData({ sheetOpen: false, sheetCourse: null, sheetMembers: [] });
+    this.setData({
+      sheetOpen: false,
+      sheetCourse: null,
+      sheetMembers: [],
+      sheetNote: { absenceCount: 0, todos: [] },
+      notePendingCount: 0,
+      noteDoneCount: 0,
+      noteInput: '',
+      noteDueDate: '',
+      noteError: '',
+    });
+  },
+  guardDemoNote(): boolean {
+    if (!this.data.demoMode) return false;
+    this.setData({ noteError: '演示课表仅作预览，随手记不会写入本机；导入或添加真实课表后可记录。' });
+    return true;
+  },
+  onNoteAbsenceMinus() {
+    const course = this.data.sheetCourse;
+    if (course === null || this.guardDemoNote()) return;
+    this.updateSheetNote(() => adjustCourseAbsence(course.id, -1));
+  },
+  onNoteAbsencePlus() {
+    const course = this.data.sheetCourse;
+    if (course === null || this.guardDemoNote()) return;
+    this.updateSheetNote(() => adjustCourseAbsence(course.id, 1));
+  },
+  onNoteAbsenceReset() {
+    const course = this.data.sheetCourse;
+    if (course === null || this.guardDemoNote() || this.data.sheetNote.absenceCount === 0) return;
+    const targetId = course.id;
+    wx.showModal({
+      title: '清零考勤记录',
+      content: `确定将「${course.name}」的本机缺勤/请假次数清零吗？`,
+      confirmText: '清零',
+      success: (res) => {
+        if (!res.confirm || this.data.demoMode) return;
+        if (this.data.sheetCourse === null || this.data.sheetCourse.id !== targetId) return;
+        this.updateSheetNote(() => resetCourseAbsence(targetId));
+      },
+    });
+  },
+  onNoteInput(event: InputEvent) {
+    const raw = event.detail === undefined ? '' : event.detail.value;
+    this.setData({ noteInput: typeof raw === 'string' ? raw.slice(0, 60) : '', noteError: '' });
+  },
+  onNoteDueChange(event: PickerEvent) {
+    const val = typeof event.detail.value === 'string' ? event.detail.value : '';
+    this.setData({ noteDueDate: val, noteError: '' });
+  },
+  onNoteClearDue() {
+    this.setData({ noteDueDate: '' });
+  },
+  onNoteAddTodo() {
+    const course = this.data.sheetCourse;
+    if (course === null || this.guardDemoNote()) return;
+    const res = addCourseTodo(course.id, this.data.noteInput, this.data.noteDueDate);
+    if (!res.ok) {
+      this.setData({ noteError: res.error });
+      return;
+    }
+    this.setSheetNote(res.note);
+    this.setData({
+      noteInput: '',
+      noteDueDate: '',
+      noteError: '',
+    });
+  },
+  onNoteToggleTodo(event: DatasetEvent) {
+    const course = this.data.sheetCourse;
+    const todoId = event.currentTarget.dataset.id;
+    if (course === null || typeof todoId !== 'string' || todoId === '' || this.guardDemoNote()) return;
+    this.updateSheetNote(() => toggleCourseTodo(course.id, todoId));
+  },
+  onNoteRemoveTodo(event: DatasetEvent) {
+    const course = this.data.sheetCourse;
+    const todoId = event.currentTarget.dataset.id;
+    if (course === null || typeof todoId !== 'string' || todoId === '' || this.guardDemoNote()) return;
+    this.updateSheetNote(() => removeCourseTodo(course.id, todoId));
   },
   membersOf(courseId: string): SheetMember[] {
     for (const column of this.data.grid.columns) {
@@ -900,7 +1028,7 @@ Page({
     return deleteCourse(dialog.id)
       .then(() => {
         wx.showToast({ title: '已删除', icon: 'success' });
-        this.setData({ sheetOpen: false, sheetCourse: null, sheetMembers: [] });
+        this.closeSheet();
         return this.load();
       })
       .catch((error) => wx.showToast({ title: messageOf(error), icon: 'none' }));
@@ -922,7 +1050,7 @@ Page({
         deleteCourse(id)
           .then(() => {
             wx.showToast({ title: '已删除', icon: 'success' });
-            this.setData({ sheetOpen: false, sheetCourse: null, sheetMembers: [] });
+            this.closeSheet();
             return this.load();
           })
           .catch((error) => wx.showToast({ title: messageOf(error), icon: 'none' }));

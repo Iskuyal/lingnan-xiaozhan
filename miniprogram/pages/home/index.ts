@@ -1,15 +1,18 @@
 import { loadGoals, nearestGoal } from '../../services/goals/index';
 import { loadPlan, planCheckInSummary } from '../../services/goals/plan';
 import { shanghaiToday } from '../../services/dates/index';
+import { isValidStartDate } from '../../services/timetable/semester';
 import { Course } from '../../services/timetable/types';
-import { TimetableSettings, emptySettings, loadSettings } from '../../services/timetable/settings';
+import { TimetableSettings, emptySettings, loadSettings, sectionTimeAt } from '../../services/timetable/settings';
 import { listCourses } from '../../services/timetable/index';
 import { TodayBrief, TimelineRow, buildTodayBrief } from '../../services/timetable/brief';
+import { sectionCountdownBadge } from '../../services/timetable/now';
 import { WEEKDAY_SHORT } from '../../services/timetable/view';
 import { openTimetable, openUiTab } from '../../ui/navigation';
 import { homeShare } from '../../services/share';
 import { TRIAGE_SCENARIOS, TriageTarget, classifyTriage, triageRouteUrl } from '../../services/triage';
 import { buildDemoTimetable, clearDemoTimetable, isDemoTimetableActive } from '../../services/timetable/demo';
+import { loadLiteMode } from '../../data/campus-directory';
 
 /** 只声明页面用到的事件字段，避免依赖 typings 内部结构。 */
 interface TapEvent {
@@ -36,6 +39,8 @@ interface HeroView {
   /** 课程行 key（`课程id:起始节`）；非课程状态为空串。点卡片时用它打开课程详情。 */
   key: string;
   label: string;
+  isRunning: boolean;
+  countdownText: string;
   timeRange: string;
   title: string;
   meta: string;
@@ -105,39 +110,39 @@ function localClockMinutes(): number {
   return now.getHours() * 60 + now.getMinutes();
 }
 
-/** 从行的 key（`课程id:起始节`）找出这节课的实际结束节次，用来算下课时刻。 */
-function endSectionOf(row: TimelineRow, courses: Course[]): number | null {
+/** 从行的 key（`课程id:起始节`）解析起止节次，供下课时刻与精确分钟倒计时共用。 */
+function sectionBoundsOf(row: TimelineRow, courses: Course[]): { start: number; end: number } | null {
   const [id, startText] = row.key.split(':');
   const start = Number(startText);
   const course = courses.find((item) => item.id === id);
-  if (course === undefined) return null;
+  if (course === undefined || !Number.isInteger(start) || start <= 0) return null;
   const ranges = course.sectionRanges.length > 0
     ? course.sectionRanges
     : [{ start: course.startSection, end: course.endSection }];
   const range = ranges.find((item) => item.start === start);
-  return range === undefined ? null : range.end;
+  return range === undefined ? null : { start: range.start, end: range.end };
 }
 
 /** 卡片上的「10:10 — 11:45」：任一端缺失就整段不显示，不给半截时刻。 */
 function heroTimeRange(row: TimelineRow, courses: Course[], settings: TimetableSettings): string {
-  const end = endSectionOf(row, courses);
-  if (row.timeText === '' || end === null) return '';
-  const raw = settings.sectionTimes[end - 1];
+  const bounds = sectionBoundsOf(row, courses);
+  if (row.timeText === '' || bounds === null) return '';
+  const raw = settings.sectionTimes[bounds.end - 1];
   if (raw === undefined || typeof raw.end !== 'string' || raw.end === '') return '';
   return `${row.timeText} — ${raw.end}`;
 }
 
 /** 今日卡片：先取「正在上」，再取「下一节」，都没有就按有无作息落到另外两种状态。 */
 function buildHero(options: {
-  state: LoadState; brief: TodayBrief; courses: Course[]; settings: TimetableSettings; hasTimes: boolean;
+  state: LoadState; brief: TodayBrief; courses: Course[]; settings: TimetableSettings; hasTimes: boolean; clockMinutes?: number;
 }): HeroView {
-  const { state, brief, courses, settings, hasTimes } = options;
+  const { state, brief, courses, settings, hasTimes, clockMinutes } = options;
   if (state === 'loading') {
-    return { mode: 'loading', key: '', label: '下一节课', timeRange: '', title: '正在读取今天的安排', meta: '', sectionText: '', footNote: '' };
+    return { mode: 'loading', key: '', label: '下一节课', isRunning: false, countdownText: '', timeRange: '', title: '正在读取今天的安排', meta: '', sectionText: '', footNote: '' };
   }
   if (state === 'error') {
     return {
-      mode: 'error', key: '', label: '今日课表', timeRange: '', title: '今天的课表暂时没读到',
+      mode: 'error', key: '', label: '今日课表', isRunning: false, countdownText: '', timeRange: '', title: '今天的课表暂时没读到',
       meta: '读取失败不等于今天没课，稍后返回首页会重新读取。', sectionText: '', footNote: '',
     };
   }
@@ -146,43 +151,74 @@ function buildHero(options: {
   const next = classes.find((row) => row.isNext);
   if (courses.length === 0) {
     return {
-      mode: 'empty', key: '', label: '新的一天', timeRange: '', title: '这里还没有课表',
+      mode: 'empty', key: '', label: '新的一天', isRunning: false, countdownText: '', timeRange: '', title: '这里还没有课表',
       meta: '导入后，就能按周看课程、查询和核对自己的安排。', sectionText: '', footNote: '',
     };
   }
   if (!brief.hasCourses) {
     return {
-      mode: 'class', key: '', label: '今天的安排', timeRange: '', title: '今天没有课',
+      mode: 'class', key: '', label: '今天的安排', isRunning: false, countdownText: '', timeRange: '', title: '今天没有课',
       meta: '已导入的课程仍在周课表里，可以查看其他日期。', sectionText: '', footNote: '',
     };
   }
-  if (!hasTimes) {
+  if (!hasTimes || classes.some(row => !heroTimeRange(row, courses, settings))) {
     return {
-      mode: 'unknown-times', key: '', label: '今天的安排', timeRange: '', title: '先按节次看',
-      meta: '先展示今天的课程，不判断哪节正在上；填好作息后这里会显示几点上课。', sectionText: '', footNote: '',
+      mode: 'unknown-times', key: '', label: '今天的安排', isRunning: false, countdownText: '', timeRange: '', title: '先按节次看',
+      meta: '先展示今天的课程，不判断哪节正在上；填好作息后这里会显示几点上课与精确倒计时。', sectionText: '', footNote: '',
     };
   }
   const row = current ?? next;
   if (row === undefined) {
     return {
-      mode: 'class', key: '', label: '今天的课', timeRange: '', title: '今天的课已经上完',
+      mode: 'class', key: '', label: '今天的课', isRunning: false, countdownText: '', timeRange: '', title: '今天的课已经上完',
       meta: '剩下的时间自己安排；明天的课照常在课表里。', sectionText: '', footNote: '',
     };
   }
+  const isRunning = current !== undefined;
+  const bounds = sectionBoundsOf(row, courses);
+  const countdownText = bounds !== null && typeof clockMinutes === 'number'
+    ? sectionCountdownBadge(isRunning ? 'current' : 'next', bounds.start, bounds.end, settings, clockMinutes)
+    : '';
   return {
     mode: 'class',
     key: row.key,
-    label: current === undefined ? '下一节课' : '正在上课',
+    label: isRunning ? '正在上课' : '下一节课',
+    isRunning,
+    countdownText,
     timeRange: heroTimeRange(row, courses, settings),
     title: row.title,
     meta: row.detail,
     sectionText: row.sectionText,
-    footNote: '时刻来自已填写的作息',
+    footNote: countdownText !== '' ? '时刻与倒计时来自已填写的作息' : '时刻来自已填写的作息',
   };
 }
 
+function hasCourseTimes(courses: Course[], settings: TimetableSettings): boolean {
+  return courses.length > 0 && courses.every(course => {
+    const ranges = course.sectionRanges.length ? course.sectionRanges : [{ start: course.startSection, end: course.endSection }];
+    return ranges.every(range => sectionTimeAt(settings, range.start) && sectionTimeAt(settings, range.end));
+  });
+}
+
+function groupTimeline(rows: TimelineRow[], expandedKeys: string[]) {
+  const groups = new Map<string, TimelineRow[]>();
+  for (const row of rows) {
+    const signature = row.kind === 'course' ? JSON.stringify([row.title, row.sectionText]) : row.key;
+    const group = groups.get(signature);
+    if (group) group.push(row);
+    else groups.set(signature, [row]);
+  }
+  return [...groups.values()].map(items => ({
+    ...items[0], items, count: items.length, expanded: expandedKeys.includes(items[0].key),
+  }));
+}
+
 Page({
+  expandedKeys: [] as string[],
   data: {
+    timeline: groupTimeline([], []),
+    setup: { hasStart: false, hasCourses: false, hasTimes: false },
+    liteMode: false,
     brief: emptyBrief(emptySettings(), '2026-01-01', 0),
     state: 'loading' as LoadState,
     demoMode: false,
@@ -212,11 +248,14 @@ Page({
   fixedToday: '',
   fixedClock: -1,
   triageBlurTimer: 0 as ReturnType<typeof setTimeout> | 0,
+  countdownTimer: 0 as ReturnType<typeof setInterval> | 0,
+  lastEffectiveCourses: [] as Course[],
+  lastEffectiveSettings: emptySettings() as TimetableSettings,
   onLoad(query: { today?: string; clock?: string } = {}) {
     this.fixedToday = typeof query.today === 'string' ? query.today : '';
     const clock = Number(query.clock);
     this.fixedClock = typeof query.clock === 'string' && Number.isFinite(clock) ? clock : -1;
-    this.setData({ dateTile: dateTileOf(this.todayText()) });
+    this.setData({ liteMode: loadLiteMode(), dateTile: dateTileOf(this.todayText()) });
     this.loadPlanStrip();
     this.loadUpcomingGoal();
     return this.loadToday();
@@ -226,9 +265,10 @@ Page({
    * 从目标日页返回就能看到倒计时更新，不用手动刷新。
    */
   onShow() {
-    this.setData({ dateTile: dateTileOf(this.todayText()) });
+    this.setData({ liteMode: loadLiteMode(), dateTile: dateTileOf(this.todayText()) });
     this.loadPlanStrip();
     this.loadUpcomingGoal();
+    this.startCountdownTimer();
     return this.loadToday();
   },
   todayText(): string {
@@ -258,12 +298,16 @@ Page({
           effectiveCourses = demo.courses;
           demoMode = true;
         }
+        this.lastEffectiveCourses = effectiveCourses;
+        this.lastEffectiveSettings = effectiveSettings;
         const brief = buildTodayBrief({ courses: effectiveCourses, settings: effectiveSettings, today, clockMinutes: clock, goals: loadGoals() });
         this.setData({
           brief,
+          timeline: groupTimeline(brief.rows, this.expandedKeys),
+          setup: { hasStart: isValidStartDate(effectiveSettings.startDate), hasCourses: effectiveCourses.length > 0, hasTimes: hasCourseTimes(effectiveCourses, effectiveSettings) },
           state: 'ready',
           demoMode,
-          hero: buildHero({ state: 'ready', brief, courses: effectiveCourses, settings: effectiveSettings, hasTimes: brief.hasTimes }),
+          hero: buildHero({ state: 'ready', brief, courses: effectiveCourses, settings: effectiveSettings, hasTimes: brief.hasTimes, clockMinutes: clock }),
           greetLine: brief.hasCourses && brief.hasTimes ? '把今天安排好。' : brief.hasCourses ? '先按节次看。' : '从自己的课表开始。',
         });
       })
@@ -347,11 +391,51 @@ Page({
       this.triageBlurTimer = 0;
     }
   },
+  startCountdownTimer() {
+    this.clearCountdownTimer();
+    if (this.fixedClock >= 0 || typeof setInterval !== 'function') return;
+    this.countdownTimer = setInterval(() => {
+      this.refreshHeroClock();
+    }, 60000);
+  },
+  clearCountdownTimer() {
+    if (this.countdownTimer) {
+      if (typeof clearInterval === 'function') clearInterval(this.countdownTimer);
+      this.countdownTimer = 0;
+    }
+  },
+  refreshHeroClock() {
+    if (this.data.state !== 'ready') return;
+    const today = this.todayText();
+    const clock = this.clockMinutes();
+    const brief = buildTodayBrief({
+      courses: this.lastEffectiveCourses,
+      settings: this.lastEffectiveSettings,
+      today,
+      clockMinutes: clock,
+      goals: loadGoals(),
+    });
+    this.setData({
+      dateTile: dateTileOf(today),
+      timeline: groupTimeline(brief.rows, this.expandedKeys),
+      brief,
+      hero: buildHero({
+        state: 'ready',
+        brief,
+        courses: this.lastEffectiveCourses,
+        settings: this.lastEffectiveSettings,
+        hasTimes: brief.hasTimes,
+        clockMinutes: clock,
+      }),
+    });
+  },
   onHide() {
     this.clearTriageBlurTimer();
+    this.clearCountdownTimer();
   },
   onUnload() {
     this.clearTriageBlurTimer();
+    this.clearCountdownTimer();
   },
   onTriageFocus() {
     this.clearTriageBlurTimer();
@@ -442,6 +526,21 @@ Page({
     return openUiTab('timetable').catch(() => {
       wx.showToast({ title: '课表页暂时打不开，稍后再试', icon: 'none' });
     });
+  },
+  onTimelineTap(event: TapEvent) {
+    const row = this.data.timeline.find(item => item.key === event.currentTarget.dataset.id);
+    if (row && row.count > 1) this.toggleGroup(event);
+    else this.openCourse(event);
+  },
+  toggleGroup(event: TapEvent) {
+    const key = event.currentTarget.dataset.id;
+    if (!key) return;
+    this.expandedKeys = this.expandedKeys.includes(key)
+      ? this.expandedKeys.filter((id: string) => id !== key) : [...this.expandedKeys, key];
+    this.setData({ timeline: groupTimeline(this.data.brief.rows, this.expandedKeys) });
+  },
+  manageCourses() {
+    wx.navigateTo({ url: '/pages/timetable/manage/index' });
   },
   openImport() {
     wx.navigateTo({ url: '/pages/timetable/import/index' });

@@ -325,6 +325,7 @@ test('课表工具箱页：队友口令比对、移除与本机绩点试算闭�
   ];
   page.setData({
     week: 14,
+    loading: false,
     gpaItems: tools.dedupeCoursesForGpa(page.courses),
     gpaSummary: tools.calculateGpaSummary(tools.dedupeCoursesForGpa(page.courses)),
   });
@@ -396,4 +397,13 @@ test('答辩页：自建提纲生成与主动保存复盘本独立运作，不�
   const campusWxml = fs.readFileSync(path.resolve('miniprogram/pages/campus/index.wxml'), 'utf8');
   assert.ok(campusWxml.includes('id="timetable-tools-entry"'));
   assert.ok(campusWxml.includes('data-route="/pages/timetable/tools/index"'));
+});
+
+test('约空档拒绝截断长编码或从多条邀请中擅自选取一条', () => {
+  const { decodeSlotCode } = loadModule('dist/services/timetable/tools.js');
+  const code = 'LN-W14-00000001';
+  for (const raw of [code + 'F', code + 'Z', code + '，LN-W14-00000002', 'LN-W14-xxx ' + code]) {
+    assert.equal(decodeSlotCode(raw).ok, false, raw);
+  }
+  assert.equal(decodeSlotCode('同学发来' + code.toLowerCase() + '一起自习').code, code);
 });

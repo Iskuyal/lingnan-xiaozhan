@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 · 课程详情本机随手记与考勤</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">设计稿 03 · 课表详情底抽屉 · 本机作业 DDL 与考勤计数 · 待评审</div>
+  <div class="screen plain-bg">
+    <div class="tsb-sheet-stage">
+      <div class="tsb-sheet">
+        <div class="tsb-sheet-handle"></div>
+
+        <div>
+          <div class="t-card-h" style="color: var(--lg-text);">使用 JSP 开发 Web 应用系统</div>
+          <div class="t-foot" style="color: var(--lg-text-2); margin-top: 2px;">周三 12月17日 · 第 3–4 节 · 10:10 – 11:45</div>
+        </div>
+
+        <div class="tsb-sub-card">
+          <div class="tsb-row-between">
+            <span class="t-foot" style="color: var(--lg-text-2);">地点</span>
+            <span class="t-label">博雅楼 B602 · 清远校区</span>
+          </div>
+          <div class="tsb-row-between">
+            <span class="t-foot" style="color: var(--lg-text-2);">教师 / 周次</span>
+            <span class="t-label-reg">林老师 · 第 2–17 周</span>
+          </div>
+        </div>
+
+        <div class="tsb-sub-card">
+          <div class="tsb-row-between">
+            <span class="t-nav">本课随手记</span>
+            <span class="tsb-tag tsb-tag-neutral">仅存本机</span>
+          </div>
+
+          <div class="tsb-row-between" style="padding: 4px 0;">
+            <div>
+              <div class="t-label">缺勤 / 请假记录</div>
+              <div class="t-foot" style="color: var(--lg-text-2);">仅自己可见，不改动云端课表</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div class="tsb-stepper">
+                <span class="tsb-step-btn">−</span>
+                <span class="tsb-step-val num">1 次</span>
+                <span class="tsb-step-btn">+</span>
+              </div>
+              <span class="t-foot-b" style="color: var(--lg-brand);">清零</span>
+            </div>
+          </div>
+
+          <div class="tsb-input-stack">
+            <div class="tsb-input-row">
+              <div class="tsb-input placeholder">记一条作业或实验器材…</div>
+              <div class="tsb-btn-sm">添加</div>
+            </div>
+            <div class="tsb-row-between">
+              <span class="t-foot" style="color: var(--lg-text-2);">截止日期（选填）：<strong class="num" style="color: var(--lg-text);">2026-12-20 ▾</strong></span>
+              <span class="t-foot" style="color: var(--lg-text-2);">未完成 1 · 已完成 1</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="tsb-todo-row">
+              <div class="tsb-checkbox"></div>
+              <div class="tsb-todo-main">
+                <div class="tsb-todo-title">提交实验四 Servlet 报告并带 U 盘</div>
+                <div style="margin-top: 3px;"><span class="tsb-tag tsb-tag-brand num">12-20 截止</span></div>
+              </div>
+              <span class="t-label" style="color: var(--lg-text-2); padding: 0 4px;">×</span>
+            </div>
+            <div class="tsb-todo-row">
+              <div class="tsb-checkbox done">✓</div>
+              <div class="tsb-todo-main">
+                <div class="tsb-todo-title done">预习第 6 章数据库连接池讲义</div>
+              </div>
+              <span class="t-label" style="color: var(--lg-text-2); padding: 0 4px;">×</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center;">
+          <div class="tsb-btn-secondary" style="height: 40px;">编辑这门课</div>
+          <div class="tsb-btn-sm" style="color: var(--lg-brand);">删除</div>
+          <span class="t-label" style="color: var(--lg-text-2); padding: 0 6px;">关闭</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

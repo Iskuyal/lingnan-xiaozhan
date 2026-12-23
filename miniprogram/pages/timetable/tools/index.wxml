@@ -1,14 +1,18 @@
-<view class="u2-page tt-page">
+<view class="u2-page tt-page {{liteMode ? 'u2-lite' : ''}}">
   <view class="tt-seg">
-    <view id="tt-tab-slots" class="tt-seg-item {{activeTab === 'slots' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="slots" bindtap="onTabTap">共同空档约自习</view>
-    <view id="tt-tab-gpa" class="tt-seg-item {{activeTab === 'gpa' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="gpa" bindtap="onTabTap">学分与绩点试算</view>
+    <view id="tt-tab-slots" class="tt-seg-item {{activeTab === 'slots' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="slots" bindtap="onTabTap">约空档</view>
+    <view id="tt-tab-gpa" class="tt-seg-item {{activeTab === 'gpa' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="gpa" bindtap="onTabTap">算绩点</view>
+    <view id="tt-tab-ics" class="tt-seg-item {{activeTab === 'ics' ? 'tt-seg-on' : ''}}" hover-class="pressed" data-tab="ics" bindtap="onTabTap">导出日历</view>
   </view>
 
   <view wx:if="{{demoMode}}" class="tt-warn-note tt-gap">当前使用本机示例课表进行试算，不写入云端；导入真实课表后自动切换。</view>
-  <view wx:if="{{loadNote !== ''}}" class="u2-notice u2-notice-info tt-gap">{{loadNote}}</view>
+  <view wx:if="{{loadNote !== ''}}" class="u2-notice u2-notice-info tt-gap">{{loadNote}}<button class="u2-btn u2-btn-secondary" bindtap="refreshSourceData">重新读取</button></view>
 
-  <!-- 共同空档约自习 -->
-  <block wx:if="{{activeTab === 'slots'}}">
+  <!-- 约空档：支持最多 8 人小组聚合与热力标注 -->
+  <block wx:if="{{activeTab !== 'gpa' && (loading || loadNote !== '')}}">
+    <view wx:if="{{loading}}" class="u2-card">正在读取课表…</view>
+  </block>
+  <block wx:elif="{{activeTab === 'slots'}}">
     <view class="u2-card tt-card">
       <view class="tt-row-between">
         <view class="u2-card-title">我的第 {{week}} 周空档口令</view>
@@ -30,17 +34,29 @@
     </view>
 
     <view class="u2-card tt-card">
-      <view class="u2-card-title">粘贴队友口令，秒算共同空档</view>
+      <view class="tt-row-between">
+        <view class="u2-card-title">粘贴队友口令（最多 {{maxPeers}} 人）</view>
+        <view class="u2-xs u2-muted u2-num">{{peers.length + 1}} / {{maxPeers}} 人</view>
+      </view>
       <view class="tt-input-row">
+        <input
+          id="tt-peer-alias"
+          class="tt-input tt-alias-input"
+          value="{{peerAlias}}"
+          maxlength="8"
+          cursor-spacing="24"
+          placeholder="备注(选填)"
+          bindinput="onPeerAliasInput"
+        />
         <input
           id="tt-peer-input"
           class="tt-input"
           value="{{peerInput}}"
           cursor-spacing="24"
-          placeholder="粘贴同学的 LN-W14-... 口令"
+          placeholder="粘贴 LN-W14-... 口令"
           bindinput="onPeerInput"
         />
-        <button id="tt-add-peer" class="tt-add-btn" hover-class="pressed" bindtap="onAddPeer">加入比对</button>
+        <button id="tt-add-peer" class="tt-add-btn" hover-class="pressed" bindtap="onAddPeer">加入</button>
       </view>
       <view wx:if="{{peerError !== ''}}" class="tt-err">{{peerError}}</view>
 
@@ -53,12 +69,19 @@
           hover-class="pressed"
           data-id="{{item.id}}"
           bindtap="onRemovePeer"
-        >{{item.label}} ×</view>
+        >{{item.label}} · 第{{item.week}}周{{item.week === week ? '' : ' · 待更新'}} ×</view>
       </view>
 
+      <view wx:if="{{pendingPeers > 0}}" class="u2-notice tt-err">{{pendingPeers}} 位队友的周次不同，未计入本周空档。请更新口令或切换周次。</view>
       <view class="tt-row-between tt-grid-head">
-        <view class="u2-card-title">{{participantCount}} 人共同空闲时段</view>
-        <view class="u2-tag tt-tag-ok">共 {{grid.freeCount}} 个空档</view>
+        <view class="u2-card-title">{{participantCount}} 人空闲热力</view>
+        <view class="u2-tag tt-tag-ok u2-num">全员空 {{grid.freeCount}} 节</view>
+      </view>
+
+      <view wx:if="{{participantCount >= 3}}" class="tt-legend">
+        <view class="tt-legend-item"><view class="tt-swatch tt-swatch-free"></view><text>全员空</text></view>
+        <view wx:if="{{grid.bestPartialCount > 0}}" class="tt-legend-item"><view class="tt-swatch tt-swatch-best"></view><text class="u2-num">最多人空（{{grid.bestPartialCount}}/{{participantCount}}）</text></view>
+        <view class="tt-legend-item"><view class="tt-swatch tt-swatch-busy"></view><text>部分空闲</text></view>
       </view>
 
       <view class="tt-grid-header">
@@ -72,19 +95,22 @@
           wx:for="{{item.cells}}"
           wx:for-item="cell"
           wx:key="weekday"
-          class="tt-cell {{cell.free ? 'tt-cell-free' : 'tt-cell-busy'}}"
-        >{{cell.free ? '共闲' : '有课'}}</view>
+          class="tt-cell u2-num {{cell.free ? 'tt-cell-free' : (cell.bestPartial ? 'tt-cell-best' : 'tt-cell-busy')}}"
+        >{{cell.free ? (participantCount > 1 ? '全员空' : '空闲') : (cell.bestPartial ? (cell.freeCount + '/' + cell.totalCount + '空') : (participantCount > 1 ? (cell.freeCount + '/' + cell.totalCount) : '有课'))}}</view>
       </view>
 
+      <view wx:if="{{grid.freeCount === 0 && grid.bestPartialCount > 0}}" id="tt-partial-hint" class="tt-warm-note tt-gap">
+        暂无全员共同空档，已标出最多人空闲（{{grid.bestPartialCount}}/{{participantCount}} 人有空）：{{grid.bestPartialSuggestions[0]}} 等时段。
+      </view>
       <view wx:if="{{weekendNote !== ''}}" class="tt-warn-note tt-gap">{{weekendNote}}</view>
 
       <button id="tt-open-focus" class="tt-focus-btn tt-btn" hover-class="pressed" bindtap="openFocusWithSlot">带首个共同空档去专注计时</button>
-      <button id="tt-copy-invite" class="u2-btn u2-btn-secondary tt-btn" hover-class="pressed" bindtap="onCopyInvite">一键复制约自习时间建议</button>
+      <button id="tt-copy-invite" class="u2-btn u2-btn-secondary tt-btn" hover-class="pressed" bindtap="onCopyInvite">复制本周约时间建议</button>
     </view>
   </block>
 
-  <!-- 学分与绩点试算 -->
-  <block wx:else>
+  <!-- 算绩点 + 目标均绩反推 -->
+  <block wx:elif="{{activeTab === 'gpa'}}">
     <view class="tt-gpa-hero">
       <view>
         <view class="tt-gpa-kicker">本机参考加权绩点（5.0 制）</view>
@@ -92,6 +118,45 @@
         <view class="tt-gpa-sub">已填 {{gpaSummary.filledCount}} 门 · 计入 {{gpaSummary.countedCredits}} / {{gpaSummary.totalCredits}} 学分</view>
       </view>
       <view wx:if="{{gpaSummary.weightedAverageText !== ''}}" class="tt-gpa-pill">{{gpaSummary.weightedAverageText}}</view>
+    </view>
+
+    <view class="u2-card tt-card">
+      <view class="tt-row-between">
+        <view class="u2-card-title">目标均绩反推</view>
+        <view class="u2-xs u2-muted u2-num">已计 {{gpaSummary.countedCredits}} 学分</view>
+      </view>
+      <view class="tt-two-col">
+        <view>
+          <view class="tt-field-label">目标均绩（5.0制）</view>
+          <input
+            id="tt-target-gpa"
+            class="tt-input u2-num"
+            type="digit"
+            maxlength="5"
+            cursor-spacing="24"
+            value="{{targetGpaInput}}"
+            placeholder="如 3.80"
+            bindinput="onTargetGpaInput"
+          />
+        </view>
+        <view>
+          <view class="tt-field-label">剩余未出分学分</view>
+          <input
+            id="tt-remaining-credits"
+            class="tt-input u2-num"
+            type="digit"
+            maxlength="6"
+            cursor-spacing="24"
+            value="{{remainingCreditsInput}}"
+            placeholder="自动读取待填"
+            bindinput="onRemainingCreditsInput"
+          />
+        </view>
+      </view>
+      <view
+        id="tt-target-plan"
+        class="tt-plan-box tt-plan-{{targetGpaPlan.kind}}"
+      >{{targetGpaPlan.summary}}</view>
     </view>
 
     <view class="u2-card tt-card">
@@ -135,5 +200,48 @@
     </view>
 
     <view class="u2-sm u2-muted tt-foot">按常见分段参考口径本机试算，不代表学校教务正式绩点口径；成绩仅保留在本页内存，不上传云端。</view>
+  </block>
+
+  <!-- 导出日历（.ics） -->
+  <block wx:else>
+    <view class="u2-card tt-card">
+      <view class="tt-row-between">
+        <view class="u2-card-title">导出课表到手机日历</view>
+        <view class="u2-tag tt-tag-ok">.ics 标准格式</view>
+      </view>
+      <view class="u2-xs u2-muted tt-ics-desc">导入 iPhone / 安卓系统日历后即可解锁锁屏与手表上课提醒，纯本机生成、零云端上传。</view>
+
+      <view class="tt-check-list">
+        <view class="tt-check-row" hover-class="pressed" bindtap="openSettings">
+          <text class="tt-check-label">开学日（第 1 周周一）</text>
+          <text class="u2-tag {{icsPreview.hasStartDate ? 'tt-tag-ok' : 'tt-tag-brand'}} u2-num">{{icsPreview.hasStartDate ? (icsPreview.startDateLabel + ' ✓') : '去设置 ›'}}</text>
+        </view>
+        <view class="tt-check-row" hover-class="pressed" bindtap="openSettings">
+          <text class="tt-check-label">节次作息时刻</text>
+          <text class="u2-tag {{icsPreview.timedSectionCount > 0 ? 'tt-tag-ok' : 'tt-tag-warm'}} u2-num">{{icsPreview.timedSectionCount > 0 ? ('已填 ' + icsPreview.timedSectionCount + ' 节 ✓') : '未填 · 导出全天日程 ›'}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{icsPreview.hasStartDate && (icsPreview.timedSectionCount === 0 || icsPreview.allDayEventCount > 0)}}" class="tt-warm-note tt-gap">
+        {{icsPreview.timedSectionCount === 0 ? '未填写作息时刻时绝不编造校方时间；当前将导出为全天日程。先去「课表设置」填入自用时刻可解锁精确分钟提醒。' : '部分课程所在节次尚未填写作息时刻，绝不编造校方时间，将按全天日程导出；去「课表设置」补齐对应节次可解锁精确分钟提醒。'}}
+      </view>
+
+      <view class="tt-row-between tt-gap">
+        <text class="tt-scope-label">导出范围</text>
+        <view class="tt-scope-seg">
+          <view id="tt-ics-scope-week" class="tt-scope-btn {{icsScope === 'week' ? 'on' : ''}}" data-scope="week" bindtap="onIcsScopeTap">仅第 {{week}} 周</view>
+          <view id="tt-ics-scope-semester" class="tt-scope-btn {{icsScope === 'semester' ? 'on' : ''}}" data-scope="semester" bindtap="onIcsScopeTap">整学期</view>
+        </view>
+      </view>
+
+      <view wx:if="{{icsPreview.ok}}" id="tt-ics-summary" class="tt-plan-box tt-plan-achievable u2-num">
+        预计生成 {{icsPreview.eventCount}} 条日程（{{icsPreview.timedEventCount > 0 ? (icsPreview.timedEventCount + ' 条精确时段') : ''}}{{icsPreview.timedEventCount > 0 && icsPreview.allDayEventCount > 0 ? '、' : ''}}{{icsPreview.allDayEventCount > 0 ? (icsPreview.allDayEventCount + ' 条全天') : ''}}）{{icsPreview.skippedCourses > 0 ? ('；已跳过 ' + icsPreview.skippedCourses + ' 门无周次课程') : ''}}。
+      </view>
+      <view wx:else id="tt-ics-blocked" class="tt-plan-box tt-plan-unreachable">{{icsPreview.message}}</view>
+
+      <button id="tt-ics-share" class="u2-btn u2-btn-primary tt-btn" hover-class="{{!icsPreview.ok ? 'none' : 'pressed'}}" disabled="{{!icsPreview.ok}}" bindtap="onShareIcsFile">生成并分享 .ics 日历文件</button>
+      <button id="tt-ics-copy" class="u2-btn u2-btn-secondary tt-btn" hover-class="{{!icsPreview.ok ? 'none' : 'pressed'}}" disabled="{{!icsPreview.ok}}" bindtap="onCopyIcsText">复制 .ics 文本兜底</button>
+      <view class="u2-xs u2-muted tt-ics-desc">使用提示：点击分享发给「文件传输助手」或自己，在聊天中点开 .ics 文件 → 选择用系统日历打开即可。</view>
+    </view>
   </block>
 </view>

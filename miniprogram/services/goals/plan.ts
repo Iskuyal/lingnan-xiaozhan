@@ -1011,6 +1011,20 @@ export function normalizePlan(raw: unknown): StudyPlan | null {
   return normalized;
 }
 
+
+/** 同一计划合并双方已完成的打卡。旧备份没有取消时间，不能据此删除另一端的打卡。 */
+export function mergeSavedPlans(local: StudyPlan, incoming: StudyPlan): StudyPlan {
+  if (local.createdAt !== incoming.createdAt) return local.createdAt > incoming.createdAt ? local : incoming;
+  if (local.goalId !== incoming.goalId || local.goalName !== incoming.goalName ||
+      local.goalDate !== incoming.goalDate || local.today !== incoming.today ||
+      JSON.stringify(local.blocks) !== JSON.stringify(incoming.blocks)) return local;
+  const checkIns = { ...local.checkIns };
+  for (const [id, time] of Object.entries(incoming.checkIns ?? {})) {
+    checkIns[id] = Math.max(checkIns[id] ?? 0, time);
+  }
+  return Object.keys(checkIns).length ? { ...local, checkIns } : local;
+}
+
 /** 读取本机计划。**不会有第二条**（同时只保留最近排的一次），读到坏数据只丢这一条并返回 null。 */
 export function loadPlan(): StudyPlan | null {
   if (!storageAvailable()) return null;

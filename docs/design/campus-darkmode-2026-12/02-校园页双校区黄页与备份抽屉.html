@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>02 校园页双校区黄页与备份抽屉</title>
+  <link rel="stylesheet" href="./_mockup.css" />
+</head>
+<body>
+  <div class="draft-bar">待评审设计图 · 02 校园页双校区切换、黄页与本机备份抽屉 · 390px</div>
+
+  <div class="state-sep dark"><span>A · 校园页（深色模式）</span><small>双校区切换 + 黄页 + 偏好与备份</small></div>
+  <section class="screen theme-dark atmosphere">
+    <div class="nav-bar">
+      <div>
+        <div class="nav-title">校园</div>
+        <div class="nav-sub">广东岭南职业技术学院 · 公开资料与工具</div>
+      </div>
+    </div>
+
+    <div class="seg">
+      <div class="seg-item on">广州校区</div>
+      <div class="seg-item">清远校区</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="tile"><div class="tile-ic">部</div><div class="tile-t">学生部门</div><div class="tile-s">组织介绍与问答</div></div>
+      <div class="tile"><div class="tile-ic">历</div><div class="tile-t">校历与考试</div><div class="tile-s">官方日期与考证</div></div>
+      <div class="tile"><div class="tile-ic neutral">物</div><div class="tile-t">失物招领</div><div class="tile-s">受控入口可见态</div></div>
+      <div class="tile"><div class="tile-ic neutral">算</div><div class="tile-t">课表工具箱</div><div class="tile-s">空档与绩点试算</div></div>
+    </div>
+
+    <div class="sec-head">
+      <div class="sec-title">校园常用服务 · 广州</div>
+      <div class="sec-note">已核实 7 条</div>
+    </div>
+
+    <div class="list">
+      <div class="dir-card">
+        <div class="dir-top">
+          <div class="row-title">广州校区办公室</div>
+          <span class="tag tag-brand">广州校区</span>
+        </div>
+        <div class="dir-val">020-22305733</div>
+        <div class="dir-meta">广州天河东圃大观中路492号（邮编 510663）</div>
+        <div class="dir-meta">办公时间：以学校最新通知为准</div>
+        <div class="dir-actions">
+          <span class="btn btn-sm btn-primary">拨号确认</span>
+          <span class="btn btn-sm btn-neutral">复制地址</span>
+          <span class="btn btn-sm btn-glass">收起来源</span>
+        </div>
+        <div class="dir-source">来源：学校官网 · 联系我们（https://lnc.edu.cn/xyjj/lxwm）· 核查于 2026-12-17</div>
+      </div>
+      <div class="row">
+        <div class="row-main">
+          <div class="row-title">招生咨询热线（广州）</div>
+          <div class="row-sub">020-22305555 · 点击展开来源与拨号</div>
+        </div>
+        <span class="chev">›</span>
+      </div>
+      <div class="row">
+        <div class="row-main">
+          <div class="row-title">岭南图书馆官网</div>
+          <div class="row-sub">两校区通用 · 开馆时间以学校最新通知为准</div>
+        </div>
+        <span class="tag">待核实</span>
+      </div>
+    </div>
+    <div class="foot-note">校车班次、医务室、食堂与宿管值班时间暂未在官网公开页核实，以学校最新通知为准，不收录未核实号码。</div>
+
+    <div class="sec-head">
+      <div class="sec-title">本机偏好与数据</div>
+      <div class="sec-note">0 云端上传</div>
+    </div>
+    <div class="list">
+      <div class="row">
+        <div class="row-main">
+          <div class="row-title">省电流畅模式</div>
+          <div class="row-sub">关闭毛玻璃模糊与减弱动效（仅存本机）</div>
+        </div>
+        <div class="switch-track"><div class="switch-thumb"></div></div>
+      </div>
+      <div class="row">
+        <div class="row-main">
+          <div class="row-title">本机数据备份与迁移</div>
+          <div class="row-sub">导出或粘贴恢复目标日、计划、专注、答辩与考场卡</div>
+        </div>
+        <span class="chev">›</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="state-sep"><span>B · 本机数据备份与恢复抽屉</span><small>先预览校验，失败原子回滚</small></div>
+  <section class="screen">
+    <div class="sheet-backdrop">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="dir-top">
+          <div>
+            <div class="card-title">本机数据备份与迁移</div>
+            <div class="card-sub">不含云端课表，不上传任何服务器</div>
+          </div>
+          <span class="tag tag-ok">schema v1</span>
+        </div>
+
+        <div class="stat-3">
+          <div class="stat-cell"><div class="stat-num">4</div><div class="stat-cap">目标日</div></div>
+          <div class="stat-cell"><div class="stat-num">12</div><div class="stat-cap">专注记录</div></div>
+          <div class="stat-cell"><div class="stat-num">3</div><div class="stat-cap">考场卡</div></div>
+        </div>
+        <div class="card-sub" style="margin-top:-4px;">另含：学习计划 1 份 · 答辩复盘 2 条 · 偏好 2 项</div>
+
+        <div class="btn btn-primary">生成并一键复制备份文本</div>
+
+        <div class="card-sub">换机恢复：粘贴备份 JSON 后先校验预览</div>
+        <div class="textarea-box">{"schemaVersion":1,"exportedAt":"2026-12-17T11:30:00Z","checksum":"fnv1a-...","data":{...}}</div>
+
+        <div class="seg">
+          <div class="seg-item on">合并导入</div>
+          <div class="seg-item">覆盖本机</div>
+        </div>
+
+        <div class="btn-row">
+          <div class="btn btn-neutral">校验预览</div>
+          <div class="btn btn-glass">确认恢复</div>
+        </div>
+        <div class="foot-note">校验通过才允许写入；若任一键写入失败，自动回滚至导入前快照，不损坏原有本机数据。</div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

@@ -1,10 +1,23 @@
-<view class="u2-page">
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
   <view class="campus-head">
     <view class="u2-h1">校园</view>
     <view class="u2-lead">{{school.name}} · 公开资料与工具</view>
   </view>
 
-  <!-- 2×2 均质工具矩阵：全部纯白表面，移除无语义金框与占位学校名片 -->
+  <!-- 广清双校区切换条（纯本机记忆，按校区过滤下方公开服务黄页） -->
+  <view id="campus-switcher" class="lg-seg campus-switcher" role="radiogroup" aria-label="切换校区">
+    <view
+      wx:for="{{campusOptions}}"
+      wx:key="id"
+      id="campus-opt-{{item.id}}"
+      class="lg-seg-item {{campus === item.id ? 'on' : ''}}"
+      hover-class="pressed"
+      data-campus="{{item.id}}"
+      bindtap="onPickCampus"
+    >{{item.label}}</view>
+  </view>
+
+  <!-- 2×2 均质工具矩阵：全部素白/深灰实体表面 -->
   <view class="campus-tools">
     <view id="departments-entry" class="campus-tile" hover-class="pressed" data-route="/pages/departments/index" bindtap="openRoute" aria-label="学生部门">
       <view class="campus-tile-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-dept.svg" /></view>
@@ -14,7 +27,7 @@
     <view id="calendar-entry" class="campus-tile" hover-class="pressed" data-route="/pages/calendar/index" bindtap="openRoute" aria-label="校历与考试">
       <view class="campus-tile-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-calendar.svg" /></view>
       <view class="campus-tile-title">校历与考试</view>
-      <view class="campus-tile-sub">官方日期一键加目标</view>
+      <view class="campus-tile-sub">官方日期与考证模板</view>
     </view>
     <!-- 受控第三卡片：未获授权时不渲染、不留占位 -->
     <view
@@ -36,6 +49,64 @@
       <view class="campus-tile-sub">共同空档与绩点试算</view>
     </view>
   </view>
+
+  <view class="u2-section">
+    <view class="u2-section-title">校园常用服务 · {{campusShort}}</view>
+    <view class="u2-section-note">{{directory.length}} 条</view>
+  </view>
+  <view id="campus-directory" class="u2-list">
+    <view wx:for="{{directory}}" wx:key="id" class="campus-dir-item">
+      <view
+        id="dir-row-{{item.id}}"
+        class="u2-row campus-dir-head"
+        hover-class="pressed"
+        data-id="{{item.id}}"
+        bindtap="onToggleDirItem"
+      >
+        <view class="u2-row-main">
+          <view class="u2-row-title">{{item.name}}</view>
+          <view class="u2-row-sub u2-num">{{item.phone !== '' ? (item.phone + ' · ' + item.campusLabel) : (item.campusLabel + ' · ' + item.hours)}}</view>
+        </view>
+        <view class="u2-tag {{item.status === 'verified' ? 'u2-tag-red' : ''}} campus-dir-tag">{{item.statusLabel}}</view>
+        <text class="u2-chev">{{expandedDirId === item.id ? '⌄' : '›'}}</text>
+      </view>
+      <view wx:if="{{expandedDirId === item.id}}" id="dir-detail-{{item.id}}" class="campus-dir-detail">
+        <view wx:if="{{item.phone !== ''}}" class="campus-dir-line u2-num">电话：{{item.phone}}</view>
+        <view wx:if="{{item.email !== ''}}" class="campus-dir-line">邮箱：{{item.email}}</view>
+        <view class="campus-dir-line">地点：{{item.address}}</view>
+        <view class="campus-dir-line">时间：{{item.hours}}</view>
+        <view wx:if="{{item.note !== ''}}" class="campus-dir-line campus-dir-note">{{item.note}}</view>
+        <view class="campus-dir-actions">
+          <button
+            wx:if="{{item.phone !== ''}}"
+            class="u2-btn u2-btn-primary u2-btn-sm campus-dir-btn"
+            hover-class="pressed"
+            data-phone="{{item.phone}}"
+            data-name="{{item.name}}"
+            bindtap="onCallPhone"
+          >拨号确认</button>
+          <button
+            wx:if="{{item.phone !== ''}}"
+            class="u2-btn u2-btn-secondary u2-btn-sm campus-dir-btn"
+            hover-class="pressed"
+            data-text="{{item.phone}}"
+            data-label="电话号码"
+            bindtap="onCopyText"
+          >复制电话</button>
+          <button
+            class="u2-btn u2-btn-secondary u2-btn-sm campus-dir-btn"
+            hover-class="pressed"
+            data-text="{{item.sourceUrl}}"
+            data-label="来源链接"
+            bindtap="onCopyText"
+          >复制链接</button>
+        </view>
+        <view class="campus-dir-src">来源：{{item.sourceLabel}} · 核查于 {{item.verifiedAt}}</view>
+        <view class="campus-dir-url">{{item.sourceUrl}}</view>
+      </view>
+    </view>
+  </view>
+  <view class="campus-dir-foot">校车班次、医务室、食堂与宿管值班时间暂未在官网公开页核实，以学校最新通知为准，不收录未核实号码。</view>
 
   <view class="u2-section">
     <view class="u2-section-title">校园资讯</view>
@@ -67,6 +138,29 @@
       <view class="u2-row-main">
         <view class="u2-row-title">{{item.title}}</view>
         <view class="u2-row-sub u2-num">{{item.date === '' ? '日期待核实' : item.date}}</view>
+      </view>
+      <text class="u2-chev">›</text>
+    </view>
+  </view>
+
+  <view class="u2-section">
+    <view class="u2-section-title">本机偏好与数据</view>
+    <view class="u2-section-note">仅存本机</view>
+  </view>
+  <view id="campus-prefs" class="u2-list">
+    <view class="u2-row" hover-class="pressed" bindtap="onToggleLiteMode">
+      <view class="u2-row-main">
+        <view class="u2-row-title">省电流畅模式</view>
+        <view class="u2-row-sub">关闭毛玻璃模糊与减弱动效，适配中低端安卓机</view>
+      </view>
+      <view id="lite-mode-switch" class="campus-switch {{liteMode ? 'is-on' : ''}}" role="switch" aria-checked="{{liteMode}}">
+        <view class="campus-switch-thumb"></view>
+      </view>
+    </view>
+    <view id="backup-entry" class="u2-row" hover-class="pressed" bindtap="onOpenBackup" aria-label="本机数据备份与迁移">
+      <view class="u2-row-main">
+        <view class="u2-row-title">本机数据备份与迁移</view>
+        <view class="u2-row-sub">导出或粘贴恢复目标日、计划、专注、答辩、考场卡与随手记</view>
       </view>
       <text class="u2-chev">›</text>
     </view>
@@ -104,5 +198,77 @@
   <view class="u2-source">
     <view class="u2-source-line">资讯来源：{{sourceLabel}}<text wx:if="{{syncedAtText !== ''}}"> · 最近写入 {{syncedAtText}}</text>。</view>
     <view class="u2-source-line">内容由官网定期同步，详情页可复制原文链接核对。学生参赛作品，非学校官方应用。</view>
+  </view>
+
+  <!-- 本机数据备份与换机恢复抽屉 -->
+  <view wx:if="{{backupOpen}}" id="backup-sheet-mask" class="lg-sheet-mask" catchtap="onCloseBackup">
+    <view class="lg-sheet" role="dialog" aria-label="本机数据备份与迁移" catchtap="stopBackupTap">
+      <view class="lg-sheet-handle"></view>
+      <view class="campus-sheet-head">
+        <view class="u2-card-title">本机数据备份与迁移</view>
+        <view class="u2-text-link campus-sec-link" hover-class="pressed" bindtap="onCloseBackup">关闭</view>
+      </view>
+      <view class="campus-sheet-sub">不含云端课表，不上传任何服务器，仅导出本机白名单键。</view>
+
+      <view class="campus-stat-3">
+        <view class="campus-stat-cell">
+          <view class="campus-stat-num u2-num">{{backupStats.goals}}</view>
+          <view class="campus-stat-cap">目标日</view>
+        </view>
+        <view class="campus-stat-cell">
+          <view class="campus-stat-num u2-num">{{backupStats.focusSessions}}</view>
+          <view class="campus-stat-cap">专注记录</view>
+        </view>
+        <view class="campus-stat-cell">
+          <view class="campus-stat-num u2-num">{{backupStats.examCards}}</view>
+          <view class="campus-stat-cap">考场卡</view>
+        </view>
+      </view>
+      <view class="campus-sheet-sub u2-num">另含：学习计划 {{backupStats.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupStats.defenseHistory}} 条 · 课程随手记 {{backupStats.courseNotes}} 门 · 偏好 {{backupStats.prefsCount}} 项</view>
+
+      <block wx:if="{{canRetryRollback}}">
+        <view class="u2-notice u2-notice-error">{{backupError}}</view>
+        <button id="backup-retry" class="u2-btn u2-btn-primary" bindtap="onRetryRollback">重试还原原数据</button>
+      </block>
+      <block wx:else>
+      <button id="backup-export-btn" class="u2-btn u2-btn-primary campus-sheet-full" hover-class="pressed" bindtap="onExportBackup">生成并一键复制备份文本</button>
+
+      <view class="campus-sheet-sub">换机恢复：粘贴备份 JSON 后先点「校验预览」</view>
+      <textarea
+        id="backup-input"
+        class="campus-textarea"
+        value="{{backupInput}}"
+        maxlength="-1"
+        cursor-spacing="24"
+        placeholder="粘贴备份 JSON 文本"
+        bindinput="onBackupInput"
+      />
+
+      <view class="lg-seg" role="radiogroup" aria-label="恢复模式">
+        <view class="lg-seg-item {{backupMode === 'merge' ? 'on' : ''}}" hover-class="pressed" data-mode="merge" bindtap="onPickBackupMode">合并导入</view>
+        <view class="lg-seg-item {{backupMode === 'overwrite' ? 'on' : ''}}" hover-class="pressed" data-mode="overwrite" bindtap="onPickBackupMode">覆盖本机</view>
+      </view>
+
+      <view wx:if="{{backupError !== ''}}" id="backup-error" class="u2-notice u2-notice-error campus-sheet-note">{{backupError}}</view>
+      <view wx:if="{{backupPreview !== null}}" id="backup-preview" class="campus-preview">
+        <view class="campus-preview-title">{{backupSummary}}</view>
+        <view class="campus-preview-line u2-num">目标日 {{backupPreview.goals}} 条 · 专注 {{backupPreview.focusSessions}} 条 · 考场卡 {{backupPreview.examCards}} 条</view>
+        <view class="campus-preview-line u2-num">学习计划 {{backupPreview.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupPreview.defenseHistory}} 条 · 课程随手记 {{backupPreview.courseNotes}} 门 · 偏好 {{backupPreview.prefsCount}} 项</view>
+        <view wx:if="{{backupIgnoredText !== ''}}" class="campus-preview-line">{{backupIgnoredText}}</view>
+      </view>
+
+      <view class="campus-sheet-pair">
+        <button id="backup-preview-btn" class="u2-btn u2-btn-secondary campus-sheet-btn" hover-class="pressed" bindtap="onPreviewBackup">校验预览</button>
+        <button
+          id="backup-apply-btn"
+          class="u2-btn u2-btn-secondary campus-sheet-btn {{backupPreview === null ? 'is-disabled' : ''}}"
+          disabled="{{backupPreview === null}}"
+          hover-class="pressed"
+          bindtap="onApplyBackup"
+        >确认恢复</button>
+      </view>
+      </block>
+      <view class="campus-dir-foot">恢复失败时尝试还原原有数据，并核对结果。</view>
+    </view>
   </view>
 </view>
