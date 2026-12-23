@@ -1,5 +1,13 @@
 # 项目当前状态
 
+## 2026年12月23日 `ai` 云函数同步部署回读与 PR #156 主线合入准备
+
+在集成分支 `feat/integrate-rc1-2026-12-17@d5cd28c` 上完成当日全量本地复验、`ai` 云函数离线锁定依赖部署回读及 GitHub 收口同步，未触发任何付费 AI 调用：
+
+- **当日全量门禁复验**：`npm run typecheck`、`npm run build`、`npm test`（1863/1863 通过、0 失败、0 跳过、耗时 54.4s）、`npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 条既有未引用警告）、`npm run docs:check`、`git diff --check` 及根目录与四个云函数 `npm audit --audit-level=low`（均 0 漏洞）全部通过。
+- **`ai` 云函数部署与逐字节回读（`cloudbase-d2gjtbbwu3575cd7b`）**：部署前已完整备份旧包至 `artifacts/rollback-2026-12-23/ai`（22 个根文件 / 5883 文件）；按 `npm run build -> npm ci --omit=dev --ignore-scripts --prefix dist/cloudfunctions/ai -> deploy`（不加 `--remote-npm-install`）上传，0 漏洞、0 个原生 `.node` 二进制（5884 文件 / 7.0 MB / Active / 60s / Nodejs16.13）。回读至 `artifacts/verify/deploy-readback-ai-20261223`，**22/22 根文件 SHA-256 逐字节一致**（`advancement-query.js` 为 `cf4659ba0a40d8d34f5041629df014b863a1e7291977685dfff1e6828fefd42d`，消除 12-18 升学检索漂移），**106/106 锁文件生产依赖版本完全匹配**，回读审计 0 漏洞。`timetable` 与 `newsSync` 仍保留 12-18 核验的仅锁文件差异，`lost-found` 16/16 一致。
+- **GitHub 同步与未验边界**：已创建合入 `main` 的 [PR #156](https://github.com/Iskuyal/lingnan-xiaozhan/pull/156) 并同步评论 [Issue #155](https://github.com/Iskuyal/lingnan-xiaozhan/issues/155)。第二轮真实 AI 评测、部门 14 题人工签字、微信体验版双端真机验收、3–5 名学生实测、新版真机视频、正式 01–08 重编及学校统一上报回执仍待完成，详见[待办总表](tasks/pending.md)。
+
 ## 2026年12月18日 RC1 候选 26902f8
 
 [最新复核与交付证据](evidence/rc1-20261218/closeout/README.md)覆盖此前同日中间结果。候选源码已推送，CI 与本地 1863 项测试通过。28 页原生采集、三档复排、两线退修复验、八项模拟器材料和干净构建已完成。AI 部署中的升学检索模块与本地不同，三项锁文件有差异。第二轮真实调用、双端真机、学生试用与提交仍待办。
