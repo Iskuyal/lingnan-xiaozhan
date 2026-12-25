@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>04 · 课表设置多学期与本机背景图</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">设计稿 04 · 课表设置页 · 多学期管理切换 + 本机课表背景图浓度 · 待评审</div>
+  <div class="screen">
+    <div class="wx-top">
+      <div class="wx-status"><span>10:08</span><span class="wx-status-icons">5G · 92%</span></div>
+      <div class="wx-nav-row">
+        <span class="wx-nav-left">‹ 学期与作息设置</span>
+        <div class="capsule"><span>•••</span><span class="capsule-sep"></span><span>◎</span></div>
+      </div>
+    </div>
+
+    <div class="page">
+      <!-- 多学期管理卡 -->
+      <div class="tv2-card">
+        <div class="tv2-row-between">
+          <span class="t-nav">学期列表（2 个）</span>
+          <div class="tv2-btn-secondary" style="height: 32px; color: var(--lg-brand);">+ 新建学期</div>
+        </div>
+
+        <div class="tv2-sem-item current">
+          <div style="flex: 1; min-width: 0;">
+            <div class="t-body" style="font-weight: 700;">2026-2027学年第一学期</div>
+            <div class="t-foot num" style="color: var(--lg-text-2);">2026-09-07 开学 · 20 周 · 14 门课</div>
+          </div>
+          <span class="tv2-tag tv2-tag-brand">当前</span>
+        </div>
+
+        <div class="tv2-sem-item">
+          <div style="flex: 1; min-width: 0;">
+            <div class="t-body" style="font-weight: 600;">2025-2026学年第二学期</div>
+            <div class="t-foot num" style="color: var(--lg-text-2);">2026-03-02 开学 · 18 周 · 12 门课</div>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <span class="tv2-tag tv2-tag-neutral">切换</span>
+            <span class="tv2-tag tv2-tag-warn">删除</span>
+          </div>
+        </div>
+
+        <div class="t-foot" style="color: var(--lg-text-2);">切换学期会同步切换周次锚点与可见课程；删除学期会一并清理该学期名下课程，操作前二次确认。</div>
+      </div>
+
+      <!-- 纯本机课表背景图卡 -->
+      <div class="tv2-card">
+        <div class="tv2-row-between">
+          <span class="t-nav">课表背景图</span>
+          <span class="tv2-tag tv2-tag-ok">仅存本机</span>
+        </div>
+
+        <div class="tv2-row-between" style="padding: 10px 12px; border-radius: 12px; background: var(--lg-canvas);">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, #fceef0, #ebf5f2); border: 1px solid var(--lg-divider);"></div>
+            <div>
+              <div class="t-body" style="font-weight: 600;">已设置自定义背景</div>
+              <div class="t-foot" style="color: var(--lg-text-2);">仅铺在课表网格层，课程块不透明</div>
+            </div>
+          </div>
+          <span class="tv2-tag tv2-tag-warn">移除</span>
+        </div>
+
+        <div>
+          <div class="tv2-row-between">
+            <span class="t-foot" style="font-weight: 600;">背景图浓度</span>
+            <span class="t-foot num" style="color: var(--lg-brand); font-weight: 700;">30%</span>
+          </div>
+          <div class="tv2-slider-track">
+            <div class="tv2-slider-fill"></div>
+            <div class="tv2-slider-thumb"></div>
+          </div>
+          <div class="tv2-row-between">
+            <span class="t-foot" style="color: var(--lg-text-2);">0% 隐藏</span>
+            <span class="t-foot" style="color: var(--lg-text-2);">100% 原图</span>
+          </div>
+        </div>
+
+        <div class="tv2-row-between">
+          <div class="tv2-btn-secondary" style="flex: 1;">从相册选择 / 更换</div>
+          <div class="tv2-btn-secondary" style="flex: 1;">拍照设置</div>
+        </div>
+        <div class="t-foot" style="color: var(--lg-text-2);">图片仅保存在本机用户目录，不上传云端；更换或清空数据时自动清理旧文件。</div>
+      </div>
+
+      <div class="tv2-card" style="padding: 12px 16px;">
+        <div class="tv2-row-between">
+          <span class="t-nav">作息时间（12 节 · 全局共用）</span>
+          <span class="t-foot" style="color: var(--lg-brand); font-weight: 600;">已填 8 节 ›</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

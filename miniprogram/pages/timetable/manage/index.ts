@@ -16,6 +16,15 @@
  */
 import { Course } from '../../../services/timetable/types';
 import { deleteCourse, listCourses, messageOf } from '../../../services/timetable/index';
+import {
+  SemesterRecord,
+  emptySettings,
+  loadSettings,
+  resolveSemesterList,
+  saveSettings,
+  switchSemesterInSettings,
+} from '../../../services/timetable/settings';
+import { writeTimetableWorkbookFile } from '../../../services/timetable/workbook-export';
 import { occursInWeek, sectionLabelOf, semesterLabel, weekdayLabel, weekLabelOf } from '../../../services/timetable/view';
 import { courseColor } from '../../../services/timetable/palette';
 
@@ -25,6 +34,10 @@ type FilterKey = 'all' | 'review' | 'manual' | 'imported';
 
 interface DatasetEvent {
   currentTarget: { dataset: { id?: string; key?: string } };
+}
+
+interface PickerEvent {
+  detail: { value: string | number };
 }
 
 interface Query {
@@ -154,7 +167,12 @@ Page({
     reviewCount: 0,
     manualCount: 0,
     importedCount: 0,
+    semesters: [] as SemesterRecord[],
+    semesterNames: [] as string[],
+    semesterIndex: 0,
+    currentSemesterId: '',
   },
+  rawSemester: '',
   /** 当前周次：只用于「本周在读」的口径，界面上不显示。 */
   week: 1,
   onLoad(query: Query) {
@@ -169,13 +187,24 @@ Page({
     if (this.data.courses.length === 0) this.setData({ status: 'loading', errorMessage: '' });
     return listCourses()
       .then((feed) => {
+        const semesters = Array.isArray(feed.semesters) && feed.semesters.length > 0
+          ? feed.semesters
+          : resolveSemesterList({ ...emptySettings(), semesterName: feed.semester }).semesters;
+        const currentId = feed.semesterId || semesters[0]?.id || '';
+        const semesterNames = semesters.map((item) => item.name || '未命名学期');
+        const semesterIndex = Math.max(0, semesters.findIndex((item) => item.id === currentId));
         const courses = feed.courses;
         const stats = statsOf(courses, this.week);
         // 云端已经不存在的课程要从选中集里去掉，否则「删除所选 N 门」会把已删掉的算进去。
         const selectedIds = this.data.selectedIds.filter((id) => courses.some((course) => course.id === id));
+        this.rawSemester = feed.semester || (semesters[semesterIndex]?.name ?? '');
         this.setData({
           courses,
           semesterText: semesterLabel(feed.semester),
+          semesters,
+          semesterNames,
+          semesterIndex,
+          currentSemesterId: currentId,
           ...statsPatch(stats),
           ...viewPatch(courses, selectedIds, this.data.filter),
           status: courses.length === 0 ? 'empty' : 'ready',
@@ -217,6 +246,54 @@ Page({
   openSettings() {
     if (this.data.deleting) return;
     wx.navigateTo({ url: '/pages/timetable/settings/index' });
+  },
+  async onSwitchSemesterPicker(event: PickerEvent) {
+    const index = Number(event.detail.value);
+    const target = this.data.semesters[index];
+    if (!target || target.id === this.data.currentSemesterId || this.data.deleting) return;
+    try {
+      const currentSettings = await loadSettings();
+      if (currentSettings.loadError !== undefined) {
+        wx.showToast({ title: '读取云端设置失败，已取消切换以保护原设置', icon: 'none' });
+        return;
+      }
+      const next = switchSemesterInSettings(currentSettings, target.id);
+      await saveSettings(next);
+      wx.showToast({ title: `已切换至 ${target.name || '所选学期'}`, icon: 'success' });
+      await this.load();
+    } catch (error) {
+      wx.showToast({ title: messageOf(error) || '切换学期失败', icon: 'none' });
+    }
+  },
+  onShareXlsx() {
+    if (this.data.courses.length === 0) {
+      wx.showToast({ title: '当前学期还没有可分享的课程', icon: 'none' });
+      return;
+    }
+    try {
+      const currentSem = this.data.semesters[this.data.semesterIndex];
+      const { filePath, fileName } = writeTimetableWorkbookFile(
+        this.data.courses,
+        this.rawSemester,
+        currentSem?.totalWeeks ?? 20,
+      );
+      const wxApi = wx as unknown as {
+        shareFileMessage?: (opt: { filePath: string; fileName: string; success?: () => void; fail?: () => void }) => void;
+      };
+      if (typeof wxApi.shareFileMessage === 'function') {
+        wxApi.shareFileMessage({
+          filePath,
+          fileName,
+          fail: () => {
+            wx.showToast({ title: `已生成 ${fileName}，请在微信真机转发`, icon: 'none' });
+          },
+        });
+      } else {
+        wx.showToast({ title: `已生成 ${fileName}（本机目录）`, icon: 'none' });
+      }
+    } catch (error) {
+      wx.showToast({ title: error instanceof Error ? error.message : '导出课表失败', icon: 'none' });
+    }
   },
   deleteRow(event: DatasetEvent) {
     const course = this.data.courses.find((item) => item.id === event.currentTarget.dataset.id);

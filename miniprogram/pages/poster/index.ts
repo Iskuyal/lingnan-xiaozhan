@@ -9,22 +9,27 @@ import { focusStatsOf, loadFocusHistory } from '../../services/goals/focus';
 import {
   AchievementPosterData,
   Canvas2DLike,
+  DayPosterData,
   POSTER_THEMES,
   PosterMode,
   PosterTheme,
   PosterThemeKey,
   TimetablePosterData,
   buildAchievementPosterData,
+  buildDayPosterData,
   buildTimetablePosterData,
   drawPosterToCanvas,
   themeOf,
 } from '../../services/poster/index';
+import { weekdayOf } from '../../services/timetable/semester';
 import { posterShare } from '../../services/share';
 
 interface Query {
   mode?: string;
   theme?: string;
   today?: string;
+  week?: string;
+  weekday?: string;
 }
 
 interface TapEvent {
@@ -46,22 +51,44 @@ Page({
     demoMode: false,
     week: 1,
     totalWeeks: 20,
+    weekday: 1,
+    hideJapanese: false,
     timetableData: buildTimetablePosterData({
       courses: [], settings: emptySettings(), plan: null, today: '2026-12-03',
     }) as TimetablePosterData,
+    dayData: buildDayPosterData({
+      courses: [], settings: emptySettings(), week: 1, weekday: 1, today: '2026-12-03',
+    }) as DayPosterData,
     achievementData: buildAchievementPosterData({
       plan: null, focusWeekMinutes: 0, today: '2026-12-03',
     }) as AchievementPosterData,
   },
   fixedToday: '',
+  requestedWeek: 0,
+  requestedWeekday: 0,
   courses: [] as Course[],
   settings: emptySettings() as TimetableSettings,
 
   onLoad(query: Query = {}) {
     this.fixedToday = typeof query.today === 'string' ? query.today : '';
-    const mode: PosterMode = query.mode === 'achievement' ? 'achievement' : 'timetable';
+    const mode: PosterMode = query.mode === 'achievement'
+      ? 'achievement'
+      : query.mode === 'day'
+        ? 'day'
+        : 'timetable';
     const themeKey: PosterThemeKey = query.theme === 'gold' || query.theme === 'navy' ? query.theme : 'red';
-    this.setData({ mode, themeKey, theme: themeOf(themeKey) });
+    const reqWeek = Number(query.week);
+    const reqWeekday = Number(query.weekday);
+    this.requestedWeek = Number.isInteger(reqWeek) && reqWeek >= 1 && reqWeek <= 30 ? reqWeek : 0;
+    this.requestedWeekday = Number.isInteger(reqWeekday) && reqWeekday >= 1 && reqWeekday <= 7 ? reqWeekday : 0;
+    const todayWd = weekdayOf(this.todayText()) ?? 1;
+    this.setData({
+      mode,
+      themeKey,
+      theme: themeOf(themeKey),
+      week: this.requestedWeek || 1,
+      weekday: this.requestedWeekday || todayWd,
+    });
     return this.refreshData();
   },
 
@@ -84,12 +111,20 @@ Page({
       today,
       week: this.data.week,
     });
+    const dayData = buildDayPosterData({
+      courses: this.courses,
+      settings: this.settings,
+      week: this.data.week,
+      weekday: this.data.weekday,
+      today,
+      hideJapanese: this.data.hideJapanese,
+    });
     const achievementData = buildAchievementPosterData({
       plan,
       focusWeekMinutes: focus.weekMinutes,
       today,
     });
-    this.setData({ timetableData, achievementData });
+    this.setData({ timetableData, dayData, achievementData });
   },
 
   refreshData() {
@@ -104,7 +139,9 @@ Page({
           this.settings = demo.settings;
           this.courses = demo.courses;
           const totalWeeks = weekSpanWithSemester(this.courses, this.settings);
-          const detected = weekIndexOf(this.settings, this.todayText()) ?? 1;
+          const detected = this.requestedWeek > 0
+            ? Math.min(this.requestedWeek, totalWeeks)
+            : (weekIndexOf(this.settings, this.todayText()) ?? 1);
           this.setData({ loading: false, loadError: '', demoMode: true, totalWeeks, week: detected });
           this.rebuildModels();
           return;
@@ -112,7 +149,9 @@ Page({
         this.settings = settings;
         this.courses = realCourses;
         const totalWeeks = weekSpanWithSemester(this.courses, this.settings);
-        const detected = weekIndexOf(this.settings, this.todayText()) ?? 1;
+        const detected = this.requestedWeek > 0
+          ? Math.min(this.requestedWeek, totalWeeks)
+          : (weekIndexOf(this.settings, this.todayText()) ?? 1);
         this.setData({ loading: false, loadError: '', demoMode: false, totalWeeks, week: detected });
         this.rebuildModels();
       })
@@ -122,7 +161,9 @@ Page({
           this.settings = demo.settings;
           this.courses = demo.courses;
           const totalWeeks = weekSpanWithSemester(this.courses, this.settings);
-          const detected = weekIndexOf(this.settings, this.todayText()) ?? 1;
+          const detected = this.requestedWeek > 0
+            ? Math.min(this.requestedWeek, totalWeeks)
+            : (weekIndexOf(this.settings, this.todayText()) ?? 1);
           this.setData({ loading: false, loadError: '', demoMode: true, totalWeeks, week: detected });
           this.rebuildModels();
           return;
@@ -144,8 +185,38 @@ Page({
   },
 
   onSwitchMode(event: TapEvent) {
-    const mode = event.currentTarget.dataset.mode === 'achievement' ? 'achievement' : 'timetable';
+    const raw = event.currentTarget.dataset.mode;
+    const mode: PosterMode = raw === 'achievement' ? 'achievement' : raw === 'day' ? 'day' : 'timetable';
     this.setData({ mode });
+  },
+
+  onPrevDay() {
+    if (this.data.weekday > 1) {
+      this.setData({ weekday: this.data.weekday - 1 });
+      this.rebuildModels();
+      return;
+    }
+    if (this.data.week > 1) {
+      this.setData({ week: this.data.week - 1, weekday: 7 });
+      this.rebuildModels();
+    }
+  },
+
+  onNextDay() {
+    if (this.data.weekday < 7) {
+      this.setData({ weekday: this.data.weekday + 1 });
+      this.rebuildModels();
+      return;
+    }
+    if (this.data.week < this.data.totalWeeks) {
+      this.setData({ week: this.data.week + 1, weekday: 1 });
+      this.rebuildModels();
+    }
+  },
+
+  onToggleHideJapanese() {
+    this.setData({ hideJapanese: !this.data.hideJapanese });
+    this.rebuildModels();
   },
 
   onPickTheme(event: TapEvent) {
@@ -197,6 +268,7 @@ Page({
         this.data.themeKey,
         this.data.timetableData,
         this.data.achievementData,
+        this.data.dayData,
       );
       wx.canvasToTempFilePath({
         canvas: canvas as unknown as WechatMiniprogram.Canvas,

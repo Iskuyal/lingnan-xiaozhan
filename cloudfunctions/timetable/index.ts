@@ -41,9 +41,9 @@ const scopedContext = {
   db: db as unknown as ScopedDatabase,
   collection: COLLECTION,
   headId,
-  async load(owner: string) {
-    const head = await readHead(owner);
-    const courses = await readOwnCourses(owner, head);
+  async load(owner: string, semesterId = '') {
+    const head = await readHead(owner, semesterId);
+    const courses = await readOwnCourses(owner, head, semesterId);
     const rows = await queryData<StoredSettings>(db.collection(SETTINGS_COLLECTION).where({ owner }).limit(1));
     return { courses, batch: head?.activeBatch ?? null, totalWeeks: rows.length > 0 ? readStoredSettings(rows[0]).totalWeeks : 0 };
   },
@@ -75,13 +75,43 @@ function ownerPrefix(openid: string): string {
   return `${UPLOAD_ROOT}/${digest}/`;
 }
 
-function headId(openid: string): string {
-  return `timetable-head-${crypto.createHash('sha256').update(openid).digest('hex')}`;
+const DEFAULT_SEMESTER_ID = 'sem_default';
+const SEMESTER_ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
+
+function sanitizeSemesterId(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!SEMESTER_ID_PATTERN.test(trimmed)) return '';
+  return trimmed;
 }
 
-async function readHead(openid: string): Promise<CourseHead | null> {
+/** 空或默认学期继续沿用原 headId(openid)，保证 100% 向后兼容；新增学期按 semesterId 隔离批次。 */
+function headId(openid: string, semesterId = ''): string {
+  const base = `timetable-head-${crypto.createHash('sha256').update(openid).digest('hex')}`;
+  if (semesterId === '' || semesterId === DEFAULT_SEMESTER_ID) return base;
+  return `${base}-${semesterId}`;
+}
+
+async function resolveTargetSemesterId(event: CloudEvent, openid: string): Promise<string> {
+  const explicit = sanitizeSemesterId(event.semesterId);
+  if (explicit !== '') return explicit;
   try {
-    const result = await db.collection(COLLECTION).doc(headId(openid)).get() as { data?: unknown } | null | undefined;
+    const rows = await queryData<StoredSettings>(db.collection(SETTINGS_COLLECTION).where({ owner: openid }).limit(1));
+    if (rows.length > 0) {
+      const settings = readStoredSettings(rows[0]);
+      if (typeof settings.currentSemesterId === 'string' && settings.currentSemesterId !== '') {
+        return settings.currentSemesterId;
+      }
+    }
+  } catch {
+    // 读取设置失败时回退默认学期，不阻断课表主流程
+  }
+  return '';
+}
+
+async function readHead(openid: string, semesterId = ''): Promise<CourseHead | null> {
+  try {
+    const result = await db.collection(COLLECTION).doc(headId(openid, semesterId)).get() as { data?: unknown } | null | undefined;
     const data = result?.data as Partial<CourseHead> | null | undefined;
     if (data === undefined || data === null) return null;
     if (typeof data.activeBatch !== 'string' || data.activeBatch === '') {
@@ -100,9 +130,15 @@ async function readHead(openid: string): Promise<CourseHead | null> {
   }
 }
 
-function visibleCourseCondition(openid: string, head: CourseHead | null, id?: string): Record<string, unknown> {
+function isCustomSemester(semesterId: string): boolean {
+  return semesterId !== '' && semesterId !== DEFAULT_SEMESTER_ID;
+}
+
+function visibleCourseCondition(openid: string, head: CourseHead | null, id?: string, semesterId = ''): Record<string, unknown> {
   const condition: Record<string, unknown> = head === null
-    ? { owner: openid, staged: command.neq(true) }
+    ? (isCustomSemester(semesterId)
+      ? { owner: openid, semesterId, staged: command.neq(true) }
+      : { owner: openid, semesterScope: command.neq('custom'), staged: command.neq(true) })
     : { owner: openid, batch: head.activeBatch };
   if (id !== undefined) condition.id = id;
   return condition;
@@ -162,9 +198,9 @@ async function queryData<T>(query: { get(): unknown }): Promise<T[]> {
 }
 
 /** 读本人全部课程：云函数端单次最多 100 条，按页读取后由调用方排序。 */
-async function readOwnCourses(openid: string, selectedHead?: CourseHead | null): Promise<StoredCourse[]> {
-  const head = selectedHead === undefined ? await readHead(openid) : selectedHead;
-  const condition = visibleCourseCondition(openid, head);
+async function readOwnCourses(openid: string, selectedHead?: CourseHead | null, semesterId = ''): Promise<StoredCourse[]> {
+  const head = selectedHead === undefined ? await readHead(openid, semesterId) : selectedHead;
+  const condition = visibleCourseCondition(openid, head, undefined, semesterId);
   const rows: StoredCourse[] = [];
   for (let skip = 0; skip < MAX_COURSES; skip += PAGE_SIZE) {
     const page = await queryData<StoredCourse>(
@@ -182,15 +218,17 @@ async function removeWhere(condition: Record<string, unknown>): Promise<void> {
 }
 
 /** 清理旧批次失败时保留标记，下次读取再试；可见批次不受清理结果影响。 */
-async function finishOldBatchCleanup(openid: string, head: CourseHead): Promise<boolean> {
+async function finishOldBatchCleanup(openid: string, head: CourseHead, semesterId = ''): Promise<boolean> {
   try {
     const condition = head.cleanupLegacy
-      ? { owner: openid, staged: command.neq(true), headBound: command.neq(true) }
+      ? (isCustomSemester(semesterId)
+        ? { owner: openid, semesterId, staged: command.neq(true), headBound: command.neq(true) }
+        : { owner: openid, semesterScope: command.neq('custom'), staged: command.neq(true), headBound: command.neq(true) })
       : { owner: openid, batch: head.cleanupBatch };
     await removeWhere(condition);
     // 旧请求不能清除后续导入的待清理标记。
     const result = await db.collection(COLLECTION)
-      .where({ _id: headId(openid), activeBatch: head.activeBatch })
+      .where({ _id: headId(openid, semesterId), activeBatch: head.activeBatch })
       .update({ data: { cleanupPending: false } });
     return (result as { stats?: { updated?: number } }).stats?.updated !== 0;
   } catch {
@@ -198,14 +236,12 @@ async function finishOldBatchCleanup(openid: string, head: CourseHead): Promise<
   }
 }
 
-/** 只清理超过一次云函数最长运行时间的隐藏批次，避免误删正在写入的导入。 */
-async function cleanupAbandonedStages(openid: string, head: CourseHead | null): Promise<void> {
+/** 只清理当前学期超过一次云函数最长运行时间的隐藏批次，绝不误删其他学期的可见导入课。 */
+async function cleanupAbandonedStages(openid: string, head: CourseHead | null, semesterId = ''): Promise<void> {
   const olderThan = new Date(Date.now() - 60_000).toISOString();
-  const condition: Record<string, unknown> = {
-    owner: openid,
-    staged: true,
-    createdAt: command.lt(olderThan),
-  };
+  const condition: Record<string, unknown> = isCustomSemester(semesterId)
+    ? { owner: openid, semesterId, staged: true, createdAt: command.lt(olderThan) }
+    : { owner: openid, semesterScope: command.neq('custom'), staged: true, createdAt: command.lt(olderThan) };
   if (head !== null) condition.batch = command.neq(head.activeBatch);
   await removeWhere(condition);
 }
@@ -332,19 +368,32 @@ async function handleDiscardUpload(event: CloudEvent, openid: string) {
   return { ok: true, deleted };
 }
 
-async function handleList(openid: string) {
+async function handleList(event: CloudEvent, openid: string) {
+  const semesterId = await resolveTargetSemesterId(event, openid);
   // 凭据仅用于撤销/丢响应后的重试，不出现在课程查询中；保留24小时后清理。
   await removeWhere({ receiptOwner: openid, receiptCreatedAt: command.lt(new Date(Date.now() - 86400000).toISOString()) }).catch(() => undefined);
-  const head = await readHead(openid);
-  if (head?.cleanupPending) await finishOldBatchCleanup(openid, head);
-  await cleanupAbandonedStages(openid, head).catch(() => undefined);
-  const rows = await readOwnCourses(openid);
+  const head = await readHead(openid, semesterId);
+  if (head?.cleanupPending) await finishOldBatchCleanup(openid, head, semesterId);
+  await cleanupAbandonedStages(openid, head, semesterId).catch(() => undefined);
+  const rows = await readOwnCourses(openid, head, semesterId);
   const courses = sortedCourses(rows);
   const updatedAt = rows.reduce((latest, row) => (row.updatedAt > latest ? row.updatedAt : latest), '');
+  let semesters: unknown;
+  try {
+    const settingsRows = await queryData<StoredSettings>(db.collection(SETTINGS_COLLECTION).where({ owner: openid }).limit(1));
+    if (settingsRows.length > 0) {
+      const stored = readStoredSettings(settingsRows[0]);
+      if (Array.isArray(stored.semesters) && stored.semesters.length > 0) semesters = stored.semesters;
+    }
+  } catch {
+    // 读取设置失败不影响课表主读取
+  }
   return {
     ok: true,
     count: courses.length,
     semester: summarizeSemester(rows),
+    semesterId: semesterId || DEFAULT_SEMESTER_ID,
+    ...(semesters !== undefined ? { semesters } : {}),
     updatedAt,
     courses: courses.map(toClientCourse),
   };
@@ -356,10 +405,11 @@ async function handleSaveDraft(event: CloudEvent, openid: string) {
   if (input.length === 0) return { ok: false, error: '草稿里没有课程，没有可保存的内容' };
   if (input.length > MAX_COURSES) return { ok: false, error: `一次最多保存 ${MAX_COURSES} 条课程` };
 
+  const semesterId = await resolveTargetSemesterId(event, openid);
   const now = new Date().toISOString();
   const batch = makeCourseId();
-  const oldHead = await readHead(openid);
-  const records: Array<StoredCourse & { batch: string; staged: boolean }> = [];
+  const oldHead = await readHead(openid, semesterId);
+  const records: Array<StoredCourse & { batch: string; staged: boolean; semesterId?: string; semesterScope?: string }> = [];
   for (let index = 0; index < input.length; index += 1) {
     const normalized = normalizeCourseFields(input[index]);
     if (!normalized.ok) {
@@ -368,6 +418,7 @@ async function handleSaveDraft(event: CloudEvent, openid: string) {
     }
     records.push({
       ...buildRecord(normalized.value, openid, sanitizeSemester(event.semester), makeCourseId(), String((input[index] as { rawText?: unknown }).rawText ?? ''), now, batch),
+      ...(isCustomSemester(semesterId) ? { semesterId, semesterScope: 'custom' } : {}),
       staged: true,
     });
   }
@@ -384,7 +435,7 @@ async function handleSaveDraft(event: CloudEvent, openid: string) {
   }
   try {
     // 单文档提交可见批次；旧批次清理失败也不会混入列表。
-    await db.collection(COLLECTION).doc(headId(openid)).set({
+    await db.collection(COLLECTION).doc(headId(openid, semesterId)).set({
       data: {
         activeBatch: batch,
         cleanupPending: true,
@@ -397,7 +448,7 @@ async function handleSaveDraft(event: CloudEvent, openid: string) {
     // set 的应答可能在服务端提交后丢失。先读回标记，不能盲目删除已生效课程。
     let observed: CourseHead | null;
     try {
-      observed = await readHead(openid);
+      observed = await readHead(openid, semesterId);
     } catch {
       return { ok: false, error: '保存状态暂时无法确认，请刷新课表查看；未删除任何可能已生效的课程' };
     }
@@ -412,25 +463,27 @@ async function handleSaveDraft(event: CloudEvent, openid: string) {
     cleanupPending: true,
     cleanupLegacy: oldHead === null,
     cleanupBatch: oldHead?.activeBatch ?? '',
-  });
+  }, semesterId);
   return { ok: true, saved: records.length, semester: sanitizeSemester(event.semester), updatedAt: now, cleanupPending: !cleaned };
 }
 
 async function handleCreateCourse(event: CloudEvent, openid: string) {
   const normalized = normalizeCourseFields(event.course);
   if (!normalized.ok) return { ok: false, error: normalized.error };
-  const head = await readHead(openid);
-  const existing = await readOwnCourses(openid, head);
+  const semesterId = await resolveTargetSemesterId(event, openid);
+  const head = await readHead(openid, semesterId);
+  const existing = await readOwnCourses(openid, head, semesterId);
   if (existing.length >= MAX_COURSES) return { ok: false, error: `课表最多保存 ${MAX_COURSES} 条课程` };
   const semester = sanitizeSemester(event.semester) !== '' ? sanitizeSemester(event.semester) : summarizeSemester(existing);
   const now = new Date().toISOString();
   // 手工入口写入的记录一律标记为 manual（来源由服务端决定，不接受客户端传入）。
   const record = {
     ...buildRecord({ ...normalized.value, source: 'manual' }, openid, semester, makeCourseId(), '', now, head?.activeBatch ?? ''),
+    ...(isCustomSemester(semesterId) ? { semesterId, semesterScope: 'custom' } : {}),
     ...(head === null ? {} : { headBound: true }),
   };
   await db.collection(COLLECTION).add({ data: record });
-  if (!sameActiveBatch(head, await readHead(openid))) {
+  if (!sameActiveBatch(head, await readHead(openid, semesterId))) {
     await removeWhere({ owner: openid, id: record.id, batch: record.batch }).catch(() => undefined);
     return { ok: false, error: '课表同时被重新导入，本次新增未确认保存；请刷新课表后重试' };
   }
@@ -471,8 +524,9 @@ async function handleUpdateCourse(event: CloudEvent, openid: string) {
     return { ok: false, error: '缺少要修改的课程数据' };
   }
   const patch = event.course as Record<string, unknown>;
-  const head = await readHead(openid);
-  const condition = visibleCourseCondition(openid, head, id);
+  const semesterId = await resolveTargetSemesterId(event, openid);
+  const head = await readHead(openid, semesterId);
+  const condition = visibleCourseCondition(openid, head, id, semesterId);
   const rows = await queryData<StoredCourse & { _id: string }>(
     db.collection(COLLECTION).where(condition).limit(1),
   );
@@ -491,7 +545,7 @@ async function handleUpdateCourse(event: CloudEvent, openid: string) {
   const now = new Date().toISOString();
   // semester 由服务端保留，不受客户端影响；只写规范化后的课程字段与更新时间。
   await db.collection(COLLECTION).doc(rows[0]._id).update({ data: { ...normalized.value, updatedAt: now } });
-  if (!sameActiveBatch(head, await readHead(openid))) {
+  if (!sameActiveBatch(head, await readHead(openid, semesterId))) {
     return { ok: false, error: '课表同时被重新导入，本次修改可能已被覆盖；请刷新课表后重试' };
   }
   return { ok: true, id, updatedAt: now };
@@ -500,16 +554,38 @@ async function handleUpdateCourse(event: CloudEvent, openid: string) {
 async function handleDeleteCourse(event: CloudEvent, openid: string) {
   const id = typeof event.id === 'string' ? event.id : '';
   if (id === '') return { ok: false, error: '缺少要删除的课程标识' };
-  const head = await readHead(openid);
-  const condition = visibleCourseCondition(openid, head, id);
+  const semesterId = await resolveTargetSemesterId(event, openid);
+  const head = await readHead(openid, semesterId);
+  const condition = visibleCourseCondition(openid, head, id, semesterId);
   const rows = await queryData<{ _id: string }>(db.collection(COLLECTION).where(condition).limit(1));
   if (rows.length === 0) return { ok: false, error: '未找到要删除的课程，可能已被删除' };
   await db.collection(COLLECTION).doc(rows[0]._id).remove();
-  if (!sameActiveBatch(head, await readHead(openid))) {
+  if (!sameActiveBatch(head, await readHead(openid, semesterId))) {
     return { ok: false, error: '课表同时被重新导入，本次删除可能已被覆盖；请刷新课表后重试' };
   }
-  const remaining = await readOwnCourses(openid);
+  const remaining = await readOwnCourses(openid, head, semesterId);
   return { ok: true, id, count: remaining.length };
+}
+
+/** 级联删除指定学期名下的全部课程与批次头，仅按 openid 隔离。 */
+async function handleDeleteSemester(event: CloudEvent, openid: string) {
+  const semesterId = sanitizeSemesterId(event.semesterId);
+  if (semesterId === '') return { ok: false, error: '缺少要删除的学期标识' };
+  const head = await readHead(openid, semesterId);
+  if (head !== null) {
+    await removeWhere({ owner: openid, batch: head.activeBatch });
+    try {
+      await db.collection(COLLECTION).doc(headId(openid, semesterId)).remove();
+    } catch {
+      // 批次头可能已被清理，忽略删除异常
+    }
+  }
+  if (isCustomSemester(semesterId)) {
+    await removeWhere({ owner: openid, semesterId }).catch(() => undefined);
+  } else {
+    await removeWhere({ owner: openid, semesterScope: command.neq('custom'), staged: command.neq(true), headBound: command.neq(true) }).catch(() => undefined);
+  }
+  return { ok: true, semesterId };
 }
 
 /**
@@ -565,7 +641,7 @@ export async function main(event: CloudEvent = {}) {
       case 'discardUpload':
         return await handleDiscardUpload(event, openid);
       case 'list':
-        return await handleList(openid);
+        return await handleList(event, openid);
       case 'saveDraft':
         return await handleSaveDraft(event, openid);
       case 'createCourse':
@@ -573,11 +649,13 @@ export async function main(event: CloudEvent = {}) {
       case 'updateCourse':
         return await handleUpdateCourse(event, openid);
       case 'applyScopedChange':
-        return await applyScopedChange(scopedContext, openid, event);
+        return await applyScopedChange(scopedContext, openid, event, await resolveTargetSemesterId(event, openid));
       case 'undoScopedChange':
         return await undoScopedChange(scopedContext, openid, event);
       case 'deleteCourse':
         return await handleDeleteCourse(event, openid);
+      case 'deleteSemester':
+        return await handleDeleteSemester(event, openid);
       case 'getSettings':
         return await handleGetSettings(openid);
       case 'saveSettings':

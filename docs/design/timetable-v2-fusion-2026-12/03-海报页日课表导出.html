@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 · 海报页今日课表竖版导出</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">设计稿 03 · 海报页（pages/poster）· 新增「今日课表」标签 + 固定浅色竖版重绘 · 待评审</div>
+  <div class="screen">
+    <div class="wx-top">
+      <div class="wx-status"><span>10:08</span><span class="wx-status-icons">5G · 92%</span></div>
+      <div class="wx-nav-row">
+        <span class="wx-nav-left">‹ 课表海报与壁纸</span>
+        <div class="capsule"><span>•••</span><span class="capsule-sep"></span><span>◎</span></div>
+      </div>
+    </div>
+
+    <div class="page">
+      <!-- 统一收口到现有海报页，三枚分段 -->
+      <div class="tv2-seg-3">
+        <div class="tv2-seg-btn">本周课表</div>
+        <div class="tv2-seg-btn on">今日课表</div>
+        <div class="tv2-seg-btn">备考成就</div>
+      </div>
+
+      <div class="tv2-row-between">
+        <div class="tv2-btn-secondary">‹ 前一天</div>
+        <span class="t-body num" style="font-weight: 700;">2026-12-24（周四）</span>
+        <div class="tv2-btn-secondary">后一天 ›</div>
+      </div>
+
+      <!-- 仅当日存在公共外语/分班课时显示该选项，不影响原课表数据 -->
+      <div class="tv2-card" style="padding: 12px 14px;">
+        <div class="tv2-row-between">
+          <div>
+            <div class="t-body" style="font-weight: 600;">隐藏公共外语（日语）</div>
+            <div class="t-foot" style="color: var(--lg-text-2);">仅影响这张导出图片，不改动课表数据</div>
+          </div>
+          <span class="tv2-tag tv2-tag-brand">已开启</span>
+        </div>
+      </div>
+
+      <!-- 固定浅色版式，不随深色模式变暗，含当天全部课程（不受隐藏已下课影响） -->
+      <div class="tv2-poster-light">
+        <div class="tv2-row-between">
+          <div>
+            <div class="t-foot" style="color: var(--lg-brand); font-weight: 700;">今日课程表</div>
+            <div class="t-h2 num" style="margin-top: 2px;">12月24日 · 周四</div>
+          </div>
+          <span class="tv2-tag tv2-tag-neutral num">第 14 周 · 2 节</span>
+        </div>
+
+        <div class="tv2-poster-course">
+          <div class="tv2-stripe" style="background: #146b5e;"></div>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;">
+            <div class="t-body" style="font-weight: 700;">形势与政策</div>
+            <div class="t-foot" style="color: var(--lg-text-2);">王老师 · 第 3–4 节 · 10:00–11:30</div>
+            <div class="t-foot" style="color: var(--lg-text);">阶梯教室 102</div>
+          </div>
+        </div>
+
+        <div class="tv2-poster-course">
+          <div class="tv2-stripe" style="background: #264d80;"></div>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;">
+            <div class="t-body" style="font-weight: 700;">数据库原理与实训</div>
+            <div class="t-foot" style="color: var(--lg-text-2);">张老师 · 第 5–6 节 · 14:30–16:00</div>
+            <div class="t-foot" style="color: var(--lg-text);">实训楼 A305</div>
+          </div>
+        </div>
+
+        <div class="t-foot" style="color: var(--lg-text-2); text-align: center; padding-top: 4px;">本机 Canvas 2D 固定浅色重绘 · 包含当天全部课程</div>
+      </div>
+
+      <div class="tv2-btn-primary">保存今日课表图到相册</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,412 @@
+@import url('./_tokens.css');
+@import url('../liquid-glass-2026-12/_mockup.css');
+
+/* 课表 v2 融合专用构件：严守 20/16/8px 素白内容层 + 40/48px 液态玻璃控件层 */
+.tv2-seg-2,
+.tv2-seg-3 {
+  display: grid;
+  height: var(--lg-row-md);
+  padding: 3px;
+  border-radius: var(--lg-r-pill);
+  background: var(--lg-glass-bg);
+  -webkit-backdrop-filter: blur(var(--lg-glass-blur)) saturate(var(--lg-glass-sat));
+  backdrop-filter: blur(var(--lg-glass-blur)) saturate(var(--lg-glass-sat));
+  border: 1px solid var(--lg-glass-rim);
+  box-shadow: var(--lg-glass-shadow);
+  gap: 2px;
+}
+.tv2-seg-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tv2-seg-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tv2-seg-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--lg-r-pill);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--lg-text-2);
+  white-space: nowrap;
+}
+.tv2-seg-btn.on {
+  background: #ffffff;
+  color: var(--lg-text);
+  box-shadow: var(--lg-glass-lens-shadow);
+}
+
+.tv2-card {
+  background: var(--lg-surface);
+  border: 1px solid var(--lg-panel-edge);
+  border-radius: var(--lg-r-panel);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tv2-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tv2-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--lg-r-pill);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.tv2-tag-brand { background: var(--lg-brand-soft); color: var(--lg-brand); }
+.tv2-tag-ok { background: var(--lg-success-soft); color: var(--lg-success); }
+.tv2-tag-warn { background: var(--lg-warn-soft); color: var(--lg-warn); }
+.tv2-tag-neutral { background: var(--lg-canvas); color: var(--lg-text-2); }
+
+/* 顶栏周次与周/日切换 */
+.tv2-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tv2-pill-nav {
+  display: inline-flex;
+  align-items: center;
+  height: var(--lg-row-md);
+  padding: 0 4px;
+  border-radius: var(--lg-r-pill);
+  background: var(--lg-glass-bg);
+  border: 1px solid var(--lg-glass-rim);
+  box-shadow: var(--lg-glass-shadow);
+  gap: 2px;
+}
+.tv2-nav-step {
+  width: 30px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--lg-text);
+}
+.tv2-nav-title {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--lg-text);
+  white-space: nowrap;
+}
+
+/* 带本机背景图的课表网格纸层 */
+.tv2-grid-paper {
+  position: relative;
+  border-radius: var(--lg-r-panel);
+  overflow: hidden;
+  border: 1px solid var(--lg-panel-edge);
+  background:
+    radial-gradient(circle at 82% 20%, rgba(196, 28, 35, 0.14), transparent 52%),
+    radial-gradient(circle at 18% 78%, rgba(20, 107, 94, 0.14), transparent 50%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(245, 245, 247, 0.78) 100%);
+  padding: 10px 8px 12px;
+}
+.tv2-grid-header {
+  display: grid;
+  grid-template-columns: 28px repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+  text-align: center;
+}
+.tv2-day-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lg-text-2);
+}
+.tv2-day-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lg-text);
+}
+.tv2-day-num.today {
+  background: var(--lg-brand);
+  color: #ffffff;
+}
+.tv2-grid-row {
+  display: grid;
+  grid-template-columns: 28px repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 4px;
+  align-items: stretch;
+}
+.tv2-axis {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lg-text-2);
+}
+.tv2-cell {
+  min-height: 62px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px dashed rgba(29, 29, 31, 0.06);
+}
+.tv2-block {
+  position: relative;
+  min-height: 62px;
+  padding: 6px 5px;
+  border-radius: 10px;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+}
+.tv2-block.c1 { background: #c41c23; }
+.tv2-block.c2 { background: #146b5e; }
+.tv2-block.c3 { background: #264d80; }
+.tv2-block.c4 { background: #7a5600; }
+.tv2-block-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.tv2-block-room {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 14px;
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv2-stack-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--lg-text);
+  border: 1px solid rgba(29, 29, 31, 0.14);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+/* 磨砂底部抽屉：同节并列课程清单 */
+.tv2-sheet {
+  border-radius: var(--lg-r-dialog);
+  background: var(--lg-glass-bg-strong);
+  border: 1px solid var(--lg-glass-rim);
+  box-shadow: var(--lg-glass-sheet-shadow);
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tv2-sheet-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(29, 29, 31, 0.18);
+  align-self: center;
+}
+.tv2-stack-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--lg-r-tile);
+  background: var(--lg-surface);
+  border: 1px solid var(--lg-panel-edge);
+}
+.tv2-stripe {
+  width: 4px;
+  align-self: stretch;
+  border-radius: 999px;
+  flex: none;
+}
+
+/* 日视图纵向时间轴 */
+.tv2-day-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tv2-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--lg-r-pill);
+  background: var(--lg-surface);
+  border: 1px solid var(--lg-divider);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lg-text);
+}
+.tv2-toggle-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--lg-brand);
+}
+.tv2-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tv2-tl-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+.tv2-tl-time {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lg-text-2);
+  padding: 4px 0;
+}
+.tv2-tl-card {
+  position: relative;
+  border-radius: var(--lg-r-tile);
+  background: var(--lg-surface);
+  border: 1px solid var(--lg-panel-edge);
+  padding: 12px 14px;
+  display: flex;
+  gap: 10px;
+}
+.tv2-tl-card.active {
+  border-color: rgba(196, 28, 35, 0.35);
+  background: #fff9f9;
+}
+.tv2-tl-gap {
+  margin-left: 64px;
+  padding: 6px 12px;
+  border-radius: var(--lg-r-sm);
+  background: var(--lg-canvas);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lg-text-2);
+}
+
+/* 海报页日课表固定浅色预览 */
+.tv2-poster-light {
+  border-radius: var(--lg-r-panel);
+  background: #ffffff;
+  border: 1px solid var(--lg-divider);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tv2-poster-course {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f5f5f7;
+}
+
+/* 滑杆与多学期项 */
+.tv2-slider-track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--lg-fill);
+  margin: 8px 0;
+}
+.tv2-slider-fill {
+  width: 30%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--lg-brand);
+}
+.tv2-slider-thumb {
+  position: absolute;
+  left: 30%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid var(--lg-brand);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+.tv2-sem-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--lg-r-tile);
+  background: var(--lg-canvas);
+  border: 1px solid var(--lg-divider);
+}
+.tv2-sem-item.current {
+  background: var(--lg-brand-soft);
+  border-color: rgba(196, 28, 35, 0.28);
+}
+
+.tv2-btn-primary {
+  height: var(--lg-row-lg);
+  width: 100%;
+  border-radius: var(--lg-r-pill);
+  background: var(--lg-tinted-brand-bg);
+  border: 1px solid var(--lg-tinted-brand-rim);
+  box-shadow: var(--lg-tinted-brand-shadow);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tv2-btn-secondary {
+  height: var(--lg-row-md);
+  padding: 0 14px;
+  border-radius: var(--lg-r-pill);
+  background: var(--lg-glass-bg-strong);
+  border: 1px solid var(--lg-glass-outer-stroke);
+  box-shadow: var(--lg-glass-shadow);
+  color: var(--lg-text);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}

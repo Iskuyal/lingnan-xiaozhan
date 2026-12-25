@@ -151,31 +151,55 @@ export async function discardUpload(fileID: string): Promise<void> {
   }
 }
 
-/** 读取本人已保存的课表。 */
-export async function listCourses(): Promise<{ courses: Course[]; semester: string; updatedAt: string; count: number }> {
-  const result = await callTimetable<{ courses: Course[]; semester: string; updatedAt: string; count: number }>({ action: 'list' });
+/** 读取本人已保存的课表（可选指定学期 ID；缺省走当前学期）。 */
+export async function listCourses(semesterId?: string): Promise<{
+  courses: Course[];
+  semester: string;
+  semesterId?: string;
+  semesters?: Array<{ id: string; name: string; startDate: string; totalWeeks: number }>;
+  updatedAt: string;
+  count: number;
+}> {
+  const payload: Record<string, unknown> = { action: 'list' };
+  if (typeof semesterId === 'string' && semesterId !== '') payload.semesterId = semesterId;
+  const result = await callTimetable<{
+    courses: Course[];
+    semester: string;
+    semesterId?: string;
+    semesters?: Array<{ id: string; name: string; startDate: string; totalWeeks: number }>;
+    updatedAt: string;
+    count: number;
+  }>(payload);
   return {
     courses: Array.isArray(result.courses) ? result.courses : [],
     semester: typeof result.semester === 'string' ? result.semester : '',
+    ...(typeof result.semesterId === 'string' ? { semesterId: result.semesterId } : {}),
+    ...(Array.isArray(result.semesters) ? { semesters: result.semesters } : {}),
     updatedAt: typeof result.updatedAt === 'string' ? result.updatedAt : '',
     count: typeof result.count === 'number' ? result.count : 0,
   };
 }
 
-/** 确认页确认后整份替换本人课表。 */
-export async function saveDraft(courses: DraftCourse[], semester: string): Promise<{ saved: number }> {
-  return callTimetable<{ saved: number }>({ action: 'saveDraft', courses, semester });
+/** 确认页确认后整份替换本人当前学期课表。 */
+export async function saveDraft(courses: DraftCourse[], semester: string, semesterId?: string): Promise<{ saved: number }> {
+  const payload: Record<string, unknown> = { action: 'saveDraft', courses, semester };
+  if (typeof semesterId === 'string' && semesterId !== '') payload.semesterId = semesterId;
+  return callTimetable<{ saved: number }>(payload);
 }
 
 /** 手工新增一条课程。 */
-export async function createCourse(course: CourseInput, semester: string): Promise<Course> {
-  const result = await callTimetable<{ course: Course }>({ action: 'createCourse', course, semester });
+export async function createCourse(course: CourseInput, semester: string, semesterId?: string): Promise<Course> {
+  const payload: Record<string, unknown> = { action: 'createCourse', course, semester };
+  if (typeof semesterId === 'string' && semesterId !== '') payload.semesterId = semesterId;
+  const result = await callTimetable<{ course: Course }>(payload);
   return result.course;
 }
 
 /** 修改一条已保存的课程。 */
-export async function updateCourse(id: string, course: CourseInput): Promise<void> {
-  await callTimetable<{ id: string }>({ action: 'updateCourse', id, course });
+export async function updateCourse(id: string, course: CourseInput, semesterId?: string): Promise<void> {
+  const payload: Record<string, unknown> = { action: 'updateCourse', id, course };
+  if (typeof semesterId === 'string' && semesterId !== '') payload.semesterId = semesterId;
+  await callTimetable<{ id: string }>(payload);
 }
 
 /** 指定周次的原子调课：服务端保存原课与拆课，操作编号用于幂等重试和撤销。 */
@@ -187,11 +211,18 @@ export async function undoScopedCourse(requestId: string): Promise<void> {
 }
 
 /** 删除一条已保存的课程，返回剩余条数，并同步清理该课本机随手记。 */
-export async function deleteCourse(id: string): Promise<number> {
-  const result = await callTimetable<{ count: number }>({ action: 'deleteCourse', id });
+export async function deleteCourse(id: string, semesterId?: string): Promise<number> {
+  const payload: Record<string, unknown> = { action: 'deleteCourse', id };
+  if (typeof semesterId === 'string' && semesterId !== '') payload.semesterId = semesterId;
+  const result = await callTimetable<{ count: number }>(payload);
   try { removeCourseNote(id); }
   catch { wx.showToast({ title: '课程已删除，本机随手记清理失败', icon: 'none' }); }
   return typeof result.count === 'number' ? result.count : 0;
+}
+
+/** 级联删除指定学期名下的全部课程与批次头。 */
+export async function deleteSemesterCourses(semesterId: string): Promise<void> {
+  await callTimetable<{ semesterId: string }>({ action: 'deleteSemester', semesterId });
 }
 
 /**

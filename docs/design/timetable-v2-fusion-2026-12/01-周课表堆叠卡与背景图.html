@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>01 · 周课表堆叠卡与本机背景图</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">设计稿 01 · 课表周视图 · 冲突折叠堆叠卡 + 本机背景图 + 左右滑动翻周 · 待评审</div>
+  <div class="screen">
+    <div class="wx-top">
+      <div class="wx-status"><span>10:08</span><span class="wx-status-icons">5G · 92%</span></div>
+      <div class="wx-nav-row">
+        <span class="wx-nav-left">课表 · 2026秋</span>
+        <div class="capsule"><span>•••</span><span class="capsule-sep"></span><span>◎</span></div>
+      </div>
+    </div>
+
+    <div class="page">
+      <div class="tv2-head-row">
+        <div class="tv2-pill-nav">
+          <span class="tv2-nav-step">‹</span>
+          <span class="tv2-nav-title num">第 14 周 ▾</span>
+          <span class="tv2-nav-step">›</span>
+        </div>
+        <div class="tv2-seg-2" style="width: 112px;">
+          <div class="tv2-seg-btn on">周</div>
+          <div class="tv2-seg-btn">日</div>
+        </div>
+      </div>
+
+      <div class="tv2-row-between">
+        <span class="t-foot" style="color: var(--lg-text-2);">12月21日 – 12月27日 · 左右滑动翻周</span>
+        <span class="tv2-tag tv2-tag-neutral">背景 30%</span>
+      </div>
+
+      <!-- 网格纸层：仅此层承载本机背景图，课程块与文字保持 100% 不透明 -->
+      <div class="tv2-grid-paper">
+        <div class="tv2-grid-header">
+          <div class="tv2-day-col"></div>
+          <div class="tv2-day-col"><span>一</span><span class="tv2-day-num num">21</span></div>
+          <div class="tv2-day-col"><span>二</span><span class="tv2-day-num num">22</span></div>
+          <div class="tv2-day-col"><span>三</span><span class="tv2-day-num num">23</span></div>
+          <div class="tv2-day-col"><span>四</span><span class="tv2-day-num today num">24</span></div>
+          <div class="tv2-day-col"><span>五</span><span class="tv2-day-num num">25</span></div>
+        </div>
+
+        <div class="tv2-grid-row">
+          <div class="tv2-axis num">1<br>2</div>
+          <div class="tv2-block c1">
+            <div class="tv2-block-name">高等数学</div>
+            <div class="tv2-block-room">博雅B302</div>
+          </div>
+          <div class="tv2-cell"></div>
+          <div class="tv2-block c2">
+            <div class="tv2-block-name">Web应用开发</div>
+            <div class="tv2-block-room">实训A401</div>
+          </div>
+          <!-- 同节次 ≥2 门课自动折叠为堆叠卡 + 右上角计数角标 -->
+          <div class="tv2-block c3">
+            <span class="tv2-stack-badge num">×3</span>
+            <div class="tv2-block-name">公共外语（日语）</div>
+            <div class="tv2-block-room">点击看3门</div>
+          </div>
+          <div class="tv2-block c1">
+            <div class="tv2-block-name">高等数学</div>
+            <div class="tv2-block-room">博雅B302</div>
+          </div>
+        </div>
+
+        <div class="tv2-grid-row">
+          <div class="tv2-axis num">3<br>4</div>
+          <div class="tv2-cell"></div>
+          <div class="tv2-block c4">
+            <div class="tv2-block-name">数据结构</div>
+            <div class="tv2-block-room">明德C205</div>
+          </div>
+          <div class="tv2-cell"></div>
+          <div class="tv2-block c2">
+            <div class="tv2-block-name">形势与政策</div>
+            <div class="tv2-block-room">阶梯102</div>
+          </div>
+          <div class="tv2-cell"></div>
+        </div>
+      </div>
+
+      <!-- 点击堆叠卡弹出磨砂并列清单，再点单课进详情 -->
+      <div class="tv2-sheet">
+        <div class="tv2-sheet-handle"></div>
+        <div class="tv2-row-between">
+          <span class="t-nav">周四 第 1–2 节并列课程（3 门）</span>
+          <span class="tv2-tag tv2-tag-warn">只标记不取舍</span>
+        </div>
+        <div class="tv2-stack-item">
+          <div class="tv2-stripe" style="background: #264d80;"></div>
+          <div style="flex: 1; min-width: 0;">
+            <div class="t-body" style="font-weight: 600;">公共外语（日语）二</div>
+            <div class="t-foot" style="color: var(--lg-text-2);">第 1–16 周 · 林老师 · 博雅楼 B501</div>
+          </div>
+          <span class="t-foot" style="color: var(--lg-brand); font-weight: 600;">详情 ›</span>
+        </div>
+        <div class="tv2-stack-item">
+          <div class="tv2-stripe" style="background: #146b5e;"></div>
+          <div style="flex: 1; min-width: 0;">
+            <div class="t-body" style="font-weight: 600;">大学英语四级强化</div>
+            <div class="t-foot" style="color: var(--lg-text-2);">第 1–16 周 · 陈老师 · 博雅楼 B504</div>
+          </div>
+          <span class="t-foot" style="color: var(--lg-brand); font-weight: 600;">详情 ›</span>
+        </div>
+        <div class="tv2-stack-item">
+          <div class="tv2-stripe" style="background: #7a5600;"></div>
+          <div style="flex: 1; min-width: 0;">
+            <div class="t-body" style="font-weight: 600;">创新创业实务（单周）</div>
+            <div class="t-foot" style="color: var(--lg-text-2);">第 14 周 · 周老师 · 实训楼 A202</div>
+          </div>
+          <span class="t-foot" style="color: var(--lg-brand); font-weight: 600;">详情 ›</span>
+        </div>
+        <div class="t-foot" style="color: var(--lg-text-2);">提示：长按周课表课程块 1.2 秒可快捷删除单条课程记录。</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

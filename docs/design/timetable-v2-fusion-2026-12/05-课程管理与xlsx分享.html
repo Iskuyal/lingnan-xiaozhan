@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>05 · 课程管理多学期与xlsx课表分享</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">设计稿 05 · 课程管理页 · 当前学期切换 + 零依赖 .xlsx 课表分享闭环 · 待评审</div>
+  <div class="screen">
+    <div class="wx-top">
+      <div class="wx-status"><span>10:08</span><span class="wx-status-icons">5G · 92%</span></div>
+      <div class="wx-nav-row">
+        <span class="wx-nav-left">‹ 课程管理</span>
+        <div class="capsule"><span>•••</span><span class="capsule-sep"></span><span>◎</span></div>
+      </div>
+    </div>
+
+    <div class="page">
+      <div class="tv2-card">
+        <div class="tv2-row-between">
+          <div>
+            <div class="t-h1 num">14 <span class="t-body" style="font-weight: 600;">门课程已保存</span></div>
+            <div class="t-foot" style="color: var(--lg-text-2); margin-top: 2px;">当前学期：2026-2027学年第一学期</div>
+          </div>
+          <div class="tv2-btn-secondary" style="height: 34px;">切换学期 ▾</div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <span class="tv2-tag tv2-tag-brand num">第 14 周在读 9 门</span>
+          <span class="tv2-tag tv2-tag-neutral num">待核对 0 门</span>
+        </div>
+      </div>
+
+      <!-- 本地 .xlsx 导出分享闭环 -->
+      <div class="tv2-card">
+        <div class="tv2-row-between">
+          <span class="t-nav">分享当前学期课表（.xlsx）</span>
+          <span class="tv2-tag tv2-tag-ok">本机生成 · 零云上传</span>
+        </div>
+        <div class="t-foot" style="color: var(--lg-text-2);">
+          生成标准周课表 Excel 文件并经微信聊天转发给同学；对方用「文件导入」选择该文件即可无损进入确认管线。
+        </div>
+        <div class="tv2-btn-primary">导出并转发课表文件（.xlsx）</div>
+      </div>
+
+      <!-- 已有批量选择与课程列表 -->
+      <div class="tv2-card">
+        <div class="tv2-row-between">
+          <span class="t-nav">全部课程</span>
+          <span class="t-foot" style="color: var(--lg-brand); font-weight: 600;">已选 2 门 · 删除所选</span>
+        </div>
+
+        <div class="tv2-stack-item" style="background: var(--lg-brand-soft); border-color: rgba(196, 28, 35, 0.25);">
+          <div style="width: 20px; height: 20px; border-radius: 999px; background: var(--lg-brand); color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; flex: none;">✓</div>
+          <div class="tv2-stripe" style="background: #c41c23;"></div>
+          <div style="flex: 1; min-width: 0;">
+            <div class="t-body" style="font-weight: 600;">高等数学</div>
+            <div class="t-foot" style="color: var(--lg-text-2);">周一 1–2 节 · 第 1–16 周 · 博雅B302</div>
+          </div>
+          <span class="t-foot" style="color: var(--lg-text-2);">编辑</span>
+        </div>
+
+        <div class="tv2-stack-item">
+          <div style="width: 20px; height: 20px; border-radius: 999px; border: 1.5px solid var(--lg-divider); flex: none;"></div>
+          <div class="tv2-stripe" style="background: #146b5e;"></div>
+          <div style="flex: 1; min-width: 0;">
+            <div class="t-body" style="font-weight: 600;">Web应用开发</div>
+            <div class="t-foot" style="color: var(--lg-text-2);">周三 1–2 节 · 第 2–17 周 · 实训A401</div>
+          </div>
+          <span class="t-foot" style="color: var(--lg-text-2);">编辑</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -61,6 +61,8 @@
 .mg-setting-main { flex: 1; min-width: 0; }
 .mg-setting-name { color: #2b2422; font-size: 14px; line-height: 1.5; font-weight: 600; }
 .mg-setting-sub { margin-top: 2px; color: #6b5d57; font-size: 11px; line-height: 1.6; }
+.mg-head-ops { display: flex; align-items: center; gap: 8px; flex: none; }
+.mg-sem-switch { padding: 8px 12px; border-radius: 999px; background: var(--surface, #ffffff); border: 1px solid var(--divider, #e8e8ed); color: var(--text, #1d1d1f); font-size: 12px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 350px) {
   .page { padding-left: 16px; padding-right: 16px; }
   .mg-total-num { font-size: 36px; }

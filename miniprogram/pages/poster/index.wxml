@@ -6,17 +6,24 @@
       hover-class="pressed"
       data-mode="timetable"
       bindtap="onSwitchMode"
-    >本周课表壁纸</view>
+    >本周课表</view>
+    <view
+      id="poster-mode-day"
+      class="poster-seg-item {{mode === 'day' ? 'poster-seg-on' : ''}}"
+      hover-class="pressed"
+      data-mode="day"
+      bindtap="onSwitchMode"
+    >今日课表</view>
     <view
       id="poster-mode-achievement"
       class="poster-seg-item {{mode === 'achievement' ? 'poster-seg-on' : ''}}"
       hover-class="pressed"
       data-mode="achievement"
       bindtap="onSwitchMode"
-    >备考成就海报</view>
+    >备考成就</view>
   </view>
 
-  <view class="poster-themes">
+  <view class="poster-themes" wx:if="{{mode !== 'day'}}">
     <view
       wx:for="{{themes}}"
       wx:key="key"
@@ -36,7 +43,21 @@
     <view id="poster-next-week" class="poster-week-btn {{week >= totalWeeks ? 'poster-week-btn-off' : ''}}" hover-class="pressed" bindtap="onNextWeek">下一周</view>
   </view>
 
-  <view class="poster-demo-note" wx:if="{{demoMode && mode === 'timetable'}}">当前使用本机示例课表预览，不会写入云端；导入真实课表后自动替换。</view>
+  <view class="poster-week-bar" wx:if="{{mode === 'day'}}">
+    <view id="poster-prev-day" class="poster-week-btn {{week <= 1 && weekday <= 1 ? 'poster-week-btn-off' : ''}}" hover-class="pressed" bindtap="onPrevDay">前一天</view>
+    <view class="poster-week-label u2-num">{{dayData.dateLabel !== '' ? dayData.dateLabel + ' · ' : ''}}{{dayData.weekdayLabel}}</view>
+    <view id="poster-next-day" class="poster-week-btn {{week >= totalWeeks && weekday >= 7 ? 'poster-week-btn-off' : ''}}" hover-class="pressed" bindtap="onNextDay">后一天</view>
+  </view>
+
+  <view class="poster-day-filter" wx:if="{{mode === 'day' && dayData.hasJapaneseCourse}}" hover-class="pressed" bindtap="onToggleHideJapanese">
+    <view class="poster-day-filter-copy">
+      <view class="poster-day-filter-title">隐藏公共外语（日语）</view>
+      <view class="poster-day-filter-sub">仅影响这张导出图片，不改动课表数据</view>
+    </view>
+    <view id="poster-hide-jp" class="poster-day-filter-pill {{hideJapanese ? 'on' : ''}}">{{hideJapanese ? '已开启' : '未开启'}}</view>
+  </view>
+
+  <view class="poster-demo-note" wx:if="{{demoMode && mode !== 'achievement'}}">当前使用本机示例课表预览，不会写入云端；导入真实课表后自动替换。</view>
   <view class="u2-notice u2-notice-info poster-gap" wx:if="{{loadError !== ''}}">{{loadError}}</view>
 
   <!-- 实时视觉预览：与隐藏 Canvas 2D 绘制同源数据与配色 -->
@@ -82,6 +103,35 @@
       </view>
     </block>
 
+    <block wx:elif="{{mode === 'day'}}">
+      <view class="poster-day-light">
+        <view class="poster-day-head">
+          <view>
+            <view class="poster-day-kicker">课程表</view>
+            <view class="poster-day-title u2-num">{{dayData.dateLabel !== '' ? dayData.dateLabel + ' · ' : ''}}{{dayData.weekdayLabel}}</view>
+          </view>
+          <view class="poster-day-badge u2-num">{{dayData.weekLabel}} · {{dayData.totalCount}} 门</view>
+        </view>
+        <view class="poster-day-list" wx:if="{{dayData.courses.length > 0}}">
+          <view class="poster-day-card" wx:for="{{dayData.courses}}" wx:key="id">
+            <view class="poster-day-stripe" style="background: {{item.solid}};"></view>
+            <view class="poster-day-card-main">
+              <view class="poster-day-card-name">{{item.name}}</view>
+              <view class="poster-day-card-meta">
+                <text wx:if="{{item.teacher !== ''}}">{{item.teacher}} · </text>
+                <text>{{item.sectionLabel}}</text>
+                <text wx:if="{{item.timeLabel !== ''}}"> · {{item.timeLabel}}</text>
+              </view>
+              <view class="poster-day-card-room" wx:if="{{item.location !== ''}}">{{item.location}}</view>
+            </view>
+          </view>
+        </view>
+        <view class="poster-empty" wx:else>
+          <view class="poster-empty-copy">当天没有安排课程</view>
+        </view>
+      </view>
+    </block>
+
     <block wx:else>
       <view class="poster-head" style="background: linear-gradient(135deg, {{theme.headStart}} 0%, {{theme.headEnd}} 100%);">
         <view class="poster-brand">
@@ -118,9 +168,9 @@
   </view>
 
   <button id="poster-save" class="u2-btn u2-btn-primary poster-btn" hover-class="pressed" disabled="{{saving}}" bindtap="onSavePoster">
-    {{saving ? '正在绘制并保存…' : (mode === 'timetable' ? '保存到手机相册' : '保存成就卡到相册')}}
+    {{saving ? '正在绘制并保存…' : (mode === 'day' ? '保存今日课表图到相册' : (mode === 'timetable' ? '保存到手机相册' : '保存成就卡到相册'))}}
   </button>
-  <button id="poster-cycle" class="u2-btn u2-btn-secondary poster-btn-sub" hover-class="pressed" bindtap="onCycleTheme">换一种配色重新绘制</button>
+  <button wx:if="{{mode !== 'day'}}" id="poster-cycle" class="u2-btn u2-btn-secondary poster-btn-sub" hover-class="pressed" bindtap="onCycleTheme">换一种配色重新绘制</button>
 
   <view class="u2-source">
     <view class="u2-source-line">相册权限仅在点击保存时向微信申请，拒绝授权时引导在设置中开启，不阻断页面预览。</view>

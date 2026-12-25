@@ -61,6 +61,8 @@ node scripts/render-mockups.mjs docs/design/timetable --only 01,02
 
 ## 设计主题索引
 
+- [课表 v2 体验融合（周/日视图与隐藏已下课、冲突折叠堆叠卡、左右滑动翻周/日、本机课表背景图、海报页今日课表竖版导出、多学期管理与零依赖 `.xlsx` 课表分享，01–05 屏，2026-12-24 定稿）](timetable-v2-fusion-2026-12/README.md)
+
 - [RC1 恢复校验、跨周空档、首页引导与同名课程、深色导航（2026-12-18 定稿）](rc1-recovery/README.md)
 
 - [深色模式适配、本机数据备份与广清双校区/考试周体验（`theme.json` + 深色 AA 令牌、`.u2-lite` 省电流畅降级、8 键白名单备份恢复与原子回滚、广清双校区公开黄页、考试周考场速记卡与 6 类考证关注清单，01–03 屏已于 2026-12-17 定稿并在 `feat/integrate-rc1-2026-12-17` 完成集成）](campus-darkmode-2026-12/README.md)
