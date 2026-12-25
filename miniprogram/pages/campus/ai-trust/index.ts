@@ -13,6 +13,7 @@
 import { callAi, transportMessage } from '../../../services/ai';
 import { aiTrustShare } from '../../../services/share';
 import { loadLiteMode } from '../../../data/campus-directory';
+import { AiPrivacyPrefs, loadAiPrivacyPrefs, saveAiPrivacyPrefs } from '../../../services/ai-privacy';
 
 /** 与云函数 `TransparencySummary` 同形（跨包有意复制，小程序不引用云函数目录）。 */
 export interface TransparencyView {
@@ -110,14 +111,33 @@ Page({
     safetyLabel: '',
     month: '',
     liteMode: false,
+    privacy: loadAiPrivacyPrefs() as AiPrivacyPrefs,
   },
 
   onLoad() {
-    this.setData({ liteMode: loadLiteMode() });
+    this.setData({ liteMode: loadLiteMode(), privacy: loadAiPrivacyPrefs() });
     return this.refreshUsage();
   },
   onShow() {
-    this.setData({ liteMode: loadLiteMode() });
+    this.setData({ liteMode: loadLiteMode(), privacy: loadAiPrivacyPrefs() });
+  },
+  onTogglePrivacy(event: { currentTarget: { dataset: { key?: string } } }) {
+    const key = event.currentTarget.dataset.key;
+    if (key !== 'enabled' && key !== 'attachTimetableContext' && key !== 'attachStudyContext') return;
+    const current = this.data.privacy;
+    const next: AiPrivacyPrefs = { ...current, [key]: !current[key] };
+    try {
+      const saved = saveAiPrivacyPrefs(next);
+      this.setData({ privacy: saved });
+      wx.showToast({
+        title: key === 'enabled'
+          ? (saved.enabled ? '已开启本机 AI 调用' : '已关闭全部 AI 调用')
+          : '隐私范围已更新',
+        icon: 'none',
+      });
+    } catch (error) {
+      wx.showToast({ title: error instanceof Error ? error.message : '保存失败', icon: 'none' });
+    }
   },
 
   /** 拉一次月度聚合；失败显示可重试的错误态，不显示假数字。 */

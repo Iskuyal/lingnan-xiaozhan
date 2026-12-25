@@ -66,6 +66,31 @@
           <text class="u2-chev">›</text>
         </view>
       </view>
+      <view wx:if="{{quickProposal !== null}}" id="home-quick-proposal" class="u2-card home-proposal-card">
+        <view class="home-proposal-top">
+          <text class="u2-tag u2-tag-red">{{quickProposal.kind === 'goal' ? '快捷目标日卡片' : '快捷作业待办卡片'}}</text>
+          <text class="u2-xs u2-muted">本机解析 · 确认后写入</text>
+        </view>
+        <view class="home-proposal-title">{{quickProposal.summary}}</view>
+        <button id="home-proposal-confirm" class="u2-btn u2-btn-primary u2-btn-sm home-proposal-btn" hover-class="pressed" bindtap="onConfirmQuickProposal">确认写入本机</button>
+      </view>
+      <view wx:if="{{searchHits.length > 0}}" id="home-search-hits" class="u2-list home-search-preview">
+        <view
+          wx:for="{{searchHits}}"
+          wx:key="id"
+          class="u2-row"
+          hover-class="pressed"
+          data-route="{{item.route}}"
+          bindtap="onTapSearchHit"
+        >
+          <view class="u2-row-main">
+            <view class="u2-row-title">{{item.title}}</view>
+            <view class="u2-row-sub u2-num">{{item.sub}}</view>
+          </view>
+          <text class="u2-tag">{{item.kindLabel}}</text>
+          <text class="u2-chev">›</text>
+        </view>
+      </view>
     </view>
   </view>
 

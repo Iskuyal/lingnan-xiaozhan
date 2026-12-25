@@ -1,4 +1,4 @@
-import { loadGoals, nearestGoal } from '../../services/goals/index';
+import { addGoal, loadGoals, nearestGoal } from '../../services/goals/index';
 import { loadPlan, planCheckInSummary } from '../../services/goals/plan';
 import { shanghaiToday } from '../../services/dates/index';
 import { isValidStartDate } from '../../services/timetable/semester';
@@ -13,6 +13,10 @@ import { homeShare } from '../../services/share';
 import { TRIAGE_SCENARIOS, TriageTarget, classifyTriage, triageRouteUrl } from '../../services/triage';
 import { buildDemoTimetable, clearDemoTimetable, isDemoTimetableActive } from '../../services/timetable/demo';
 import { loadLiteMode } from '../../data/campus-directory';
+import { LocalSearchHit, saveTimetableSearchCache, searchLocalRecords } from '../../services/search';
+import { QuickActionProposal, parseQuickLocalProposal } from '../../services/ai-privacy';
+import { addCourseTodo } from '../../services/timetable/notes';
+import { GENERAL_COURSE_ID } from '../../services/study/notes';
 
 /** 只声明页面用到的事件字段，避免依赖 typings 内部结构。 */
 interface TapEvent {
@@ -228,6 +232,8 @@ Page({
     triageText: '',
     triageFocused: false,
     triagePreview: null as TriagePreview | null,
+    searchHits: [] as LocalSearchHit[],
+    quickProposal: null as QuickActionProposal | null,
     searchLayers: SEARCH_LAYERS,
     triageScenarios: TRIAGE_SCENARIOS,
     upcomingGoal: { hasGoal: false, name: '', date: '', badge: '', linkedPlan: false } as UpcomingGoalStrip,
@@ -292,6 +298,7 @@ Page({
         let demoMode = false;
         if (courses.length > 0) {
           if (isDemoTimetableActive()) clearDemoTimetable();
+          saveTimetableSearchCache(courses);
         } else if (isDemoTimetableActive()) {
           const demo = buildDemoTimetable();
           effectiveSettings = demo.settings;
@@ -454,7 +461,7 @@ Page({
   },
   onTriageClear() {
     this.clearTriageBlurTimer();
-    this.setData({ triageText: '', triageFocused: false, triagePreview: null });
+    this.setData({ triageText: '', triageFocused: false, triagePreview: null, searchHits: [], quickProposal: null });
   },
   onTriageInput(event: InputEvent) {
     const value = event.detail.value.slice(0, 120);
@@ -471,12 +478,50 @@ Page({
             : (decision.target === 'timetable-tools' || decision.target === 'calendar' ? 'tools' : '');
         return { target: decision.target, layerKey, title: decision.label, reason: decision.hint };
       })();
-    this.setData({ triageText: value, triagePreview: preview });
+    const searchHits = trimmed === ''
+      ? []
+      : searchLocalRecords(trimmed, { courses: this.lastEffectiveCourses, limit: 6 });
+    const quickProposal = trimmed === '' ? null : parseQuickLocalProposal(trimmed, this.todayText());
+    this.setData({ triageText: value, triagePreview: preview, searchHits, quickProposal });
+  },
+  onTapSearchHit(event: TapEvent) {
+    const route = event.currentTarget.dataset.route ?? '';
+    if (route === '') return;
+    this.clearTriageBlurTimer();
+    this.setData({ triageText: '', triageFocused: false, triagePreview: null, searchHits: [], quickProposal: null });
+    if (route === '/pages/campus/index') {
+      openUiTab('campus').catch(() => { wx.navigateTo({ url: route }); });
+      return;
+    }
+    wx.navigateTo({ url: route });
+  },
+  onConfirmQuickProposal() {
+    const proposal = this.data.quickProposal;
+    if (proposal === null) return;
+    this.clearTriageBlurTimer();
+    try {
+      if (proposal.kind === 'goal') {
+        addGoal({ name: proposal.title, date: proposal.date, countToday: false });
+        this.loadUpcomingGoal();
+        this.setData({ triageText: '', triageFocused: false, triagePreview: null, searchHits: [], quickProposal: null });
+        wx.showToast({ title: `已添加目标日「${proposal.title}」`, icon: 'success' });
+        return;
+      }
+      const res = addCourseTodo(GENERAL_COURSE_ID, proposal.title, proposal.date);
+      if (!res.ok) {
+        wx.showToast({ title: res.error, icon: 'none' });
+        return;
+      }
+      this.setData({ triageText: '', triageFocused: false, triagePreview: null, searchHits: [], quickProposal: null });
+      wx.showToast({ title: '已写入本机作业待办', icon: 'success' });
+    } catch (error) {
+      wx.showToast({ title: error instanceof Error ? error.message : '写入失败', icon: 'none' });
+    }
   },
   onTriageSubmit() {
     this.clearTriageBlurTimer();
     const decision = classifyTriage(this.data.triageText);
-    this.setData({ triageText: '', triageFocused: false, triagePreview: null });
+    this.setData({ triageText: '', triageFocused: false, triagePreview: null, searchHits: [], quickProposal: null });
     if (decision.target === 'timetable') {
       return openTimetable(decision.prefill === '' ? { kind: 'assistant' } : { kind: 'assistant', text: decision.prefill }).catch(() => {
         wx.showToast({ title: '课表页暂时打不开，稍后再试', icon: 'none' });
@@ -490,7 +535,7 @@ Page({
     const layer = event.currentTarget.dataset.layer;
     if (!target) return Promise.resolve();
     this.clearTriageBlurTimer();
-    this.setData({ triageText: '', triageFocused: false, triagePreview: null });
+    this.setData({ triageText: '', triageFocused: false, triagePreview: null, searchHits: [], quickProposal: null });
     if (layer === 'notice') {
       return openTimetable({ kind: 'notice' }).catch(() => {
         wx.showToast({ title: '课表页暂时打不开，稍后再试', icon: 'none' });

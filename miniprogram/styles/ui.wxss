@@ -887,4 +887,16 @@ button.u2-icon-btn:not([size='mini']) {
   .lg-sheet-mask {
     background: rgba(0, 0, 0, 0.62);
   }
+  .dash-heat-cell.l2 {
+    background: #5c2329 !important;
+    color: #ffd5d8 !important;
+  }
+  .dash-heat-cell.l3 {
+    background: #9e272e !important;
+    color: #ffffff !important;
+  }
+  .dash-heat-cell.l4 {
+    background: #d6262d !important;
+    color: #ffffff !important;
+  }
 }

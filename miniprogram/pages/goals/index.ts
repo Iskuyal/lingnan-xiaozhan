@@ -21,6 +21,7 @@ import { openUiTab } from '../../ui/navigation';
 import { goalsShare } from '../../services/share';
 import { loadLiteMode } from '../../data/campus-directory';
 import { ExamView, addExamCard, buildExamView, loadExamCards, removeExamCard } from './exams';
+import { pushToRecycleBin } from '../../services/recycle-bin';
 
 interface TapEvent {
   currentTarget: { dataset: { id?: string; field?: string } };
@@ -236,6 +237,14 @@ Page({
         if (result.confirm !== true) return;
         try {
           const removed = removeExamCard(id);
+          if (removed) {
+            pushToRecycleBin({
+              kind: 'exam',
+              title: target.subject,
+              subtitle: `${target.date}${target.timeSlot ? ' ' + target.timeSlot : ''} · ${target.room}`,
+              payload: target,
+            });
+          }
           wx.showToast(removed ? { title: '已删除', icon: 'success' } : { title: '考场卡已不存在', icon: 'none' });
         } catch (error) {
           wx.showToast({ title: problemOf(error), icon: 'none' });
@@ -262,7 +271,22 @@ Page({
       success: (result: ModalResult) => {
         if (result.confirm !== true) return;
         try {
-          removeGoal(id);
+          const removed = removeGoal(id);
+          if (removed) {
+            pushToRecycleBin({
+              kind: 'goal',
+              title: goal.name,
+              subtitle: `目标日期 ${goal.date}`,
+              payload: {
+                id: goal.id,
+                name: goal.name,
+                date: goal.date,
+                countToday: goal.countToday,
+                createdAt: goal.createdAt,
+                updatedAt: goal.updatedAt,
+              },
+            });
+          }
           wx.showToast({ title: '已删除', icon: 'success' });
         } catch (error) {
           wx.showToast({ title: problemOf(error), icon: 'none' });

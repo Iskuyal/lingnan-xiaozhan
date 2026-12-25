@@ -4,15 +4,22 @@ import { MAX_HISTORY_RECORDS, normalizeFocusHistory } from './goals/focus';
 import { MAX_DEFENSE_HISTORY, normalizeItem } from './defense/history';
 import { MAX_EXAM_CARDS, normalizeExamCards } from '../pages/goals/exams';
 import { MAX_COURSE_TODOS } from './timetable/notes';
+import { CLASS_NOTES_STORAGE_KEY, MAX_CLASS_NOTES, normalizeClassNotes } from './study/notes';
+import { HABITS_STORAGE_KEY, MAX_HABITS, normalizeHabits } from './study/habits';
+import { QUADRANT_STORAGE_KEY, isQuadrantKey, normalizeQuadrantMap } from './study/quadrants';
+import { AI_PRIVACY_STORAGE_KEY, normalizeAiPrivacyPrefs } from './ai-privacy';
+import { decryptBackupText, encryptBackupText, isEncryptedBackupText } from './crypto';
 
 /**
  * 本机数据一键备份与换机恢复（纯客户端，0 云端上传，不触碰云端课表）。
  *
- * 白名单键（全部核实自仓库源码，明确排除临时导航纸条、示例课表开关与一次性提示标记）：
- * - 业务数据 6 键：goal-days/v1、study-plan/v1、study-focus/v1、defense-history/v1、exam-cards/v1、ln_timetable_course_notes_v1
- * - 本机偏好 2 键：campus-pref/v1、ui-lite-mode/v1
+ * 白名单键（全部核实自仓库源码，明确排除临时导航纸条、示例课表开关、检索缓存、回收站与一次性提示标记）：
+ * - 业务数据 9 键：goal-days/v1、study-plan/v1、study-focus/v1、defense-history/v1、exam-cards/v1、
+ *   ln_timetable_course_notes_v1、course-class-notes/v1、study-habits/v1、todo-quadrants/v1
+ * - 本机偏好 3 键：campus-pref/v1、ui-lite-mode/v1、ai-privacy-prefs/v1
  *
- * 回滚与核验：写入前对全部白名单键拍照；若任一次写入或删除抛错，尝试恢复原有快照并回读核验。
+ * 加密增强：支持可选口令加密封套（`ln-enc-v1`，PBKDF2-HMAC-SHA256 + CTR + HMAC-SHA256），
+ * 同时保持明文 v1 JSON 100% 向后兼容；写入前对全部白名单键拍照，失败时原子回滚并回读核验。
  */
 export const BACKUP_SCHEMA_VERSION = 1;
 
@@ -23,8 +30,12 @@ export const BACKUP_ALLOWED_KEYS = [
   'defense-history/v1',
   'exam-cards/v1',
   'ln_timetable_course_notes_v1',
+  CLASS_NOTES_STORAGE_KEY,
+  HABITS_STORAGE_KEY,
+  QUADRANT_STORAGE_KEY,
   'campus-pref/v1',
   'ui-lite-mode/v1',
+  AI_PRIVACY_STORAGE_KEY,
 ] as const;
 
 export type BackupKey = (typeof BACKUP_ALLOWED_KEYS)[number];
@@ -44,13 +55,16 @@ export interface BackupPreview {
   defenseHistory: number;
   examCards: number;
   courseNotes: number;
+  classNotes: number;
+  habits: number;
+  quadrants: number;
   prefsCount: number;
   totalItems: number;
 }
 
 export type BackupParseResult =
-  | { ok: true; payload: BackupPayload; preview: BackupPreview; ignoredKeys: string[] }
-  | { ok: false; error: string };
+  | { ok: true; payload: BackupPayload; preview: BackupPreview; ignoredKeys: string[]; encrypted?: boolean }
+  | { ok: false; error: string; needsPassphrase?: boolean };
 
 export type BackupApplyResult =
   | { ok: true; preview: BackupPreview; mode: BackupRestoreMode; conflicts: number; before: number; fingerprint: string }
@@ -62,6 +76,8 @@ const ARRAY_LIMITS: Record<string, { label: string; timeField: string; max: numb
   'study-focus/v1': { label: '专注记录', timeField: 'finishedAt', max: MAX_HISTORY_RECORDS },
   'defense-history/v1': { label: '答辩复盘', timeField: 'savedAt', max: MAX_DEFENSE_HISTORY },
   'exam-cards/v1': { label: '考场卡', timeField: 'updatedAt', max: MAX_EXAM_CARDS },
+  [CLASS_NOTES_STORAGE_KEY]: { label: '课堂笔记', timeField: 'updatedAt', max: MAX_CLASS_NOTES },
+  [HABITS_STORAGE_KEY]: { label: '习惯打卡', timeField: 'updatedAt', max: MAX_HABITS },
 };
 
 function hasOwn(obj: object, key: string): boolean {
@@ -135,9 +151,15 @@ function previewOf(data: Partial<Record<BackupKey, string>>): BackupPreview {
   const courseNotes = notesObj !== null && notesObj !== 'invalid'
     ? Object.keys(notesObj).filter((k) => k.trim() !== '').length
     : 0;
+  const classNotes = (parseJsonArray(data[CLASS_NOTES_STORAGE_KEY]) ?? []).length;
+  const habits = (parseJsonArray(data[HABITS_STORAGE_KEY]) ?? []).length;
+  const quadObj = parseJsonObject(data[QUADRANT_STORAGE_KEY]);
+  const quadrants = quadObj !== null && quadObj !== 'invalid' ? Object.keys(quadObj).length : 0;
   let prefsCount = 0;
   if (data['campus-pref/v1'] === 'guangzhou' || data['campus-pref/v1'] === 'qingyuan') prefsCount += 1;
   if (data['ui-lite-mode/v1'] === '1') prefsCount += 1;
+  const privacyObj = parseJsonObject(data[AI_PRIVACY_STORAGE_KEY]);
+  if (privacyObj !== null && privacyObj !== 'invalid' && normalizeAiPrivacyPrefs(privacyObj) !== null) prefsCount += 1;
   return {
     goals,
     hasStudyPlan,
@@ -145,8 +167,20 @@ function previewOf(data: Partial<Record<BackupKey, string>>): BackupPreview {
     defenseHistory,
     examCards,
     courseNotes,
+    classNotes,
+    habits,
+    quadrants,
     prefsCount,
-    totalItems: goals + (hasStudyPlan ? 1 : 0) + focusSessions + defenseHistory + examCards + courseNotes + prefsCount,
+    totalItems: goals
+      + (hasStudyPlan ? 1 : 0)
+      + focusSessions
+      + defenseHistory
+      + examCards
+      + courseNotes
+      + classNotes
+      + habits
+      + quadrants
+      + prefsCount,
   };
 }
 
@@ -184,14 +218,36 @@ export function exportLocalBackup(nowMs: number = Date.now()): string {
   return text;
 }
 
-/** 严格校验备份文本：格式、版本、校验码、字段白名单与单键数据结构。 */
-export function parseAndValidateBackup(raw: string): BackupParseResult {
+/** 可选口令认证加密导出：先构造并校验标准 v1 JSON，再封装为 `ln-enc-v1` 密文。 */
+export function exportEncryptedBackup(passphrase: string, nowMs: number = Date.now()): string {
+  const plain = exportLocalBackup(nowMs);
+  return encryptBackupText(plain, passphrase);
+}
+
+export function isEncryptedBackup(raw: string): boolean {
+  return isEncryptedBackupText(raw);
+}
+
+/** 严格校验备份文本：自动识别口令加密包，校验格式、版本、校验码、字段白名单与单键数据结构。 */
+export function parseAndValidateBackup(raw: string, passphrase = ''): BackupParseResult {
   if (typeof raw !== 'string' || raw.trim() === '') {
     return { ok: false, error: '请先粘贴备份 JSON 文本' };
   }
+  let plain = raw.trim();
+  let encrypted = false;
+  if (isEncryptedBackupText(plain)) {
+    encrypted = true;
+    if (passphrase.trim() === '') {
+      return { ok: false, error: '检测到口令加密备份，请先输入解密口令再校验预览', needsPassphrase: true };
+    }
+    const dec = decryptBackupText(plain, passphrase);
+    if (!dec.ok) return { ok: false, error: dec.error, needsPassphrase: true };
+    plain = dec.plain;
+  }
+
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw.trim());
+    parsed = JSON.parse(plain);
   } catch {
     return { ok: false, error: '备份文本不是合法的 JSON 格式，请检查是否复制完整' };
   }
@@ -242,6 +298,8 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
         const valid = typedKey === 'goal-days/v1' ? normalizeGoal(row) !== null
           : typedKey === 'study-focus/v1' ? normalizeFocusHistory([row]).length === 1
           : typedKey === 'exam-cards/v1' ? normalizeExamCards([row]).length === 1
+          : typedKey === CLASS_NOTES_STORAGE_KEY ? normalizeClassNotes([row]).length === 1
+          : typedKey === HABITS_STORAGE_KEY ? normalizeHabits([row]).length === 1
           : normalizeItem(row) !== null;
         if (!valid || typeof row.id !== 'string' || !row.id.trim() || ids.has(row.id)) {
           return { ok: false, error: `${label}记录无效或编号重复，已停止恢复` };
@@ -257,6 +315,18 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
     } else if (typedKey === 'ln_timetable_course_notes_v1') {
       if (parseJsonObject(val) === 'invalid') {
         return { ok: false, error: '课程随手记数据格式损坏，无法恢复' };
+      }
+      cleanData[typedKey] = val;
+    } else if (typedKey === QUADRANT_STORAGE_KEY) {
+      const parsedObj = parseJsonObject(val);
+      if (parsedObj === null || parsedObj === 'invalid' || normalizeQuadrantMap(parsedObj) === null) {
+        return { ok: false, error: '四象限分类数据格式损坏，无法恢复' };
+      }
+      cleanData[typedKey] = val;
+    } else if (typedKey === AI_PRIVACY_STORAGE_KEY) {
+      const parsedObj = parseJsonObject(val);
+      if (parsedObj === null || parsedObj === 'invalid' || normalizeAiPrivacyPrefs(parsedObj) === null) {
+        return { ok: false, error: 'AI 隐私偏好格式损坏，无法恢复' };
       }
       cleanData[typedKey] = val;
     } else if (typedKey === 'campus-pref/v1') {
@@ -278,13 +348,14 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
     checksum: computeBackupChecksum(cleanData as Record<string, unknown>),
     data: cleanData,
   };
-  return { ok: true, payload, preview: previewOf(cleanData), ignoredKeys };
+  return { ok: true, payload, preview: previewOf(cleanData), ignoredKeys, encrypted };
 }
 
 function mergeArrayJson(
   existingRaw: string | null,
   incomingRaw: string,
   timeField: string,
+  mergeHabitLogs = false,
 ): string {
   const existing = existingRaw === null ? [] : (parseJsonArray(existingRaw) ?? []);
   const incoming = parseJsonArray(incomingRaw) ?? [];
@@ -308,7 +379,13 @@ function mergeArrayJson(
     } else {
       const prevTime = typeof prev[timeField] === 'number' ? (prev[timeField] as number) : 0;
       const nextTime = typeof item[timeField] === 'number' ? (item[timeField] as number) : 0;
-      if (nextTime >= prevTime) byId.set(id, item);
+      const base = nextTime >= prevTime ? { ...item } : { ...prev };
+      if (mergeHabitLogs) {
+        const prevLogs = (prev.logs && typeof prev.logs === 'object' && !Array.isArray(prev.logs)) ? (prev.logs as Record<string, unknown>) : {};
+        const nextLogs = (item.logs && typeof item.logs === 'object' && !Array.isArray(item.logs)) ? (item.logs as Record<string, unknown>) : {};
+        base.logs = { ...prevLogs, ...nextLogs };
+      }
+      byId.set(id, base);
     }
   }
 
@@ -378,6 +455,23 @@ function mergeCourseNotesJson(existingRaw: string | null, incomingRaw: string): 
   return JSON.stringify(merged);
 }
 
+function mergeQuadrantsJson(existingRaw: string | null, incomingRaw: string): string {
+  const prev = parseJsonObject(existingRaw ?? undefined);
+  const next = parseJsonObject(incomingRaw);
+  const out: Record<string, string> = {};
+  if (prev !== null && prev !== 'invalid') {
+    for (const k of Object.keys(prev)) {
+      if (isQuadrantKey(prev[k])) out[k] = prev[k] as string;
+    }
+  }
+  if (next !== null && next !== 'invalid') {
+    for (const k of Object.keys(next)) {
+      if (isQuadrantKey(next[k])) out[k] = next[k] as string;
+    }
+  }
+  return JSON.stringify(out);
+}
+
 function removeKey(key: BackupKey): void {
   if (typeof wx.removeStorageSync === 'function') {
     wx.removeStorageSync(key);
@@ -442,7 +536,7 @@ export function applyLocalBackup(
       if (!previous) return { ok: false, error: '本机记录损坏，已停止合并' };
       const ids = new Set(previous.map(row => row.id).filter(Boolean));
       conflicts += (parseJsonArray(incomingVal) ?? []).filter(row => ids.has(row.id)).length;
-      plan.set(key, mergeArrayJson(existingVal, incomingVal, cfg.timeField));
+      plan.set(key, mergeArrayJson(existingVal, incomingVal, cfg.timeField, key === HABITS_STORAGE_KEY));
     } else if (key === 'study-plan/v1') {
       const previous = normalizePlan(parseJsonObject(existingVal ?? undefined));
       const next = normalizePlan(parseJsonObject(incomingVal));
@@ -452,6 +546,9 @@ export function applyLocalBackup(
     } else if (key === 'ln_timetable_course_notes_v1') {
       if (parseJsonObject(current[key]) === 'invalid') return { ok: false, error: '本机随手记损坏，已停止合并' };
       plan.set(key, mergeCourseNotesJson(existingVal, incomingVal));
+    } else if (key === QUADRANT_STORAGE_KEY) {
+      if (parseJsonObject(current[key]) === 'invalid') return { ok: false, error: '本机四象限映射损坏，已停止合并' };
+      plan.set(key, mergeQuadrantsJson(existingVal, incomingVal));
     } else {
       plan.set(key, incomingVal);
     }

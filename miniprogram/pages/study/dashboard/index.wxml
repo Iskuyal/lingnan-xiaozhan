@@ -1,0 +1,192 @@
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
+  <view class="dash-head">
+    <view>
+      <view class="u2-kicker">学习复盘 · 纯本机聚合</view>
+      <view class="u2-h1">效率与习惯</view>
+    </view>
+    <view class="dash-streak-pill u2-num">连续 {{snapshot.currentStreakDays}} 天</view>
+  </view>
+
+  <view id="dash-main-seg" class="lg-seg dash-seg" role="radiogroup" aria-label="视图切换">
+    <view id="dash-tab-dashboard" class="lg-seg-item {{activeTab === 'dashboard' ? 'on' : ''}}" hover-class="pressed" data-tab="dashboard" bindtap="onSwitchTab">效率看板</view>
+    <view id="dash-tab-habits" class="lg-seg-item {{activeTab === 'habits' ? 'on' : ''}}" hover-class="pressed" data-tab="habits" bindtap="onSwitchTab">习惯打卡</view>
+  </view>
+
+  <block wx:if="{{activeTab === 'dashboard'}}">
+    <view class="dash-period-seg" role="radiogroup" aria-label="统计周期">
+      <view class="dash-period-btn {{period === 'day' ? 'on' : ''}}" hover-class="pressed" data-period="day" bindtap="onSwitchPeriod">日报</view>
+      <view class="dash-period-btn {{period === 'week' ? 'on' : ''}}" hover-class="pressed" data-period="week" bindtap="onSwitchPeriod">周报</view>
+      <view class="dash-period-btn {{period === 'month' ? 'on' : ''}}" hover-class="pressed" data-period="month" bindtap="onSwitchPeriod">月报</view>
+    </view>
+
+    <view class="u2-card dash-card">
+      <view class="dash-row-between">
+        <view class="dash-nav-btn" hover-class="pressed" bindtap="onPrevPeriod" aria-label="上一周期">‹</view>
+        <view id="dash-period-label" class="u2-card-title u2-num">{{snapshot.periodLabel}}</view>
+        <view class="dash-nav-btn {{offset >= 0 ? 'off' : ''}}" hover-class="{{offset >= 0 ? 'none' : 'pressed'}}" bindtap="onNextPeriod" aria-label="下一周期">›</view>
+      </view>
+
+      <view class="dash-kpi-grid">
+        <view class="dash-kpi-cell">
+          <view class="dash-kpi-label">累计专注</view>
+          <view id="dash-focus-min" class="dash-kpi-val u2-num">{{snapshot.focusMinutes}} 分</view>
+          <view class="dash-kpi-delta {{snapshot.focusDeltaUp ? '' : 'warn'}} u2-num">{{snapshot.focusDeltaText}}</view>
+        </view>
+        <view class="dash-kpi-cell">
+          <view class="dash-kpi-label">计划与习惯打卡</view>
+          <view id="dash-checkin-cnt" class="dash-kpi-val u2-num">{{snapshot.checkInCount}} 次</view>
+          <view class="dash-kpi-delta {{snapshot.checkInDeltaUp ? '' : 'warn'}} u2-num">{{snapshot.checkInDeltaText}}</view>
+        </view>
+        <view class="dash-kpi-cell">
+          <view class="dash-kpi-label">课程作业完成</view>
+          <view class="dash-kpi-val u2-num">{{snapshot.todoDoneCount}} / {{snapshot.todoTotalCount}}</view>
+          <view class="dash-kpi-delta u2-num">{{snapshot.todoRateText}}</view>
+        </view>
+        <view class="dash-kpi-cell">
+          <view class="dash-kpi-label">连续学习</view>
+          <view class="dash-kpi-val u2-num">{{snapshot.currentStreakDays}} 天</view>
+          <view class="dash-kpi-delta u2-num">最长 {{snapshot.longestStreakDays}} 天</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="u2-card dash-card">
+      <view class="dash-row-between">
+        <view class="u2-card-title">{{snapshot.monthLabel}}</view>
+        <view class="u2-xs u2-muted">点击日期看明细</view>
+      </view>
+      <view class="dash-heat-head">
+        <text>一</text><text>二</text><text>三</text><text>四</text><text>五</text><text>六</text><text>日</text>
+      </view>
+      <view id="dash-heatmap" class="dash-heat-grid">
+        <view
+          wx:for="{{snapshot.heatmapCells}}"
+          wx:key="index"
+          class="dash-heat-cell {{item.empty ? 'empty' : ('l' + item.level)}} {{item.isToday ? 'is-today' : ''}}"
+          data-date="{{item.date}}"
+          bindtap="onTapHeatCell"
+        >{{item.dayText}}</view>
+      </view>
+      <view id="dash-day-detail" class="u2-xs u2-muted u2-num">{{selectedDayText}}</view>
+    </view>
+
+    <view class="u2-card dash-card">
+      <view class="dash-row-between">
+        <view class="u2-card-title">本机规则复盘</view>
+        <view class="u2-tag">0 云调用</view>
+      </view>
+      <view id="dash-local-summary" class="dash-summary">{{snapshot.localSummary}}</view>
+
+      <view wx:if="{{aiText !== ''}}" id="dash-ai-summary" class="ai-card">
+        <view class="ai-tag">AI 深化建议</view>
+        <view class="dash-summary dash-ai-body">{{aiText}}</view>
+      </view>
+      <view wx:if="{{aiError !== ''}}" id="dash-ai-error" class="u2-notice u2-notice-error">{{aiError}}</view>
+
+      <view class="dash-ai-bar">
+        <button id="dash-ai-btn" class="u2-btn u2-btn-secondary u2-btn-sm" disabled="{{aiLoading}}" hover-class="pressed" bindtap="onRequestAiReview">{{aiLoading ? '整理中…' : '用 AI 深化复盘'}}</button>
+        <view class="u2-text-link" hover-class="pressed" bindtap="openAiPrivacy">{{aiEnabled ? (aiStudyContext ? '仅发聚合统计' : '不发统计数') : 'AI 已关闭'}} ›</view>
+      </view>
+
+      <view class="u2-btn-pair">
+        <button class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="openFocus">开始专注</button>
+        <button class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="openPoster">生成战报图</button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="dash-habit-bar">
+      <view class="u2-sm u2-muted">支持自建日常习惯与近 30 天漏签补签，与备考计划快照互相独立。</view>
+      <button id="habit-add-open" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="onOpenHabitForm">新建自定义习惯</button>
+    </view>
+
+    <view wx:if="{{habits.length === 0}}" id="habit-empty" class="u2-empty dash-empty">
+      <view class="u2-empty-title">还没有自定义习惯</view>
+      <view class="u2-empty-copy">可以记背单词、体测长跑或晚间复习，每日一键点亮并同步计入学习热力图。</view>
+    </view>
+
+    <view wx:for="{{habits}}" wx:key="id" class="u2-card dash-card">
+      <view class="dash-row-between">
+        <view class="dash-habit-main">
+          <view class="u2-card-title">{{item.title}}</view>
+          <view class="u2-xs u2-muted u2-num">{{item.categoryLabel}} · {{item.rangeText}} · 累计 {{item.totalCount}} 次</view>
+        </view>
+        <view class="dash-streak-pill u2-num">连打 {{item.streak}} 天</view>
+      </view>
+
+      <view class="dash-chip-row">
+        <view
+          wx:for="{{item.chips}}"
+          wx:for-item="chip"
+          wx:key="date"
+          class="dash-day-chip {{chip.checked ? (chip.backfill ? 'backfill' : 'done') : ''}} {{chip.canToggle ? '' : 'off'}}"
+          hover-class="{{chip.canToggle ? 'pressed' : 'none'}}"
+          data-id="{{item.id}}"
+          data-date="{{chip.date}}"
+          bindtap="onToggleHabitChip"
+        >
+          <text class="u2-num">{{chip.dayNum}}</text>
+          <text class="dash-chip-mark">{{chip.checked ? (chip.backfill ? '补' : '✓') : '·'}}</text>
+        </view>
+      </view>
+
+      <view class="dash-row-between">
+        <button
+          class="u2-btn {{item.checkedToday ? 'u2-btn-secondary' : 'u2-btn-primary'}} u2-btn-sm"
+          hover-class="pressed"
+          data-id="{{item.id}}"
+          bindtap="onToggleHabitToday"
+        >{{item.checkedToday ? '今日已完成' : '今日打卡'}}</button>
+        <view class="u2-text-link" hover-class="pressed" data-id="{{item.id}}" bindtap="onDeleteHabit">移入回收站</view>
+      </view>
+    </view>
+  </block>
+
+  <view class="u2-source">
+    <view class="u2-source-line">全部统计与热力图均来自本机真实记录，不上传个人数据。</view>
+  </view>
+
+  <view wx:if="{{formOpen}}" id="habit-sheet-mask" class="lg-sheet-mask" catchtap="onCloseHabitForm">
+    <view class="lg-sheet" role="dialog" aria-label="新建自定义习惯" catchtap="stopTap">
+      <view class="lg-sheet-handle"></view>
+      <view class="dash-row-between">
+        <view class="u2-card-title">新建自定义习惯</view>
+        <view class="u2-text-link" hover-class="pressed" bindtap="onCloseHabitForm">关闭</view>
+      </view>
+
+      <input
+        id="habit-title-input"
+        class="dash-input"
+        value="{{formTitle}}"
+        maxlength="24"
+        cursor-spacing="24"
+        placeholder="例如：每天背 30 个四级词汇"
+        bindinput="onFormTitleInput"
+      />
+
+      <view class="dash-cat-row">
+        <view
+          wx:for="{{habitCategories}}"
+          wx:key="key"
+          class="dash-cat-pill {{formCategory === item.key ? 'on' : ''}}"
+          hover-class="pressed"
+          data-cat="{{item.key}}"
+          bindtap="onPickCategory"
+        >{{item.label}}</view>
+      </view>
+
+      <view class="dash-date-pair">
+        <picker mode="date" value="{{formStartDate}}" bindchange="onStartDateChange">
+          <view class="dash-picker u2-num">开始：{{formStartDate}}</view>
+        </picker>
+        <picker mode="date" value="{{formEndDate || formStartDate}}" bindchange="onEndDateChange">
+          <view class="dash-picker u2-num">结束：{{formEndDate || '长期'}}</view>
+        </picker>
+      </view>
+      <view wx:if="{{formEndDate !== ''}}" class="u2-text-link" bindtap="onClearEndDate">改为长期习惯</view>
+      <view wx:if="{{formError !== ''}}" class="u2-notice u2-notice-error">{{formError}}</view>
+      <button id="habit-save-btn" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="onSaveHabit">保存习惯</button>
+    </view>
+  </view>
+</view>

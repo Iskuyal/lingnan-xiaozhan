@@ -19,7 +19,11 @@ export type TriageTarget =
   | 'focus'
   | 'calendar'
   | 'fitness'
-  | 'news';
+  | 'news'
+  | 'dashboard'
+  | 'tasks'
+  | 'notes'
+  | 'data-hub';
 
 export interface TriageDecision {
   target: TriageTarget;
@@ -45,6 +49,30 @@ export const TRIAGE_SCENARIOS: readonly TriageScenario[] = [
 ];
 
 const RULES: readonly { target: TriageTarget; route: string; label: string; pattern: RegExp }[] = [
+  {
+    target: 'dashboard',
+    route: '/pages/study/dashboard/index',
+    label: '学习效率看板与习惯打卡',
+    pattern: /效率看板|热力图|周报|月报|习惯打卡|补签|连续学习/u,
+  },
+  {
+    target: 'tasks',
+    route: '/pages/study/tasks/index',
+    label: '跨课程作业与四象限',
+    pattern: /四象限|全部作业|作业清单|作业总览|截止清单|ddl汇总/iu,
+  },
+  {
+    target: 'notes',
+    route: '/pages/study/notes/index',
+    label: '轻量课堂笔记',
+    pattern: /课堂笔记|写笔记|课程笔记|笔记转待办/u,
+  },
+  {
+    target: 'data-hub',
+    route: '/pages/campus/data-hub/index',
+    label: '回收站与报告导出',
+    pattern: /回收站|误删|恢复记录|导出报告|导出markdown|学习报告/iu,
+  },
   {
     target: 'poster',
     route: '/pages/poster/index',
@@ -132,6 +160,10 @@ const NO_PREFILL_TARGETS: readonly TriageTarget[] = [
   'fitness',
   'news',
   'calendar',
+  'dashboard',
+  'tasks',
+  'notes',
+  'data-hub',
 ];
 
 /** 按用户输入原话在本机判定目标模块；空白输入默认落到课表助手且不预填。 */

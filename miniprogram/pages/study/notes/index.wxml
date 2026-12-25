@@ -1,0 +1,132 @@
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
+  <view class="notes-head">
+    <view>
+      <view class="u2-kicker">课程沉淀 · 一键转待办</view>
+      <view class="u2-h1">课堂笔记</view>
+    </view>
+    <view class="u2-tag u2-num">共 {{totalCount}} 篇</view>
+  </view>
+
+  <view class="notes-search-bar">
+    <input
+      id="notes-search-input"
+      class="notes-search-input"
+      value="{{searchQuery}}"
+      maxlength="40"
+      cursor-spacing="24"
+      placeholder="搜标题、笔记正文或课程名"
+      bindinput="onSearchInput"
+    />
+    <button id="notes-new-btn" class="u2-btn u2-btn-primary u2-btn-sm" hover-class="pressed" bindtap="onOpenNewForm">记笔记</button>
+  </view>
+
+  <view wx:if="{{filterCourseId !== ''}}" class="notes-course-banner">
+    <text class="u2-sm">正在查看课程：{{filterCourseName || '当前课程'}}</text>
+    <text class="u2-text-link" bindtap="onClearCourseFilter">看全部</text>
+  </view>
+
+  <view class="notes-cat-row">
+    <view class="notes-cat-pill {{filterCategory === 'all' ? 'on' : ''}}" data-cat="all" bindtap="onPickFilterCategory">全部</view>
+    <view
+      wx:for="{{categories}}"
+      wx:key="key"
+      class="notes-cat-pill {{filterCategory === item.key ? 'on' : ''}}"
+      data-cat="{{item.key}}"
+      bindtap="onPickFilterCategory"
+    >{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{notes.length === 0}}" id="notes-empty" class="u2-empty">
+    <view class="u2-empty-title">还没有匹配的课堂笔记</view>
+    <view class="u2-empty-copy">按课程记下重点与作业要求，随时可把任意一行一键转为课程作业待办。</view>
+    <button class="u2-btn u2-btn-primary notes-empty-btn" hover-class="pressed" bindtap="onOpenNewForm">写第一篇笔记</button>
+  </view>
+
+  <view wx:for="{{notes}}" wx:key="id" class="u2-card notes-card">
+    <view class="notes-row-between">
+      <view class="u2-card-title notes-card-title">{{item.title}}</view>
+      <view wx:if="{{item.pinned}}" class="u2-tag u2-tag-red">置顶</view>
+    </view>
+    <view class="u2-xs u2-muted u2-num">{{item.courseName}} · {{item.categoryLabel}} · {{item.updatedText}}</view>
+    <view class="notes-body">{{item.content}}</view>
+    <view class="notes-ops">
+      <text class="notes-op-link" data-id="{{item.id}}" bindtap="onTogglePin">{{item.pinned ? '取消置顶' : '置顶'}}</text>
+      <text class="notes-op-link" data-id="{{item.id}}" bindtap="onEditNote">编辑</text>
+      <text class="notes-op-link ok" data-id="{{item.id}}" bindtap="onOpenConvert">一键转待办</text>
+      <text class="notes-op-link warn" data-id="{{item.id}}" bindtap="onDeleteNote">移入回收站</text>
+    </view>
+  </view>
+
+  <view class="u2-actions">
+    <button class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="openTasks">查看全部作业与四象限</button>
+  </view>
+
+  <view wx:if="{{formOpen}}" id="notes-sheet-mask" class="lg-sheet-mask" catchtap="onCloseForm">
+    <view class="lg-sheet" role="dialog" aria-label="编辑课堂笔记" catchtap="stopTap">
+      <view class="lg-sheet-handle"></view>
+      <view class="notes-row-between">
+        <view class="u2-card-title">{{editingId !== '' ? '编辑课堂笔记' : '新建课堂笔记'}}</view>
+        <view class="u2-text-link" hover-class="pressed" bindtap="onCloseForm">关闭</view>
+      </view>
+      <picker mode="selector" range="{{courseChoices}}" range-key="name" value="{{selectedCourseIdx}}" bindchange="onCoursePick">
+        <view class="notes-picker">所属课程：{{courseChoices[selectedCourseIdx].name}} ›</view>
+      </picker>
+      <view class="notes-cat-row">
+        <view
+          wx:for="{{categories}}"
+          wx:key="key"
+          class="notes-cat-pill {{formCategory === item.key ? 'on' : ''}}"
+          data-cat="{{item.key}}"
+          bindtap="onPickFormCategory"
+        >{{item.label}}</view>
+      </view>
+      <input
+        id="notes-title-input"
+        class="notes-input"
+        value="{{formTitle}}"
+        maxlength="40"
+        cursor-spacing="24"
+        placeholder="输入笔记标题"
+        bindinput="onFormTitleInput"
+      />
+      <textarea
+        id="notes-content-input"
+        class="notes-textarea"
+        value="{{formContent}}"
+        maxlength="2000"
+        cursor-spacing="24"
+        placeholder="记下课堂重点，每行一条便于后续一键转为作业待办"
+        bindinput="onFormContentInput"
+      />
+      <view wx:if="{{formError !== ''}}" class="u2-notice u2-notice-error">{{formError}}</view>
+      <button id="notes-save-btn" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="onSaveNote">保存笔记</button>
+    </view>
+  </view>
+
+  <view wx:if="{{convertOpen}}" id="notes-convert-mask" class="lg-sheet-mask" catchtap="onCloseConvert">
+    <view class="lg-sheet" role="dialog" aria-label="一键转为作业待办" catchtap="stopTap">
+      <view class="lg-sheet-handle"></view>
+      <view class="notes-row-between">
+        <view class="u2-card-title">选择要转为待办的行</view>
+        <view class="u2-text-link" hover-class="pressed" bindtap="onCloseConvert">关闭</view>
+      </view>
+      <view class="u2-xs u2-muted">将写入「{{convertCourseName}}」的本机课程随手记待办，并同步出现在作业四象限。</view>
+      <picker mode="date" value="{{convertDueDate}}" bindchange="onConvertDueChange">
+        <view class="notes-picker u2-num">可选截止日：{{convertDueDate || '暂不设置'}} ›</view>
+      </picker>
+      <view class="u2-list">
+        <view
+          wx:for="{{convertLines}}"
+          wx:key="index"
+          class="u2-row"
+          hover-class="pressed"
+          data-line="{{item}}"
+          bindtap="onConvertLineToTodo"
+        >
+          <view class="u2-row-main"><view class="u2-sm">{{item}}</view></view>
+          <view class="u2-tag u2-tag-red">转待办</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

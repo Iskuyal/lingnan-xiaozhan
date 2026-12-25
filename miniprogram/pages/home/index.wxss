@@ -156,6 +156,24 @@ button.home-search-go:not([size='mini']) {
   font-weight: 600;
 }
 .home-search-preview { margin-top: 0; }
+.home-proposal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.home-proposal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.home-proposal-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text, #1d1d1f);
+}
+.home-proposal-btn { align-self: flex-start; }
 
 /* 本周学习计划素白 20px 平面 + 40px 磨砂透明行内动作按钮 */
 .home-plan-card {

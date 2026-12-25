@@ -1,0 +1,6 @@
+/*
+ * 岭南小栈 · 国赛全量规划与数据自主增强设计令牌（2026-12-24）
+ * 严格复用并对齐 docs/design/liquid-glass-2026-12/_tokens.css 与 miniprogram/app.wxss，
+ * 守住 WCAG 2.1 AA 对比度（>= 4.5:1）、>= 12px 字号与 400/600/700 三档字重。
+ */
+@import url('../liquid-glass-2026-12/_tokens.css');

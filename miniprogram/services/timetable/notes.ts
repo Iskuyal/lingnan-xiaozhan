@@ -98,6 +98,57 @@ export function loadCourseNote(courseId: string): CourseNoteRecord {
   catch { return emptyRecord(); }
 }
 
+/** 读取全部课程的本机随手记映射（供跨课程作业汇总、效率看板与本机检索共用）。 */
+export function loadAllCourseNotes(): Record<string, CourseNoteRecord> {
+  try {
+    const rawMap = readAllNotes();
+    const out: Record<string, CourseNoteRecord> = {};
+    for (const courseId of Object.keys(rawMap)) {
+      const id = normalizeCourseId(courseId);
+      if (id === '' || id === '__proto__' || id === 'constructor' || id === 'prototype') continue;
+      const clean = sanitizeRecord(rawMap[courseId]);
+      if (clean.absenceCount > 0 || clean.todos.length > 0) out[id] = clean;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** 从回收站恢复一条指定课程的作业待办（保持单课上限与防重号校验）。 */
+export function restoreCourseTodo(
+  courseId: string,
+  todoRaw: CourseTodoItem,
+): { ok: true; note: CourseNoteRecord } | { ok: false; error: string } {
+  const id = normalizeCourseId(courseId);
+  if (id === '') return { ok: false, error: '原课程标识无效，无法恢复' };
+  const title = typeof todoRaw?.title === 'string' ? todoRaw.title.trim().slice(0, MAX_TODO_TITLE_LENGTH) : '';
+  const todoId = typeof todoRaw?.id === 'string' ? todoRaw.id.trim() : '';
+  if (todoId === '' || title === '') return { ok: false, error: '原作业内容损坏，无法恢复' };
+  const dueDate = typeof todoRaw.dueDate === 'string' && isValidDate(todoRaw.dueDate.trim()) ? todoRaw.dueDate.trim() : '';
+  let map: NoteStoreMap;
+  try { map = readAllNotes(); }
+  catch { return { ok: false, error: '读取课程随手记失败，未恢复' }; }
+  const current = sanitizeRecord(map[id]);
+  if (current.todos.some((item) => item.id === todoId)) return { ok: true, note: current };
+  if (current.todos.length >= MAX_COURSE_TODOS) {
+    return { ok: false, error: `该课程待办已达上限 ${MAX_COURSE_TODOS} 条` };
+  }
+  const restored: CourseTodoItem = {
+    id: todoId,
+    title,
+    dueDate,
+    done: todoRaw.done === true,
+    createdAt: typeof todoRaw.createdAt === 'number' && Number.isFinite(todoRaw.createdAt) ? todoRaw.createdAt : Date.now(),
+  };
+  try {
+    const saved = saveCourseNote(map, id, { ...current, todos: [...current.todos, restored] });
+    return { ok: true, note: saved };
+  } catch {
+    return { ok: false, error: '写入课程随手记失败，未恢复' };
+  }
+}
+
 /** 删除整门课程对应的本机随手记（删课成功后调用，避免孤儿记录残留）。 */
 export function removeCourseNote(courseId: string): void {
   const id = normalizeCourseId(courseId);

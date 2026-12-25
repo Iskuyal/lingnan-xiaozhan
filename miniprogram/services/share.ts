@@ -212,3 +212,31 @@ export function aiTrustShare(): ShareAppPayload {
     path: '/pages/campus/ai-trust/index',
   };
 }
+
+export function dashboardShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 学习效率看板与习惯打卡',
+    path: '/pages/study/dashboard/index',
+  };
+}
+
+export function tasksShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 跨课程作业总览与四象限',
+    path: '/pages/study/tasks/index',
+  };
+}
+
+export function notesShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 轻量课堂笔记与作业转化',
+    path: '/pages/study/notes/index',
+  };
+}
+
+export function dataHubShare(): ShareAppPayload {
+  return {
+    title: '岭南小栈 · 本机数据回收站与学习报告导出',
+    path: '/pages/campus/data-hub/index',
+  };
+}

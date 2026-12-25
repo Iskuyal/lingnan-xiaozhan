@@ -85,6 +85,29 @@
 
 .ai-trust-button { margin-top: 12px; }
 .ai-trust-error { margin-top: 6px; font-size: 14px; font-weight: 400; line-height: 18px; }
+.ai-privacy-list { margin-bottom: 12px; }
+.ai-switch {
+  width: 46px;
+  height: 28px;
+  padding: 2px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--fill, #e8e8ed);
+  border: 1px solid var(--divider, #e8e8ed);
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.ai-switch.is-on {
+  background: var(--success, #146b5e);
+  border-color: var(--success, #146b5e);
+  justify-content: flex-end;
+}
+.ai-switch-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--surface, #ffffff);
+}
 .ai-trust-back-wrap { margin-top: 8px; }
 .ai-trust-back,
 button.ai-trust-back:not([size='mini']) {

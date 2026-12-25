@@ -1,0 +1,85 @@
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
+  <view class="dh-head">
+    <view class="u2-kicker">数据自主 · 防误删与可读导出</view>
+    <view class="u2-h1">回收站与导出</view>
+  </view>
+
+  <view class="lg-seg dh-seg" role="radiogroup" aria-label="功能切换">
+    <view id="dh-tab-recycle" class="lg-seg-item {{activeTab === 'recycle' ? 'on' : ''}}" hover-class="pressed" data-tab="recycle" bindtap="onSwitchTab">回收站 ({{totalBinCount}})</view>
+    <view id="dh-tab-export" class="lg-seg-item {{activeTab === 'export' ? 'on' : ''}}" hover-class="pressed" data-tab="export" bindtap="onSwitchTab">可读导出</view>
+  </view>
+
+  <block wx:if="{{activeTab === 'recycle'}}">
+    <view class="dh-filter-row">
+      <view class="dh-pill {{filterKind === 'all' ? 'on' : ''}}" data-kind="all" bindtap="onFilterKind">全部</view>
+      <view class="dh-pill {{filterKind === 'goal' ? 'on' : ''}}" data-kind="goal" bindtap="onFilterKind">目标日</view>
+      <view class="dh-pill {{filterKind === 'exam' ? 'on' : ''}}" data-kind="exam" bindtap="onFilterKind">考场卡</view>
+      <view class="dh-pill {{filterKind === 'course-todo' ? 'on' : ''}}" data-kind="course-todo" bindtap="onFilterKind">作业</view>
+      <view class="dh-pill {{filterKind === 'class-note' ? 'on' : ''}}" data-kind="class-note" bindtap="onFilterKind">笔记</view>
+      <view class="dh-pill {{filterKind === 'habit' ? 'on' : ''}}" data-kind="habit" bindtap="onFilterKind">习惯</view>
+      <view class="dh-pill {{filterKind === 'defense' ? 'on' : ''}}" data-kind="defense" bindtap="onFilterKind">答辩</view>
+    </view>
+
+    <view wx:if="{{items.length === 0}}" id="dh-bin-empty" class="u2-empty">
+      <view class="u2-empty-title">回收站为空</view>
+      <view class="u2-empty-copy">删除目标日、考场卡、课程作业、课堂笔记、习惯或答辩复盘后，会在此自动保留 30 天供误删恢复。</view>
+    </view>
+
+    <block wx:else>
+      <view class="u2-list">
+        <view wx:for="{{items}}" wx:key="id" class="dh-bin-row">
+          <view class="dh-check {{item.selected ? 'on' : ''}}" data-id="{{item.id}}" bindtap="onToggleSelect">{{item.selected ? '✓' : ''}}</view>
+          <view class="dh-bin-main">
+            <view class="dh-bin-title">{{item.title}}</view>
+            <view class="u2-xs u2-muted u2-num">{{item.kindLabel}} · 剩余 {{item.remainDays}} 天{{item.subtitle !== '' ? (' · ' + item.subtitle) : ''}}</view>
+            <view class="dh-bin-ops">
+              <text class="dh-op ok" data-id="{{item.id}}" bindtap="onRestoreOne">一键恢复</text>
+              <text class="dh-op warn" data-id="{{item.id}}" bindtap="onDeletePermanent">彻底删除</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="u2-btn-pair dh-actions">
+        <button id="dh-restore-batch" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="onRestoreSelectedOrAll">{{selectedCount > 0 ? ('恢复已选 ' + selectedCount + ' 项') : '恢复全部'}}</button>
+        <button id="dh-clear-bin" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="onClearBin">清空回收站</button>
+      </view>
+    </block>
+  </block>
+
+  <block wx:else>
+    <view class="u2-card dh-card">
+      <view class="u2-card-title">选择导出范围与格式</view>
+      <view class="dh-filter-row">
+        <view class="dh-pill {{range === '7d' ? 'on' : ''}}" data-range="7d" bindtap="onPickRange">近 7 天</view>
+        <view class="dh-pill {{range === '30d' ? 'on' : ''}}" data-range="30d" bindtap="onPickRange">近 30 天</view>
+        <view class="dh-pill {{range === 'all' ? 'on' : ''}}" data-range="all" bindtap="onPickRange">全部记录</view>
+      </view>
+      <view class="lg-seg">
+        <view class="lg-seg-item {{format === 'markdown' ? 'on' : ''}}" data-format="markdown" bindtap="onPickFormat">Markdown</view>
+        <view class="lg-seg-item {{format === 'text' ? 'on' : ''}}" data-format="text" bindtap="onPickFormat">纯文本</view>
+      </view>
+
+      <view class="u2-card-title">包含内容</view>
+      <view class="dh-filter-row">
+        <view class="dh-pill {{sections.efficiency ? 'on' : ''}}" data-section="efficiency" bindtap="onToggleSection">效率复盘</view>
+        <view class="dh-pill {{sections.tasks ? 'on' : ''}}" data-section="tasks" bindtap="onToggleSection">作业与目标</view>
+        <view class="dh-pill {{sections.habits ? 'on' : ''}}" data-section="habits" bindtap="onToggleSection">习惯汇总</view>
+        <view class="dh-pill {{sections.notes ? 'on' : ''}}" data-section="notes" bindtap="onToggleSection">课堂笔记</view>
+        <view class="dh-pill {{sections.defense ? 'on' : ''}}" data-section="defense" bindtap="onToggleSection">答辩复盘</view>
+      </view>
+
+      <view class="u2-xs u2-muted u2-num">预览 {{exportResult.fileName}} · 共 {{exportResult.charCount}} 字 / {{exportResult.lineCount}} 行</view>
+      <view id="dh-export-preview" class="dh-preview">{{exportPreviewText}}</view>
+
+      <view class="u2-btn-pair">
+        <button id="dh-export-file" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="onShareExportFile">转发文件</button>
+        <button id="dh-export-copy" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="onCopyExportText">复制全文</button>
+      </view>
+    </view>
+  </block>
+
+  <view class="u2-source">
+    <view class="u2-source-line">回收站与可读导出均在设备本机完成，不向服务器上传个人笔记与作业记录。</view>
+  </view>
+</view>

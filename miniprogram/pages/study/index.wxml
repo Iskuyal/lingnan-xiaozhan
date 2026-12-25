@@ -59,6 +59,33 @@
       <text wx:if="{{plan.hasPlan}}" class="study-row-val u2-num">{{plan.doneCount}}/{{plan.totalCount}} 段</text>
       <text class="u2-chev">›</text>
     </view>
+    <view id="study-dashboard-entry" class="u2-row" hover-class="pressed" data-route="/pages/study/dashboard/index" bindtap="openTool" aria-label="学习效率看板与习惯打卡">
+      <view class="u2-icon u2-icon-ok"><image class="u2-icon-img" src="/assets/ui-v2/v2-pulse.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">效率看板与习惯打卡</view>
+        <view class="u2-row-sub">周报月报热力图、连续天数与漏签补签</view>
+      </view>
+      <text wx:if="{{streakDays > 0}}" class="study-row-val u2-num">连打 {{streakDays}} 天</text>
+      <text class="u2-chev">›</text>
+    </view>
+    <view id="study-tasks-entry" class="u2-row" hover-class="pressed" data-route="/pages/study/tasks/index" bindtap="openTool" aria-label="全部作业与四象限">
+      <view class="u2-icon"><image class="u2-icon-img" src="/assets/ui-v2/v2-list.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">全部作业与四象限</view>
+        <view class="u2-row-sub">汇总课程作业、目标日与考场卡并分优先级</view>
+      </view>
+      <text wx:if="{{pendingTaskCount > 0}}" class="study-row-val u2-num">{{pendingTaskCount}} 项待办</text>
+      <text class="u2-chev">›</text>
+    </view>
+    <view id="study-notes-entry" class="u2-row" hover-class="pressed" data-route="/pages/study/notes/index" bindtap="openTool" aria-label="轻量课堂笔记">
+      <view class="u2-icon u2-icon-plain"><image class="u2-icon-img" src="/assets/ui-v2/v2-book.svg" /></view>
+      <view class="u2-row-main">
+        <view class="u2-row-title">轻量课堂笔记</view>
+        <view class="u2-row-sub">按课程记重点、置顶搜索与一键转作业待办</view>
+      </view>
+      <text wx:if="{{classNoteCount > 0}}" class="study-row-val u2-num">{{classNoteCount}} 篇</text>
+      <text class="u2-chev">›</text>
+    </view>
     <view id="study-poster-tile" class="u2-row" hover-class="pressed" bindtap="openPoster" aria-label="生成备考进度图">
       <view class="u2-icon u2-icon-plain"><image class="u2-icon-img" src="/assets/ui-v2/v2-poster.svg" /></view>
       <view class="u2-row-main">

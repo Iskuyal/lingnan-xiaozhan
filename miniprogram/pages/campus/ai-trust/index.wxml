@@ -85,6 +85,40 @@
     </view>
   </block>
 
+  <view class="u2-section">
+    <view class="u2-section-title">本机 AI 隐私与数据范围控制</view>
+    <view class="u2-section-note">仅存本机</view>
+  </view>
+  <view id="ai-privacy-panel" class="u2-list ai-privacy-list">
+    <view class="u2-row" hover-class="pressed" data-key="enabled" bindtap="onTogglePrivacy">
+      <view class="u2-row-main">
+        <view class="u2-row-title">全局 AI 能力开关</view>
+        <view class="u2-row-sub">关闭后拦截全部付费 AI 调用，所有手工与本机功能继续可用</view>
+      </view>
+      <view id="ai-privacy-enabled" class="ai-switch {{privacy.enabled ? 'is-on' : ''}}" role="switch" aria-checked="{{privacy.enabled}}">
+        <view class="ai-switch-thumb"></view>
+      </view>
+    </view>
+    <view class="u2-row" hover-class="pressed" data-key="attachTimetableContext" bindtap="onTogglePrivacy">
+      <view class="u2-row-main">
+        <view class="u2-row-title">课表助手附带个人课表</view>
+        <view class="u2-row-sub">关闭后仅发送当前提问，不附带课程表字段</view>
+      </view>
+      <view id="ai-privacy-timetable" class="ai-switch {{privacy.attachTimetableContext ? 'is-on' : ''}}" role="switch" aria-checked="{{privacy.attachTimetableContext}}">
+        <view class="ai-switch-thumb"></view>
+      </view>
+    </view>
+    <view class="u2-row" hover-class="pressed" data-key="attachStudyContext" bindtap="onTogglePrivacy">
+      <view class="u2-row-main">
+        <view class="u2-row-title">效率复盘附带汇总统计</view>
+        <view class="u2-row-sub">仅发送专注时长与打卡次数，绝不发送课堂笔记原文</view>
+      </view>
+      <view id="ai-privacy-study" class="ai-switch {{privacy.attachStudyContext ? 'is-on' : ''}}" role="switch" aria-checked="{{privacy.attachStudyContext}}">
+        <view class="ai-switch-thumb"></view>
+      </view>
+    </view>
+  </view>
+
   <view class="ai-trust-back-wrap">
     <button id="ai-trust-back" class="ai-trust-back" hover-class="pressed" bindtap="goBack">返回校园</button>
   </view>

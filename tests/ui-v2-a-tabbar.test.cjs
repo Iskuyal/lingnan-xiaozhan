@@ -92,10 +92,14 @@ test('22 个旧路由一个不少，新增的只有定稿聚合入口与体验�
   }
   assert.deepEqual(app.pages.filter((route) => !ORIGINAL_ROUTES.includes(route)).sort(), [
     'pages/campus/ai-trust/index',
+    'pages/campus/data-hub/index',
     'pages/campus/index',
     'pages/poster/index',
+    'pages/study/dashboard/index',
     'pages/study/focus/index',
     'pages/study/index',
+    'pages/study/notes/index',
+    'pages/study/tasks/index',
     'pages/timetable/tools/index',
   ]);
 });

@@ -44,6 +44,7 @@ import {
   saveDefenseHistoryItem,
   validateCustomOutline,
 } from '../../services/defense/history';
+import { pushToRecycleBin } from '../../services/recycle-bin';
 
 type DefenseTopTab = 'ai' | 'custom' | 'history';
 
@@ -429,11 +430,17 @@ Page({
         if (!res.confirm) return;
         try {
           const next = removeDefenseHistoryItem(id);
+          pushToRecycleBin({
+            kind: 'defense',
+            title: found.title,
+            subtitle: found.summary || found.createdAtText,
+            payload: found,
+          });
           this.setData({
             historyList: next,
             historyOpenItem: this.data.historyOpenItem?.id === id ? null : this.data.historyOpenItem,
           });
-          wx.showToast({ title: '已删除', icon: 'none' });
+          wx.showToast({ title: '已移入回收站', icon: 'none' });
         } catch (error) {
           wx.showToast({ title: error instanceof Error ? error.message : '删除失败', icon: 'none' });
         }

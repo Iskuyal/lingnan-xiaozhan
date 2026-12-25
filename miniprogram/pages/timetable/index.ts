@@ -84,6 +84,9 @@ import {
   enableDemoTimetable,
   isDemoTimetableActive,
 } from '../../services/timetable/demo';
+import { saveTimetableSearchCache } from '../../services/search';
+import { pushToRecycleBin } from '../../services/recycle-bin';
+import { loadAiPrivacyPrefs } from '../../services/ai-privacy';
 import {
   DayChip,
   DayView,
@@ -450,6 +453,7 @@ Page({
     fileGuide: FILE_GUIDE,
     offlineNote: OFFLINE_NOTE,
     assistantOpen: false,
+    assistantAttachContext: true,
     assistantMessages: [] as ChatMessage[],
     assistantInput: '',
     assistantSending: false,
@@ -514,7 +518,7 @@ Page({
     this.setData({ gridExpanded: expanded, gridUi });
   },
   onLoad(query: Query) {
-    this.setData({ liteMode: loadLiteMode() });
+    this.setData({ liteMode: loadLiteMode(), assistantAttachContext: loadAiPrivacyPrefs().attachTimetableContext });
     const injectedToday = typeof query.today === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(query.today) ? query.today : '';
     this.fixedToday = injectedToday;
     this.today = injectedToday === '' ? localToday() : injectedToday;
@@ -559,6 +563,7 @@ Page({
         if (courses.length > 0) {
           // 云端已有真实课表：自动清除残留的本机演示标记，绝不混淆两套数据。
           if (isDemoTimetableActive()) clearDemoTimetable();
+          saveTimetableSearchCache(courses);
         } else if (isDemoTimetableActive()) {
           const demo = buildDemoTimetable();
           courses = demo.courses;
@@ -983,7 +988,35 @@ Page({
     const course = this.data.sheetCourse;
     const todoId = event.currentTarget.dataset.id;
     if (course === null || typeof todoId !== 'string' || todoId === '' || this.guardDemoNote()) return;
+    const removed = this.data.sheetNote.todos.find((item) => item.id === todoId) ?? null;
     this.updateSheetNote(() => removeCourseTodo(course.id, todoId));
+    if (removed !== null) {
+      pushToRecycleBin({
+        kind: 'course-todo',
+        title: removed.title,
+        subtitle: `${course.name}${removed.dueDate ? ` · 截止 ${removed.dueDate}` : ''}`,
+        courseId: course.id,
+        payload: removed,
+      });
+    }
+  },
+  openSheetClassNotes() {
+    const course = this.data.sheetCourse;
+    if (course === null) return;
+    wx.navigateTo({
+      url: `/pages/study/notes/index?courseId=${encodeURIComponent(course.id)}&courseName=${encodeURIComponent(course.name)}`,
+    });
+  },
+  openAllTasksHub() {
+    wx.navigateTo({ url: '/pages/study/tasks/index' });
+  },
+  onToggleAssistantContext() {
+    const next = !this.data.assistantAttachContext;
+    this.setData({ assistantAttachContext: next });
+    wx.showToast({
+      title: next ? '本轮提问将附带个人课表' : '本轮提问不附带个人课表',
+      icon: 'none',
+    });
   },
   membersOf(courseId: string): SheetMember[] {
     for (const column of this.data.grid.columns) {
@@ -1098,7 +1131,8 @@ Page({
       assistantTruncated: false,
       assistantRetryable: false,
     });
-    const system = buildSystemPrompt(this.data.courses, this.data.semester, this.data.week, this.data.weekOptions.length);
+    const contextCourses = this.data.assistantAttachContext ? this.data.courses : [];
+    const system = buildSystemPrompt(contextCourses, this.data.semester, this.data.week, this.data.weekOptions.length);
     return callAi(chatEvent('timetable-assistant', system, chatMessages(history, system)))
       .then((result) => {
         if (!result.ok) {

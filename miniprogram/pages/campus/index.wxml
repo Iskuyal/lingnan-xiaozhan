@@ -160,8 +160,16 @@
     <view id="backup-entry" class="u2-row" hover-class="pressed" bindtap="onOpenBackup" aria-label="本机数据备份与迁移">
       <view class="u2-row-main">
         <view class="u2-row-title">本机数据备份与迁移</view>
-        <view class="u2-row-sub">导出或粘贴恢复目标日、计划、专注、答辩、考场卡与随手记</view>
+        <view class="u2-row-sub">支持可选口令加密，覆盖目标、笔记、习惯与随手记</view>
       </view>
+      <text class="u2-chev">›</text>
+    </view>
+    <view id="data-hub-entry" class="u2-row" hover-class="pressed" data-route="/pages/campus/data-hub/index" bindtap="openRoute" aria-label="回收站与学习报告导出">
+      <view class="u2-row-main">
+        <view class="u2-row-title">回收站与学习报告导出</view>
+        <view class="u2-row-sub">30 天误删恢复 · 导出可读 Markdown 或纯文本复盘</view>
+      </view>
+      <text wx:if="{{recycleCount > 0}}" class="u2-tag u2-num">{{recycleCount}} 条</text>
       <text class="u2-chev">›</text>
     </view>
   </view>
@@ -224,16 +232,26 @@
           <view class="campus-stat-cap">考场卡</view>
         </view>
       </view>
-      <view class="campus-sheet-sub u2-num">另含：学习计划 {{backupStats.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupStats.defenseHistory}} 条 · 课程随手记 {{backupStats.courseNotes}} 门 · 偏好 {{backupStats.prefsCount}} 项</view>
+      <view class="campus-sheet-sub u2-num">另含：学习计划 {{backupStats.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupStats.defenseHistory}} 条 · 课程随手记 {{backupStats.courseNotes}} 门 · 课堂笔记 {{backupStats.classNotes}} 篇 · 习惯 {{backupStats.habits}} 项 · 偏好 {{backupStats.prefsCount}} 项</view>
 
       <block wx:if="{{canRetryRollback}}">
         <view class="u2-notice u2-notice-error">{{backupError}}</view>
         <button id="backup-retry" class="u2-btn u2-btn-primary" bindtap="onRetryRollback">重试还原原数据</button>
       </block>
       <block wx:else>
-      <button id="backup-export-btn" class="u2-btn u2-btn-primary campus-sheet-full" hover-class="pressed" bindtap="onExportBackup">生成并一键复制备份文本</button>
+      <input
+        id="backup-passphrase"
+        class="campus-passphrase"
+        password="{{true}}"
+        value="{{backupPassphrase}}"
+        maxlength="40"
+        cursor-spacing="24"
+        placeholder="可选：输入 4 位以上口令加密导出或解密导入"
+        bindinput="onBackupPassphraseInput"
+      />
+      <button id="backup-export-btn" class="u2-btn u2-btn-primary campus-sheet-full" hover-class="pressed" bindtap="onExportBackup">{{backupPassphrase !== '' ? '生成并复制口令加密备份' : '生成并一键复制备份文本'}}</button>
 
-      <view class="campus-sheet-sub">换机恢复：粘贴备份 JSON 后先点「校验预览」</view>
+      <view class="campus-sheet-sub">{{backupEncryptedInput ? '已检测到口令加密备份：请确认上方解密口令后点「校验预览」' : '换机恢复：粘贴明文或加密备份后先点「校验预览」'}}</view>
       <textarea
         id="backup-input"
         class="campus-textarea"
@@ -253,7 +271,7 @@
       <view wx:if="{{backupPreview !== null}}" id="backup-preview" class="campus-preview">
         <view class="campus-preview-title">{{backupSummary}}</view>
         <view class="campus-preview-line u2-num">目标日 {{backupPreview.goals}} 条 · 专注 {{backupPreview.focusSessions}} 条 · 考场卡 {{backupPreview.examCards}} 条</view>
-        <view class="campus-preview-line u2-num">学习计划 {{backupPreview.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupPreview.defenseHistory}} 条 · 课程随手记 {{backupPreview.courseNotes}} 门 · 偏好 {{backupPreview.prefsCount}} 项</view>
+        <view class="campus-preview-line u2-num">学习计划 {{backupPreview.hasStudyPlan ? 1 : 0}} 份 · 答辩复盘 {{backupPreview.defenseHistory}} 条 · 课程随手记 {{backupPreview.courseNotes}} 门 · 课堂笔记 {{backupPreview.classNotes}} 篇 · 习惯 {{backupPreview.habits}} 项 · 偏好 {{backupPreview.prefsCount}} 项</view>
         <view wx:if="{{backupIgnoredText !== ''}}" class="campus-preview-line">{{backupIgnoredText}}</view>
       </view>
 

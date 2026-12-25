@@ -14,6 +14,7 @@
  * 内容安全结论的用户提示（`safetyChecked` / `safetyNoteFor`）。
  */
 import { requireCloud, transportMessage as sharedTransportMessage } from './cloud';
+import { AI_PRIVACY_DISABLED_MESSAGE, AI_PRIVACY_DISABLED_STAGE, isAiEnabled } from './ai-privacy';
 
 export const AI_FUNCTION = 'ai';
 
@@ -513,6 +514,24 @@ export function timedOutResult(detail = ''): AiCallResult {
  * 业务代码不要传别的值（那等于把契约阈值改在各个调用点上）。
  */
 export async function callAi(data: Record<string, unknown>, timeoutMs: number = AI_CALL_TIMEOUT_MS): Promise<AiCallResult> {
+  const action = typeof data.action === 'string' ? data.action : '';
+  if (action !== 'transparency' && action !== 'usage' && !isAiEnabled()) {
+    return {
+      ok: false,
+      failureClass: 'invalid_request',
+      message: AI_PRIVACY_DISABLED_MESSAGE,
+      detail: 'client_ai_privacy_disabled',
+      text: '',
+      capWarning: '',
+      safety: null,
+      warnings: [AI_PRIVACY_DISABLED_STAGE],
+      citations: [],
+      advancement: null,
+      elapsedMs: 0,
+      transparency: null,
+      stage: AI_PRIVACY_DISABLED_STAGE,
+    };
+  }
   requireCloud();
   const response = await withTimeout(wx.cloud.callFunction({ name: AI_FUNCTION, data }), timeoutMs);
   if (response === TIMED_OUT) {

@@ -19,10 +19,13 @@ import {
   BackupPreview,
   BackupRestoreMode,
   applyLocalBackup,
+  exportEncryptedBackup,
   exportLocalBackup,
   getLocalBackupStats,
+  isEncryptedBackup,
   parseAndValidateBackup,
 } from '../../services/backup';
+import { recycleBinCount } from '../../services/recycle-bin';
 
 type NewsStatus = 'loading' | 'ready' | 'empty' | 'error';
 
@@ -56,6 +59,9 @@ const EMPTY_STATS: BackupPreview = {
   defenseHistory: 0,
   examCards: 0,
   courseNotes: 0,
+  classNotes: 0,
+  habits: 0,
+  quadrants: 0,
   prefsCount: 0,
   totalItems: 0,
 };
@@ -75,11 +81,14 @@ Page({
     directory: [] as CampusDirectoryItem[],
     expandedDirId: '',
     liteMode: false,
+    recycleCount: 0,
     backupOpen: false,
     backupSummary: '',
     canRetryRollback: false,
     backupStats: EMPTY_STATS,
     backupInput: '',
+    backupPassphrase: '',
+    backupEncryptedInput: false,
     backupMode: 'merge' as BackupRestoreMode,
     backupPreview: null as BackupPreview | null,
     backupIgnoredText: '',
@@ -105,6 +114,7 @@ Page({
       campusShort: campusShortLabel(campus),
       directory: filterDirectoryByCampus(campus),
       liteMode: loadLiteMode(),
+      recycleCount: recycleBinCount(),
     });
   },
   onPickCampus(event: TapEvent) {
@@ -177,6 +187,8 @@ Page({
       backupOpen: true,
       backupStats,
       backupInput: '',
+      backupPassphrase: '',
+      backupEncryptedInput: false,
       backupMode: 'merge',
       backupPreview: null,
       backupIgnoredText: '',
@@ -189,27 +201,40 @@ Page({
       return;
     }
     this.parsedBackup = null;
-    this.setData({ backupOpen: false, backupError: '', backupPreview: null, backupIgnoredText: '' });
+    this.setData({ backupOpen: false, backupPassphrase: '', backupEncryptedInput: false, backupError: '', backupPreview: null, backupIgnoredText: '' });
   },
   stopBackupTap() {},
+  onBackupPassphraseInput(event: InputEvent) {
+    const value = typeof event.detail?.value === 'string' ? event.detail.value.slice(0, 40) : '';
+    this.parsedBackup = null;
+    this.setData({ backupPassphrase: value, backupPreview: null, backupError: '' });
+  },
   onExportBackup() {
     let raw: string;
-    try { raw = exportLocalBackup(); }
-    catch (error) {
+    const pwd = this.data.backupPassphrase.trim();
+    try {
+      raw = pwd !== '' ? exportEncryptedBackup(pwd) : exportLocalBackup();
+    } catch (error) {
       this.setData({ backupError: error instanceof Error ? error.message : '备份失败，未复制' });
       return;
     }
     this.setData({ backupError: '' });
     wx.setClipboardData({
       data: raw,
-      success: () => wx.showToast({ title: '备份文本已复制到剪贴板', icon: 'none' }),
+      success: () => wx.showToast({ title: pwd !== '' ? '加密备份已复制到剪贴板' : '备份文本已复制到剪贴板', icon: 'none' }),
       fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }),
     });
   },
   onBackupInput(event: InputEvent) {
     const value = typeof event.detail?.value === 'string' ? event.detail.value : '';
     this.parsedBackup = null;
-    this.setData({ backupInput: value, backupPreview: null, backupIgnoredText: '', backupError: '' });
+    this.setData({
+      backupInput: value,
+      backupEncryptedInput: isEncryptedBackup(value),
+      backupPreview: null,
+      backupIgnoredText: '',
+      backupError: '',
+    });
   },
   onPickBackupMode(event: TapEvent) {
     const mode = event.currentTarget.dataset.mode;
@@ -219,7 +244,7 @@ Page({
     this.setData({ backupMode: mode, backupPreview: null, backupError: '', backupSummary: '' });
   },
   onPreviewBackup() {
-    const result = parseAndValidateBackup(this.data.backupInput);
+    const result = parseAndValidateBackup(this.data.backupInput, this.data.backupPassphrase);
     if (!result.ok) {
       this.parsedBackup = null;
       this.setData({ backupPreview: null, backupIgnoredText: '', backupError: result.error });

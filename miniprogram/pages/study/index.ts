@@ -5,6 +5,9 @@ import { shanghaiToday } from '../../services/dates/index';
 import { WEEKDAY_SHORT } from '../../services/timetable/view';
 import { studyShare } from '../../services/share';
 import { loadLiteMode } from '../../data/campus-directory';
+import { buildEfficiencySnapshot } from '../../services/study/dashboard';
+import { buildUnifiedTasks } from '../../services/study/quadrants';
+import { loadClassNotes } from '../../services/study/notes';
 
 /**
  * 学习聚合页（设计图 11 + experience-upgrade-2026-12 / 02 屏）：
@@ -59,6 +62,9 @@ Page({
       hasPlan: false, meta: '', doneCount: 0, totalCount: 0, percent: 0, nextLabel: '', nextBlockId: '',
     } as PlanLine,
     focusWeekMinutes: 0,
+    streakDays: 0,
+    pendingTaskCount: 0,
+    classNoteCount: 0,
   },
   onLoad() {
     this.setData({ liteMode: loadLiteMode() });
@@ -69,6 +75,18 @@ Page({
     this.loadGoal();
     this.loadPlanLine();
     this.loadFocusLine();
+    this.loadStudyExtras();
+  },
+  loadStudyExtras() {
+    const today = shanghaiToday();
+    const snap = buildEfficiencySnapshot({ period: 'week', today });
+    const pendingTaskCount = buildUnifiedTasks(today).filter((item) => !item.done).length;
+    const classNoteCount = loadClassNotes().length;
+    this.setData({
+      streakDays: snap.currentStreakDays,
+      pendingTaskCount,
+      classNoteCount,
+    });
   },
   loadFocusLine() {
     const stats = focusStatsOf(loadFocusHistory(), shanghaiToday());

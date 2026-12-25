@@ -1,5 +1,17 @@
 # 项目当前状态
 
+## 2026年12月24日 国赛全量规划与数据自主增强落地（纯客户端分支 `feat/plancraft-national-upgrade`，本地待推送）
+
+基于已合入 `main` 的 `785074f` 切出分支 `feat/plancraft-national-upgrade`，先完成 [四屏设计图](design/plancraft-national-2026-12/README.md) 的 320px 与 390px 双宽渲染校验（4/4 零横向溢出），随后全量交付 8 项纯客户端高价值能力（**`cloudfunctions/**` 零变更、0 付费 AI 云调用、尚未推送远端**）：
+
+1. **学习效率看板、月度热力图与自定义习惯打卡（`pages/study/dashboard`、`services/study/dashboard.ts`、`services/study/habits.ts`）**：聚合本机专注记录、学习计划打卡、自定义习惯与跨课程作业完成数，提供日报/周报/月报切换、周期环比、连续天数、月度活动热力图、纯本机规则复盘引擎与可选 AI 深化入口；支持自建习惯与近 30 天漏签补签（禁未来与超范围补签），与 ADR-0005 的 `study-plan/v1` 独立解耦。
+2. **跨课程作业总览与四象限视图（`pages/study/tasks`、`services/study/quadrants.ts`）**：横向汇总全课程随手记待办、未过期目标日与未结束考场卡，提供截止清单筛选、四象限紧急重要分拣、快速新增作业与直达专注计时。
+3. **轻量课堂笔记与一键转作业待办（`pages/study/notes`、`services/study/notes.ts`）**：按课程记录短文本笔记，支持置顶、分类筛选、关键词搜索与拆分正文行一键写入对应课程随手记待办，课表详情抽屉可直达本课笔记。
+4. **首页本机全文检索与快捷提案卡（`pages/home`、`services/search.ts`、`services/ai-privacy.ts`、`services/triage.ts`）**：保留 12+4 类意图分诊并同步零云调用检索本机课程缓存、课程作业、目标日、考场卡、课堂笔记、习惯、答辩复盘与双校区黄页；支持纯本机解析自然语言生成待确认目标日或作业待办提案卡。
+5. **30 天软删除回收站、可读学习导出与口令认证加密备份（`pages/campus/data-hub`、`services/recycle-bin.ts`、`services/export.ts`、`services/crypto.ts`、`services/backup.ts`）**：将目标日、考场卡、课程作业、答辩复盘、课堂笔记与习惯删除纳入 30 天本机回收站，支持单条与批量恢复；支持按近 7 天/30 天/全部导出 Markdown 或纯文本学习复盘；备份白名单扩充至 12 键并新增可选 PBKDF2-HMAC-SHA256 + CTR + HMAC-SHA256 口令加密封套（完全兼容明文 v1 JSON）。
+6. **本机 AI 隐私总开关与单次上下文开关（`pages/campus/ai-trust`、`pages/timetable`、`services/ai.ts`）**：在 AI 透明页提供全局 AI 能力总开关与课表/效率上下文开关，关闭总开关时前端直接拦截付费 AI 云调用（严格 0 云调用，保留透明看板只读查询）；课表助手面板新增本轮是否携带个人课表切换胶囊。
+7. **本地门禁全绿与未验边界**：`npm run typecheck`、`npm run build`、`npm test`（**1873/1873 通过、0 失败、0 跳过、0 取消**，净增 10 项全量回归用例）、`npm run check:national:static`、`npm run check:defense-g0`（0 错误、4 既有警告）、`npm run docs:check` 与 `git diff --check` 全部退出码 0；`cloudfunctions/**` 差异为空。未验边界：微信开发者工具模拟器与双端真机实拍、部门 14 题人工签字、3–5 名学生实测、新版真机视频、正式 01–08 重编及学校统一上报回执仍待负责人完成（详见[待办总表](tasks/pending.md)）。
+
 ## 2026年12月23日 `ai` 云函数同步部署回读与 PR #156 主线合入准备
 
 在集成分支 `feat/integrate-rc1-2026-12-17@d5cd28c` 上完成当日全量本地复验、`ai` 云函数离线锁定依赖部署回读及 GitHub 收口同步，未触发任何付费 AI 调用：

@@ -1,0 +1,205 @@
+<view class="u2-page {{liteMode ? 'u2-lite' : ''}}">
+  <view class="tasks-head">
+    <view>
+      <view class="u2-kicker">全课程待办 · 目标日 · 考场卡</view>
+      <view class="u2-h1">作业与四象限</view>
+    </view>
+    <view class="u2-tag u2-tag-red u2-num">待办 {{pendingCount}} 项</view>
+  </view>
+
+  <view class="lg-seg tasks-seg" role="radiogroup" aria-label="视图切换">
+    <view id="tasks-tab-list" class="lg-seg-item {{mode === 'list' ? 'on' : ''}}" hover-class="pressed" data-mode="list" bindtap="onSwitchMode">截止清单</view>
+    <view id="tasks-tab-quadrant" class="lg-seg-item {{mode === 'quadrant' ? 'on' : ''}}" hover-class="pressed" data-mode="quadrant" bindtap="onSwitchMode">四象限</view>
+  </view>
+
+  <block wx:if="{{mode === 'quadrant'}}">
+    <view id="tasks-quad-grid" class="tasks-q-overview" aria-label="四象限数字概览">
+      <view
+        wx:for="{{buckets}}"
+        wx:key="key"
+        class="tasks-q-tile tasks-q-tile-{{item.key}} {{activeQuadrant === item.key ? 'on' : ''}}"
+        hover-class="pressed"
+        data-quadrant="{{item.key}}"
+        bindtap="onToggleQuadrantFilter"
+      >
+        <view class="tasks-q-tile-top">
+          <view class="tasks-q-tile-name">
+            <view class="tasks-q-dot tasks-q-dot-{{item.key}}"></view>
+            <text>{{item.title}}</text>
+          </view>
+          <view class="tasks-q-num tasks-q-num-{{item.key}} u2-num {{item.items.length === 0 ? 'empty' : ''}}">{{item.items.length}}</view>
+        </view>
+        <view class="tasks-q-hint">{{item.desc}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{activeQuadrant !== ''}}" class="tasks-filter-banner">
+      <text class="u2-xs u2-muted">仅看「{{activeQuadrantTitle}}」</text>
+      <text class="tasks-reset-link" hover-class="pressed" bindtap="onClearQuadrantFilter">显示全部</text>
+    </view>
+
+    <view wx:if="{{pendingCount === 0}}" class="u2-empty tasks-quad-empty">
+      <view class="u2-empty-title">暂无待办任务</view>
+      <view class="u2-empty-copy">点击下方新增一条课程作业，或在目标日页补充考场卡。</view>
+    </view>
+
+    <block wx:else>
+      <view wx:for="{{displayBuckets}}" wx:key="key" class="tasks-q-group">
+        <view class="tasks-q-group-head">
+          <view class="tasks-q-group-title tasks-q-title-{{item.key}}">
+            <view class="tasks-q-dot tasks-q-dot-{{item.key}}"></view>
+            <text>{{item.title}}</text>
+          </view>
+          <view class="u2-xs u2-muted u2-num">{{item.items.length}} 项</view>
+        </view>
+
+        <view wx:if="{{item.items.length === 0}}" class="u2-card tasks-q-empty-card">
+          <view class="u2-xs u2-muted">该象限暂无待办条目，点击其他任务行可调整至此。</view>
+        </view>
+
+        <view wx:else class="tasks-q-list">
+          <view
+            wx:for="{{item.items}}"
+            wx:for-item="task"
+            wx:key="key"
+            class="tasks-q-row"
+            hover-class="pressed"
+            data-key="{{task.key}}"
+            bindtap="onOpenTaskAction"
+          >
+            <view class="tasks-q-lead">
+              <view
+                wx:if="{{task.source === 'course-todo'}}"
+                class="tasks-check {{task.done ? 'done' : ''}}"
+                data-course-id="{{task.courseId}}"
+                data-id="{{task.id}}"
+                catchtap="onToggleTodoDone"
+              >{{task.done ? '✓' : ''}}</view>
+              <view wx:else class="tasks-q-dot tasks-q-dot-{{item.key}}"></view>
+            </view>
+            <view class="tasks-q-row-main">
+              <view class="tasks-q-row-title">{{task.title}}</view>
+              <view class="tasks-q-row-sub">{{task.sourceLabel}}</view>
+            </view>
+            <view class="tasks-q-row-tail">
+              <view class="tasks-q-due u2-num {{task.dueUrgent ? 'soon' : ''}}">{{task.dueLabel}}</view>
+              <text class="tasks-q-chev">›</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </block>
+  </block>
+
+  <block wx:else>
+    <view class="tasks-filter-row">
+      <view class="tasks-filter-pill {{filter === 'pending' ? 'on' : ''}}" data-filter="pending" bindtap="onSwitchFilter">未完成</view>
+      <view class="tasks-filter-pill {{filter === 'soon' ? 'on' : ''}}" data-filter="soon" bindtap="onSwitchFilter">7 天内</view>
+      <view class="tasks-filter-pill {{filter === 'done' ? 'on' : ''}}" data-filter="done" bindtap="onSwitchFilter">已完成</view>
+      <view class="tasks-filter-pill {{filter === 'all' ? 'on' : ''}}" data-filter="all" bindtap="onSwitchFilter">全部</view>
+    </view>
+
+    <view wx:if="{{visibleItems.length === 0}}" id="tasks-empty" class="u2-empty">
+      <view class="u2-empty-title">当前筛选下暂无条目</view>
+      <view class="u2-empty-copy">点击下方按钮直接新增一条课程作业，或在目标日页补充考场卡。</view>
+    </view>
+
+    <view wx:else class="u2-list">
+      <view wx:for="{{visibleItems}}" wx:key="key" class="tasks-list-row" hover-class="pressed" data-key="{{item.key}}" bindtap="onOpenTaskAction">
+        <view
+          wx:if="{{item.source === 'course-todo'}}"
+          class="tasks-check {{item.done ? 'done' : ''}}"
+          data-course-id="{{item.courseId}}"
+          data-id="{{item.id}}"
+          catchtap="onToggleTodoDone"
+        >{{item.done ? '✓' : ''}}</view>
+        <view wx:else class="tasks-q-lead"><view class="tasks-q-dot tasks-q-dot-{{item.quadrant}}"></view></view>
+        <view class="tasks-list-main">
+          <view class="tasks-list-title {{item.done ? 'done' : ''}}">{{item.title}}</view>
+          <view class="u2-xs u2-muted u2-num">{{item.sourceLabel}} · {{item.dueLabel}}</view>
+          <view class="tasks-list-ops">
+            <text class="tasks-mini-link" data-key="{{item.key}}" data-quadrant="{{item.quadrant}}" catchtap="onCycleQuadrant">{{item.quadrantLabel}} ↻</text>
+            <text class="tasks-mini-link" data-title="{{item.title}}" catchtap="onStartFocusForItem">去专注</text>
+            <text wx:if="{{item.source === 'course-todo'}}" class="tasks-mini-link warn" data-course-id="{{item.courseId}}" data-id="{{item.id}}" data-title="{{item.title}}" catchtap="onDeleteTodo">删</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view class="u2-card tasks-foot-card">
+    <view class="tasks-row-between">
+      <view class="u2-card-title">快速添加课程作业</view>
+      <view class="u2-xs u2-muted">自动同步至课程随手记</view>
+    </view>
+    <view class="u2-xs u2-muted">点击顶部四象限瓦片可聚焦筛选，点击任意任务行调整象限或专注计时；删除作业保留在回收站 30 天。</view>
+    <view class="u2-btn-pair">
+      <button id="tasks-add-btn" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="onOpenForm">新增作业</button>
+      <button class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="openGoals">管理目标日</button>
+    </view>
+  </view>
+
+  <view wx:if="{{actionTask !== null}}" id="tasks-action-mask" class="lg-sheet-mask" catchtap="onCloseTaskAction">
+    <view class="lg-sheet tasks-action-sheet" role="dialog" aria-label="任务快捷操作" catchtap="stopTap">
+      <view class="lg-sheet-handle"></view>
+      <view class="tasks-row-between tasks-action-head">
+        <view class="tasks-action-title-wrap">
+          <view class="u2-card-title">{{actionTask.title}}</view>
+          <view class="u2-xs u2-muted u2-num">{{actionTask.sourceLabel}} · {{actionTask.dueLabel}}</view>
+        </view>
+        <view class="tasks-close-link" hover-class="pressed" bindtap="onCloseTaskAction">关闭</view>
+      </view>
+
+      <view class="u2-xs u2-muted">所属象限</view>
+      <view class="tasks-q-picker">
+        <view
+          wx:for="{{quadrantOptions}}"
+          wx:key="key"
+          class="tasks-q-pick-btn tasks-q-pick-{{item.key}} {{actionTask.quadrant === item.key ? 'on' : ''}}"
+          hover-class="pressed"
+          data-quadrant="{{item.key}}"
+          bindtap="onSelectTaskQuadrant"
+        >
+          <view class="tasks-q-dot tasks-q-dot-{{item.key}}"></view>
+          <text>{{item.title}}</text>
+        </view>
+      </view>
+
+      <button id="tasks-action-focus-btn" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="onActionStartFocus">开始专注此项</button>
+
+      <view wx:if="{{actionTask.source === 'course-todo'}}" class="u2-btn-pair">
+        <button id="tasks-action-done-btn" class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="onActionToggleDone">{{actionTask.done ? '恢复待办' : '标记已完成'}}</button>
+        <button id="tasks-action-del-btn" class="u2-btn u2-btn-secondary tasks-btn-warn" hover-class="pressed" bindtap="onActionDeleteTodo">移入回收站</button>
+      </view>
+      <button wx:else class="u2-btn u2-btn-secondary" hover-class="pressed" bindtap="openGoals">去目标日与考场卡管理</button>
+    </view>
+  </view>
+
+  <view wx:if="{{formOpen}}" id="tasks-sheet-mask" class="lg-sheet-mask" catchtap="onCloseForm">
+    <view class="lg-sheet" role="dialog" aria-label="新增课程作业" catchtap="stopTap">
+      <view class="lg-sheet-handle"></view>
+      <view class="tasks-row-between">
+        <view class="u2-card-title">新增课程作业</view>
+        <view class="u2-text-link" hover-class="pressed" bindtap="onCloseForm">关闭</view>
+      </view>
+      <picker mode="selector" range="{{courseChoices}}" range-key="name" value="{{selectedCourseIdx}}" bindchange="onCoursePick">
+        <view class="tasks-picker">归属课程：{{courseChoices[selectedCourseIdx].name}} ›</view>
+      </picker>
+      <input
+        id="tasks-title-input"
+        class="tasks-input"
+        value="{{todoTitle}}"
+        maxlength="60"
+        cursor-spacing="24"
+        placeholder="输入作业或实验提交内容"
+        bindinput="onTitleInput"
+      />
+      <picker mode="date" value="{{todoDueDate}}" bindchange="onDueDateChange">
+        <view class="tasks-picker u2-num">截止日期：{{todoDueDate || '不设截止日（可选）'}} ›</view>
+      </picker>
+      <view wx:if="{{todoDueDate !== ''}}" class="u2-text-link" bindtap="onClearDueDate">清除截止日期</view>
+      <view wx:if="{{formError !== ''}}" class="u2-notice u2-notice-error">{{formError}}</view>
+      <button id="tasks-save-btn" class="u2-btn u2-btn-primary" hover-class="pressed" bindtap="onSaveTodo">保存作业</button>
+    </view>
+  </view>
+</view>
