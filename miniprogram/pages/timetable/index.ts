@@ -94,15 +94,22 @@ import {
   presentDayChips,
   presentDayView,
   presentWeekGrid,
+  resolveSwipeDirection,
   scrollLeftForWeekday,
 } from '../../ui/timetable/present';
+import { loadTimetableBackground } from '../../services/timetable/background';
 
 type Status = 'loading' | 'empty' | 'ready' | 'error';
 /** 周课表 / 每日安排（设计图 02 的 seg）。旧测试的 grid/list 值仍被接受并映射过来。 */
 type ViewMode = 'week' | 'day';
 
 interface DatasetEvent {
-  currentTarget: { dataset: { id?: string; name?: string; mode?: string; index?: number; weekday?: number; ask?: string } };
+  currentTarget: { dataset: { id?: string; name?: string; mode?: string; index?: number; weekday?: number; ask?: string; count?: number } };
+}
+
+interface TouchEventLike {
+  changedTouches?: Array<{ clientX?: number; clientY?: number }>;
+  touches?: Array<{ clientX?: number; clientY?: number }>;
 }
 
 interface PickerEvent {
@@ -491,11 +498,18 @@ Page({
     noteInput: '',
     noteDueDate: '',
     noteError: '',
+    bgPath: '',
+    bgOpacity: 30,
+    bgOpacityCss: '0.30',
+    hideEnded: false,
   },
   today: '',
   clockMinutes: 0,
   fixedToday: '',
   fixedClockMinutes: null as number | null,
+  swipeStartX: 0,
+  swipeStartY: 0,
+  clockTimer: null as number | null,
   /** 学生自己翻过周次之后就不再自动跳到本周（否则每次 onShow 都把他拽回来）。 */
   weekPinned: false,
   /** 学生自己选过某一天后，切周也尊重这个选择；没选过时落在今天。 */
@@ -544,11 +558,47 @@ Page({
   onShow() {
     this.today = this.fixedToday || localToday();
     this.clockMinutes = this.fixedClockMinutes ?? localMinutes();
+    const bg = loadTimetableBackground();
     this.setData({
       liteMode: loadLiteMode(),
+      bgPath: bg.path,
+      bgOpacity: bg.opacity,
+      bgOpacityCss: (bg.opacity / 100).toFixed(2),
       savedPlanPanel: savedPlanView(loadPlan(), this.data.courses, this.data.settings, this.today, false, this.data.week),
     });
+    this.startClockTimer();
     return this.load();
+  },
+  onHide() {
+    this.stopClockTimer();
+  },
+  startClockTimer() {
+    this.stopClockTimer();
+    if (this.fixedClockMinutes !== null || typeof setInterval !== 'function') return;
+    this.clockTimer = setInterval(() => {
+      if (this.data.status !== 'ready') return;
+      this.clockMinutes = localMinutes();
+      const isThisWeek = weekIndexOf(this.data.settings, this.today) === this.data.week;
+      const todayWd = weekdayOf(this.today) ?? 0;
+      const hasTimes = hasSectionTimes(this.data.settings);
+      this.setData({
+        dayView: presentDayView(this.data.courses, this.data.week, this.data.selectedWeekday, this.data.settings, {
+          highlightIds: this.data.highlightIds,
+          todayWeekday: isThisWeek ? todayWd : 0,
+          clockMinutes: this.clockMinutes,
+          hideEnded: this.data.hideEnded,
+        }),
+        todayBar: isThisWeek && hasTimes
+          ? summarizeToday(todayItems(this.data.courses, this.data.week, todayWd), this.data.settings, this.clockMinutes)
+          : null,
+      });
+    }, 60_000) as unknown as number;
+  },
+  stopClockTimer() {
+    if (this.clockTimer !== null) {
+      if (typeof clearInterval === 'function') clearInterval(this.clockTimer);
+      this.clockTimer = null;
+    }
   },
   load() {
     if (this.data.count === 0) this.setData({ status: 'loading', errorMessage: '' });
@@ -753,6 +803,90 @@ Page({
   openPoster() {
     wx.navigateTo({ url: '/pages/poster/index?mode=timetable' });
   },
+  openDayPoster() {
+    wx.navigateTo({ url: `/pages/poster/index?mode=day&week=${this.data.week}&weekday=${this.data.selectedWeekday}` });
+  },
+  toggleHideEnded() {
+    const next = !this.data.hideEnded;
+    const isThisWeek = weekIndexOf(this.data.settings, this.today) === this.data.week;
+    this.setData({
+      hideEnded: next,
+      dayView: presentDayView(this.data.courses, this.data.week, this.data.selectedWeekday, this.data.settings, {
+        highlightIds: this.data.highlightIds,
+        todayWeekday: isThisWeek ? (weekdayOf(this.today) ?? 0) : 0,
+        clockMinutes: this.clockMinutes,
+        hideEnded: next,
+      }),
+    });
+  },
+  onSwipeStart(event: TouchEventLike) {
+    const pt = event.touches?.[0] ?? event.changedTouches?.[0];
+    if (!pt || typeof pt.clientX !== 'number' || typeof pt.clientY !== 'number') return;
+    this.swipeStartX = pt.clientX;
+    this.swipeStartY = pt.clientY;
+  },
+  onWeekSwipeEnd(event: TouchEventLike) {
+    if (this.data.viewMode !== 'week') return;
+    const pt = event.changedTouches?.[0];
+    if (!pt || typeof pt.clientX !== 'number' || typeof pt.clientY !== 'number') return;
+    const dir = resolveSwipeDirection(this.swipeStartX, this.swipeStartY, pt.clientX, pt.clientY);
+    if (dir === 'prev') {
+      if (this.data.week <= 1) {
+        wx.showToast({ title: '已是第 1 周', icon: 'none' });
+        return;
+      }
+      this.previousWeek();
+    } else if (dir === 'next') {
+      if (this.data.week >= this.data.weekOptions.length) {
+        wx.showToast({ title: '已是最后一周', icon: 'none' });
+        return;
+      }
+      this.nextWeek();
+    }
+  },
+  onDaySwipeEnd(event: TouchEventLike) {
+    const pt = event.changedTouches?.[0];
+    if (!pt || typeof pt.clientX !== 'number' || typeof pt.clientY !== 'number') return;
+    const dir = resolveSwipeDirection(this.swipeStartX, this.swipeStartY, pt.clientX, pt.clientY);
+    if (dir === null) return;
+    if (dir === 'prev') {
+      if (this.data.selectedWeekday > 1) {
+        this.selectDay({ currentTarget: { dataset: { weekday: this.data.selectedWeekday - 1 } } });
+      } else if (this.data.week > 1) {
+        this.dayPinned = true;
+        this.setData({ selectedWeekday: 7 });
+        this.previousWeek();
+      } else {
+        wx.showToast({ title: '已到学期第一天', icon: 'none' });
+      }
+      return;
+    }
+    if (this.data.selectedWeekday < 7) {
+      this.selectDay({ currentTarget: { dataset: { weekday: this.data.selectedWeekday + 1 } } });
+    } else if (this.data.week < this.data.weekOptions.length) {
+      this.dayPinned = true;
+      this.setData({ selectedWeekday: 1 });
+      this.nextWeek();
+    } else {
+      wx.showToast({ title: '已到学期最后一天', icon: 'none' });
+    }
+  },
+  onBlockLongPress(event: DatasetEvent) {
+    const id = event.currentTarget.dataset.id;
+    const count = Number(event.currentTarget.dataset.count ?? 1);
+    if (!id) return;
+    if (this.data.demoMode) {
+      wx.showToast({ title: '示例课表仅作预览，导入真实课表后可删改', icon: 'none' });
+      return;
+    }
+    if (count > 1) {
+      this.showSheet(id);
+      return;
+    }
+    const target = this.data.courses.find((item) => item.id === id);
+    if (!target) return;
+    this.setData({ deleteDialog: { id: target.id, name: target.name } });
+  },
   /** 同一份课程，换的只是「看哪一周」；网格、日视图、日期区间与速查条一起重算。 */
   weekPatch(courses: Course[], week: number, inputs: WeekInputs, options: {
     todayWeekday: number;
@@ -787,6 +921,8 @@ Page({
       dayView: presentDayView(courses, week, selectedWeekday, inputs.settings, {
         highlightIds: options.highlightIds,
         todayWeekday: isThisWeek ? options.todayWeekday : 0,
+        clockMinutes: inputs.clockMinutes,
+        hideEnded: this.data.hideEnded,
       }),
       todayBar: isThisWeek && hasTimes
         ? summarizeToday(todayItems(courses, week, options.todayWeekday), inputs.settings, inputs.clockMinutes)
@@ -852,6 +988,8 @@ Page({
       dayView: presentDayView(this.data.courses, this.data.week, weekday, this.data.settings, {
         highlightIds: this.data.highlightIds,
         todayWeekday: isThisWeek ? (weekdayOf(this.today) ?? 0) : 0,
+        clockMinutes: this.clockMinutes,
+        hideEnded: this.data.hideEnded,
       }),
     });
   },
@@ -1569,6 +1707,8 @@ Page({
       dayView: presentDayView(this.data.courses, this.data.week, this.data.selectedWeekday, this.data.settings, {
         highlightIds,
         todayWeekday: weekIndexOf(this.data.settings, this.today) === this.data.week ? (weekdayOf(this.today) ?? 0) : 0,
+        clockMinutes: this.clockMinutes,
+        hideEnded: this.data.hideEnded,
       }),
       changeStrip,
       noticeBatch: allDone ? null : batch,
@@ -1692,6 +1832,7 @@ Page({
     this.setData({ noticeResult: null, noticeBatch: null, noticeOpen: true });
   },
   onUnload() {
+    this.stopClockTimer();
     this.noticeRequest += 1;
     this.clearUndoTimer();
     this.undoStack = [];

@@ -139,6 +139,13 @@ export interface SectionTime {
   end: string;
 }
 
+export interface SemesterRecord {
+  id: string;
+  name: string;
+  startDate: string;
+  totalWeeks: number;
+}
+
 /**
  * 学期设置与作息时间的业务字段（集合 `timetable_settings`，一条记录一个用户）。
  * 小程序侧的同名契约在 `miniprogram/services/timetable/settings.ts`（字段名是两侧的契约）。
@@ -152,6 +159,10 @@ export interface TimetableSettingsFields {
   totalWeeks: number;
   /** 固定 MAX_SECTION 条，顺序即第 1..12 节。 */
   sectionTimes: SectionTime[];
+  /** 多学期列表（可选；缺省时回退顶层单学期字段，向后兼容旧记录）。 */
+  semesters?: SemesterRecord[];
+  /** 当前选中学期 ID（可选；指向 semesters 中的一项）。 */
+  currentSemesterId?: string;
 }
 
 /** 数据库记录：设置 + 归属与时间戳。`owner` 同样只来自调用上下文。 */

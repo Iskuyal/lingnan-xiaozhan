@@ -21,11 +21,14 @@
     </view>
   </block>
 
-  <!-- 没有课程：一行说明 + 返回课表，不摆动作条（没有可操作的行）。 -->
+  <!-- 没有课程：一行说明 + 切换学期（若多学期） + 返回课表，不摆动作条。 -->
   <block wx:elif="{{status === 'empty'}}">
     <view class="mg-empty">
       <view class="mg-empty-title">还没有课程</view>
       <view class="mg-empty-copy">导入课表文件或手工添加课程后，就能在这里成批整理。</view>
+      <picker wx:if="{{semesters.length > 1}}" id="manage-semester-picker" mode="selector" range="{{semesterNames}}" value="{{semesterIndex}}" bindchange="onSwitchSemesterPicker">
+        <view class="mg-sem-switch mg-empty-btn">切换学期（当前：{{semesterNames[semesterIndex]}}） ▾</view>
+      </picker>
       <button style="margin-left:0;margin-right:0;flex:1;width:0;max-width:none" id="manage-back" class="mg-btn mg-btn-secondary mg-empty-btn" hover-class="pressed" bindtap="goBack">返回课表</button>
     </view>
   </block>
@@ -40,7 +43,12 @@
           <view class="mg-total-term">{{semesterText}}</view>
         </view>
       </view>
-      <view id="manage-add" class="mg-add" hover-class="pressed" bindtap="openCreate" aria-label="添加课程">+</view>
+      <view class="mg-head-ops">
+        <picker wx:if="{{semesters.length > 1}}" id="manage-semester-picker" mode="selector" range="{{semesterNames}}" value="{{semesterIndex}}" bindchange="onSwitchSemesterPicker">
+          <view class="mg-sem-switch">切换学期 ▾</view>
+        </picker>
+        <view id="manage-add" class="mg-add" hover-class="pressed" bindtap="openCreate" aria-label="添加课程">+</view>
+      </view>
     </view>
     <view class="mg-stat-strip">
       <view class="mg-stat-item">
@@ -112,7 +120,15 @@
     </view>
 
     <view class="mg-settings">
-      <view class="mg-settings-title">课表设置</view>
+      <view class="mg-settings-title">分享与课表设置</view>
+      <view id="manage-share-xlsx" class="mg-setting-row" hover-class="pressed" bindtap="onShareXlsx">
+        <view class="mg-setting-icon">↗</view>
+        <view class="mg-setting-main">
+          <view class="mg-setting-name">分享当前学期课表（.xlsx）</view>
+          <view class="mg-setting-sub">本机生成标准课表文件经微信转发，对方可直接导入</view>
+        </view>
+        <text class="tt2-chev">›</text>
+      </view>
       <view id="manage-import" class="mg-setting-row" hover-class="pressed" bindtap="openImport">
         <view class="mg-setting-icon">⇧</view>
         <view class="mg-setting-main">

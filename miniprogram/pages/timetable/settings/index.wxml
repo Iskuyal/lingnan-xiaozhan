@@ -21,7 +21,28 @@
 
     <view class="set2-card">
       <view class="set2-card-head">
-        <text class="tt2-section-title">学期</text>
+        <text class="tt2-section-title">学期列表（{{semesters.length}} 个）</text>
+        <view id="settings-add-semester" class="set2-mini-btn" hover-class="pressed" bindtap="onAddSemester">+ 新建学期</view>
+      </view>
+      <view class="set2-sem-list">
+        <view class="set2-sem-item {{item.id === currentSemesterId ? 'current' : ''}}" wx:for="{{semesters}}" wx:key="id">
+          <view class="set2-sem-main">
+            <view class="set2-sem-name">{{item.name || '未命名学期'}}</view>
+            <view class="set2-sem-meta">{{item.startDate !== '' ? item.startDate + ' 开学 · ' : ''}}{{item.totalWeeks}} 周</view>
+          </view>
+          <view class="set2-sem-ops">
+            <text wx:if="{{item.id === currentSemesterId}}" class="set2-sem-badge current">当前</text>
+            <view wx:else class="set2-sem-badge" data-id="{{item.id}}" hover-class="pressed" bindtap="onSwitchSemester">切换</view>
+            <view wx:if="{{semesters.length > 1}}" class="set2-sem-badge warn" data-id="{{item.id}}" hover-class="pressed" bindtap="onDeleteSemester">删除</view>
+          </view>
+        </view>
+      </view>
+      <view class="set2-hint">切换学期会同步切换周次锚点与该学期课程；删除学期会一并清理该学期名下课程。</view>
+    </view>
+
+    <view class="set2-card">
+      <view class="set2-card-head">
+        <text class="tt2-section-title">当前学期</text>
         <text class="tt2-tag">必填</text>
       </view>
       <view class="set2-field">
@@ -49,6 +70,30 @@
         </view>
       </view>
       <view id="settings-preview" class="set2-preview">{{preview}}</view>
+    </view>
+
+    <view class="set2-card">
+      <view class="set2-card-head">
+        <text class="tt2-section-title">课表背景图</text>
+        <text class="tt2-tag">仅存本机</text>
+      </view>
+      <view wx:if="{{bgPath !== ''}}" class="set2-bg-status">
+        <image class="set2-bg-thumb" src="{{bgPath}}" mode="aspectFill" />
+        <view class="set2-sem-main">
+          <view class="set2-sem-name">已设置自定义背景</view>
+          <view class="set2-sem-meta">仅铺在课表网格层，课程块不透明</view>
+        </view>
+        <view id="settings-clear-bg" class="set2-sem-badge warn" hover-class="pressed" bindtap="onClearBackground">移除</view>
+      </view>
+      <view class="set2-bg-slider-row">
+        <text class="set2-label">背景图浓度：{{bgOpacity}}%</text>
+        <slider id="settings-bg-opacity" min="0" max="100" step="5" value="{{bgOpacity}}" activeColor="#c41c23" bindchange="onBgOpacityChange" />
+      </view>
+      <view class="set2-bg-actions">
+        <button id="settings-pick-bg-album" class="tt2-btn tt2-btn-secondary set2-bg-btn" hover-class="pressed" data-source="album" bindtap="onPickBackground">从相册选择</button>
+        <button id="settings-pick-bg-camera" class="tt2-btn tt2-btn-secondary set2-bg-btn" hover-class="pressed" data-source="camera" bindtap="onPickBackground">拍照设置</button>
+      </view>
+      <view class="set2-hint">图片仅保存在本机用户目录，不上传云端；更换或移除时自动清理旧文件。</view>
     </view>
 
     <view class="set2-card">

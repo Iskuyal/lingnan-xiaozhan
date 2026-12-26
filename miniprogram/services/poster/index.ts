@@ -6,13 +6,13 @@
  * - 绘图与数据构建完全解耦为纯函数，Node 单元测试用 spy context 验证无 NaN 坐标与诚实角标。
  */
 import { Course } from '../timetable/types';
-import { TimetableSettings } from '../timetable/settings';
-import { addDays, weekDates, weekIndexOf, weekdayOf } from '../timetable/semester';
-import { WEEKDAY_SHORT, occursInWeek } from '../timetable/view';
-import { colorIndexFor } from '../timetable/palette';
+import { TimetableSettings, sectionTimeAt } from '../timetable/settings';
+import { addDays, weekDateFullLabels, weekDates, weekIndexOf, weekdayOf } from '../timetable/semester';
+import { WEEKDAY_LABELS, WEEKDAY_SHORT, occursInWeek, sectionLabelOf } from '../timetable/view';
+import { colorIndexFor, courseColor } from '../timetable/palette';
 import { StudyPlan, formatCheckInTime, planCheckInSummary } from '../goals/plan';
 
-export type PosterMode = 'timetable' | 'achievement';
+export type PosterMode = 'timetable' | 'day' | 'achievement';
 export type PosterThemeKey = 'red' | 'gold' | 'navy';
 
 export interface PosterTheme {
@@ -81,6 +81,29 @@ export interface TimetablePosterData {
   headline: string;
   subline: string;
   rows: PosterGridRow[];
+}
+
+export interface DayPosterCourse {
+  id: string;
+  name: string;
+  teacher: string;
+  sectionLabel: string;
+  timeLabel: string;
+  location: string;
+  solid: string;
+  startSection: number;
+}
+
+export interface DayPosterData {
+  week: number;
+  weekLabel: string;
+  weekday: number;
+  weekdayLabel: string;
+  dateLabel: string;
+  totalCount: number;
+  hasJapaneseCourse: boolean;
+  hideJapanese: boolean;
+  courses: DayPosterCourse[];
 }
 
 export interface AchievementPosterRow {
@@ -308,6 +331,81 @@ const CELL_COLORS: Record<PosterGridCell['tone'], { bg: string; fg: string; dash
   empty: { bg: '#ffffff', fg: '#9c908a', dashed: true },
 };
 
+/** 构建「今日课表」竖版导出数据：含当天全部课程（不受隐藏已下课影响），支持隐藏公共外语（日语）。 */
+export function buildDayPosterData(input: {
+  courses: Course[];
+  settings: TimetableSettings;
+  week?: number;
+  weekday?: number;
+  today: string;
+  hideJapanese?: boolean;
+}): DayPosterData {
+  const { courses, settings, today } = input;
+  const week = typeof input.week === 'number' && Number.isInteger(input.week) && input.week >= 1
+    ? input.week
+    : (weekIndexOf(settings, today) ?? 1);
+  const weekday = typeof input.weekday === 'number' && Number.isInteger(input.weekday) && input.weekday >= 1 && input.weekday <= 7
+    ? input.weekday
+    : (weekdayOf(today) ?? 1);
+  const fullDates = weekDateFullLabels(settings, week);
+  const fullDate = fullDates[weekday - 1] ?? '';
+  let dateLabel = '';
+  if (fullDate !== '') {
+    const parts = fullDate.split('-');
+    dateLabel = `${Number(parts[1])}月${Number(parts[2])}日`;
+  }
+
+  const dayCourses = courses
+    .filter((course) => course.weekday === weekday && occursInWeek(course, week))
+    .sort((a, b) => (a.sectionRanges[0]?.start ?? a.startSection ?? 99) - (b.sectionRanges[0]?.start ?? b.startSection ?? 99)
+      || a.name.localeCompare(b.name, 'zh-Hans-CN'));
+
+  const hasJapaneseCourse = dayCourses.some((course) => course.name.includes('日语'));
+  const hideJapanese = hasJapaneseCourse && input.hideJapanese === true;
+  const filtered = hideJapanese
+    ? dayCourses.filter((course) => !course.name.includes('日语'))
+    : dayCourses;
+
+  const items: DayPosterCourse[] = [];
+  for (const course of filtered) {
+    const ranges = course.sectionRanges.length > 0
+      ? course.sectionRanges
+      : [{ start: course.startSection, end: course.endSection }];
+    const solid = courseColor(course.name, course.color).solid;
+    for (const range of ranges) {
+      const from = range.start >= 1 ? sectionTimeAt(settings, range.start) : null;
+      const to = range.end >= 1 ? sectionTimeAt(settings, range.end) : null;
+      const timeLabel = from !== null && to !== null ? `${from.start}–${to.end}` : '';
+      const secText = range.start >= 1 && range.end >= range.start
+        ? (range.start === range.end ? `第 ${range.start} 节` : `第 ${range.start}-${range.end} 节`)
+        : sectionLabelOf(course);
+      items.push({
+        id: `${course.id}:${range.start}`,
+        name: course.name,
+        teacher: course.teacher,
+        sectionLabel: secText,
+        timeLabel,
+        location: course.location,
+        solid,
+        startSection: range.start,
+      });
+    }
+  }
+  items.sort((a, b) => a.startSection - b.startSection || a.name.localeCompare(b.name, 'zh-Hans-CN'));
+
+  return {
+    week,
+    weekLabel: `第 ${week} 周`,
+    weekday,
+    weekdayLabel: WEEKDAY_LABELS[weekday - 1] ?? '星期一',
+    dateLabel,
+    totalCount: items.length,
+    hasJapaneseCourse,
+    hideJapanese,
+    courses: items,
+  };
+}
+
 /** 将海报内容绘制到标准 Canvas 2D 上下文（推荐尺寸 750×1120）。 */
 export function drawPosterToCanvas(
   ctx: Canvas2DLike,
@@ -317,7 +415,100 @@ export function drawPosterToCanvas(
   themeKey: PosterThemeKey,
   tt: TimetablePosterData,
   ach: AchievementPosterData,
+  day?: DayPosterData,
 ): void {
+  if (mode === 'day') {
+    const data = day ?? buildDayPosterData({ courses: [], settings: { semesterName: '', startDate: '', totalWeeks: 20, sectionTimes: [] }, today: '' });
+    ctx.clearRect(0, 0, width, height);
+    // 固定浅色可读版式：不随深色模式变暗，纯课表无冗余底注
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    const padX = 44;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#c41c23';
+    ctx.font = '700 24px sans-serif';
+    ctx.fillText('课程表', padX, 48);
+
+    ctx.fillStyle = '#1d1d1f';
+    ctx.font = '700 44px sans-serif';
+    const titleText = data.dateLabel !== '' ? `${data.dateLabel} · ${data.weekdayLabel}` : data.weekdayLabel;
+    ctx.fillText(titleText, padX, 88);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#6e6e73';
+    ctx.font = '600 24px sans-serif';
+    ctx.fillText(`${data.weekLabel} · ${data.totalCount} 门`, width - padX, 102);
+
+    ctx.fillStyle = '#e8e8ed';
+    ctx.fillRect(padX, 160, width - padX * 2, 2);
+
+    let y = 188;
+    const cardW = width - padX * 2;
+    if (data.courses.length === 0) {
+      ctx.save();
+      roundRectPath(ctx, padX, y, cardW, 180, 20);
+      ctx.fillStyle = '#f5f5f7';
+      ctx.fill();
+      ctx.restore();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#6e6e73';
+      ctx.font = '600 28px sans-serif';
+      ctx.fillText('当天没有安排课程', width / 2, y + 74);
+      return;
+    }
+
+    const gap = 14;
+    const maxCardH = 148;
+    const available = height - y - 48;
+    const cardH = Math.min(maxCardH, Math.max(82, Math.floor((available - gap * (data.courses.length - 1)) / data.courses.length)));
+    let drawn = 0;
+    for (let i = 0; i < data.courses.length; i += 1) {
+      const item = data.courses[i];
+      if (y + cardH > height - 40) break;
+      drawn += 1;
+      ctx.save();
+      roundRectPath(ctx, padX, y, cardW, cardH, 20);
+      ctx.fillStyle = '#f5f5f7';
+      ctx.fill();
+      ctx.restore();
+
+      // 左侧课程色条
+      ctx.save();
+      roundRectPath(ctx, padX + 16, y + 16, 8, cardH - 32, 4);
+      ctx.fillStyle = item.solid || '#c41c23';
+      ctx.fill();
+      ctx.restore();
+
+      const tx = padX + 40;
+      const maxTextW = cardW - 60;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1d1d1f';
+      ctx.font = '700 28px sans-serif';
+      ctx.fillText(clip(item.name, 20), tx, y + 14, maxTextW);
+
+      const metaParts = [item.teacher, item.sectionLabel, item.timeLabel].filter((part) => part !== '');
+      ctx.fillStyle = '#6e6e73';
+      ctx.font = '600 21px sans-serif';
+      ctx.fillText(clip(metaParts.join(' · '), 34), tx, y + 52, maxTextW);
+
+      if (item.location !== '' && cardH >= 112) {
+        ctx.fillStyle = '#1d1d1f';
+        ctx.font = '400 21px sans-serif';
+        ctx.fillText(clip(item.location, 30), tx, y + 86, maxTextW);
+      }
+      y += cardH + gap;
+    }
+    if (drawn < data.courses.length) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#6e6e73';
+      ctx.font = '600 20px sans-serif';
+      ctx.fillText(`另有 ${data.courses.length - drawn} 段课程未在单页展开`, width / 2, height - 34);
+    }
+    return;
+  }
+
   const theme = themeOf(themeKey);
   ctx.clearRect(0, 0, width, height);
 

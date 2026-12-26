@@ -1,6 +1,6 @@
 <view class="tt2-page {{liteMode ? 'u2-lite' : ''}}">
   <!-- 头部：Share 动词双 40px 液态玻璃工具组（左侧周次步进胶囊 + 右侧设置与导入工具组） -->
-  <view wx:if="{{status === 'ready'}}" class="tt2-head">
+  <view wx:if="{{status === 'ready'}}" class="tt2-head" bindtouchstart="onSwipeStart" bindtouchend="onWeekSwipeEnd">
     <view class="tt2-kicker tt-meta">{{semesterText}}</view>
     <view class="tt2-week-control">
       <view class="tt2-week-nav lg-group" role="group" aria-label="周次切换">
@@ -102,7 +102,8 @@
       <view wx:if="{{view.total === 0}}" class="tt2-empty-week">
         <text class="tt2-state-copy">本周没有安排课程。可以左右翻周查看其他周次。</text>
       </view>
-      <view id="week-grid" class="tt2-week-shell">
+      <view id="week-grid" class="tt2-week-shell {{bgPath !== '' && bgOpacity > 0 ? 'has-bg' : ''}}">
+        <image wx:if="{{bgPath !== '' && bgOpacity > 0}}" class="tt2-week-bg" src="{{bgPath}}" mode="aspectFill" style="opacity:{{bgOpacityCss}}" aria-hidden="true" />
         <view class="grid-axis">
           <view class="tt2-axis-head">节次</view>
           <view class="tt2-axis-cell" wx:for="{{gridUi.axisRows}}" wx:key="label" style="height:{{item.heightPx}}px">{{item.label}}</view>
@@ -119,21 +120,23 @@
               <view class="grid-col {{item.today ? 'today' : ''}}" wx:for="{{gridUi.columns}}" wx:for-item="column" wx:key="weekday">
                 <view class="tt2-grid-line" wx:for="{{gridUi.axisRows}}" wx:for-item="row" wx:key="label" style="height:{{row.heightPx}}px"></view>
                 <view
-                  class="grid-block {{block.changed ? 'changed' : ''}} {{block.now ? 'now' : ''}}"
+                  class="grid-block {{block.changed ? 'changed' : ''}} {{block.now ? 'now' : ''}} {{block.count > 1 ? 'stacked' : ''}}"
                   wx:for="{{column.blocks}}"
                   wx:for-item="block"
                   wx:key="primaryId"
                   style="top:{{block.topPx}}px;height:{{block.heightPx}}px;left:{{block.laneLeftPercent}}%;width:{{block.laneWidthPercent}}%;--blk-tint:{{block.tint}};--blk-line:{{block.lineColor}};--blk-solid:{{block.solid}}"
                   hover-class="pressed"
                   data-id="{{block.primaryId}}"
+                  data-count="{{block.count}}"
                   bindtap="openSheet"
+                  bindlongpress="onBlockLongPress"
                   aria-role="button"
-                  aria-label="{{block.name}}，点按查看完整课程"
+                  aria-label="{{block.name}}，点按查看完整课程，长按快捷删除"
                 >
                   <text wx:if="{{block.changed}}" class="tt2-block-flag">{{block.flag}}</text>
                   <text class="tt2-block-name tt2-block-name-{{block.tier}}">{{block.name}}</text>
                   <text wx:if="{{block.meta !== ''}}" class="tt2-block-meta">{{block.meta}}</text>
-                  <text wx:if="{{block.count > 1}}" class="tt2-block-count">{{block.count}}</text>
+                  <text wx:if="{{block.count > 1}}" class="tt2-block-count">×{{block.count}}</text>
                 </view>
               </view>
             </view>
@@ -144,7 +147,7 @@
     </block>
 
     <block wx:else>
-      <view wx:if="{{dayView !== null}}" class="tt2-day-view">
+      <view wx:if="{{dayView !== null}}" class="tt2-day-view" bindtouchstart="onSwipeStart" bindtouchend="onDaySwipeEnd">
         <view class="tt2-days-scroll">
           <view class="tt2-days">
             <view
@@ -162,22 +165,43 @@
           </view>
         </view>
         <view class="tt2-day-head">
-          <text class="tt2-day-title">{{dayView.label}}</text>
-          <text class="tt2-kicker" wx:if="{{dayView.dateLabel !== ''}}">{{dayView.dateLabel}} 日</text>
-        </view>
-        <view wx:if="{{dayView.rows.length === 0}}" class="tt2-state-copy tt2-day-empty">{{dayView.emptyText}}</view>
-        <view wx:else class="tt2-day-list">
-          <view class="tt2-day-row" wx:for="{{dayView.rows}}" wx:key="key" data-id="{{item.courseId}}" hover-class="pressed" bindtap="openSheet">
-            <view class="tt2-day-time">
-              <text class="tt2-day-time-main">{{item.timeLabel !== '' ? item.timeLabel : item.sectionLabel}}</text>
-              <text class="tt2-day-time-sub" wx:if="{{item.timeLabel !== ''}}">{{item.sectionLabel}}</text>
-            </view>
-            <view class="tt2-day-track"></view>
-            <view class="tt2-grow">
-              <view class="tt2-day-name">{{item.name}}<text wx:if="{{item.changed}}" class="tt2-badge">本次调整</text></view>
-              <view class="tt2-day-meta">{{item.location}}</view>
-            </view>
+          <view class="tt2-day-head-left">
+            <text class="tt2-day-title">{{dayView.label}}</text>
+            <text class="tt2-kicker" wx:if="{{dayView.dateLabel !== ''}}">{{dayView.dateLabel}} 日</text>
           </view>
+          <view wx:if="{{dayView.canHideEnded}}" id="day-hide-ended" class="tt2-day-toggle {{dayView.hideEnded ? 'on' : ''}}" hover-class="pressed" bindtap="toggleHideEnded">
+            <view class="tt2-day-toggle-dot"></view>
+            <text>{{dayView.hideEnded ? '已收起 ' + dayView.hiddenEndedCount + ' 节' : '隐藏已下课'}}</text>
+          </view>
+        </view>
+        <view wx:if="{{dayView.allEndedHidden}}" class="tt2-day-all-done">
+          <view class="tt2-day-all-done-title">今天课程已全部上完</view>
+          <view class="tt2-day-all-done-sub">已收起 {{dayView.hiddenEndedCount}} 节已结束课程。</view>
+          <view class="tt2-text-link" hover-class="pressed" bindtap="toggleHideEnded">查看今日全部课程 ›</view>
+        </view>
+        <view wx:elif="{{dayView.rows.length === 0}}" class="tt2-state-copy tt2-day-empty">{{dayView.emptyText}}</view>
+        <view wx:else class="tt2-day-list">
+          <block wx:for="{{dayView.rows}}" wx:key="key">
+            <view wx:if="{{item.gapBeforeLabel !== ''}}" class="tt2-day-gap">{{item.gapBeforeLabel}}</view>
+            <view class="tt2-day-row {{item.status === 'ongoing' ? 'ongoing' : ''}}" style="min-height:{{item.minHeightPx}}px" data-id="{{item.courseId}}" hover-class="pressed" bindtap="openSheet">
+              <view class="tt2-day-time">
+                <text class="tt2-day-time-main">{{item.timeLabel !== '' ? item.timeLabel : item.sectionLabel}}</text>
+                <text class="tt2-day-time-sub" wx:if="{{item.timeLabel !== ''}}">{{item.sectionLabel}}</text>
+              </view>
+              <view class="tt2-day-track" style="background:{{item.solid || '#c41c23'}}"></view>
+              <view class="tt2-grow">
+                <view class="tt2-day-name">{{item.name}}<text wx:if="{{item.statusLabel !== ''}}" class="tt2-day-status">{{item.statusLabel}}</text><text wx:if="{{item.changed}}" class="tt2-badge">本次调整</text></view>
+                <view class="tt2-day-meta">{{item.location}}<text wx:if="{{item.teacher !== ''}}"> · {{item.teacher}}</text></view>
+              </view>
+            </view>
+          </block>
+        </view>
+        <view id="day-export-poster" class="tt2-day-poster-card" hover-class="pressed" bindtap="openDayPoster">
+          <view class="tt2-grow">
+            <view class="tt2-entry-title">导出今日课表图片</view>
+            <view class="tt2-entry-sub">前往海报页「今日课表」标签，含当天全部课程</view>
+          </view>
+          <text class="tt2-chev">›</text>
         </view>
         <view class="tt2-grid-hint">{{dayView.timeHint}}</view>
       </view>

@@ -1,0 +1,6 @@
+/*
+ * 岭南小栈 · 课表 v2 体验融合设计令牌（2026-12-24 待评审）
+ * 严格复用 liquid-glass-2026-12/_tokens.css 与 miniprogram/app.wxss，
+ * 守住 WCAG 2.1 AA（>= 4.5:1）、>= 12px 字号与 400 / 600 / 700 三档字重。
+ */
+@import url('../liquid-glass-2026-12/_tokens.css');

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 · 日视图纵向时间轴与隐藏已下课</title>
+  <link rel="stylesheet" href="./_mockup.css">
+</head>
+<body>
+  <div class="draft-bar">设计稿 02 · 课表日视图 · 真实时刻比例轴 + 隐藏已下课 + 直达海报导出 · 待评审</div>
+  <div class="screen">
+    <div class="wx-top">
+      <div class="wx-status"><span>10:08</span><span class="wx-status-icons">5G · 92%</span></div>
+      <div class="wx-nav-row">
+        <span class="wx-nav-left">课表 · 2026秋</span>
+        <div class="capsule"><span>•••</span><span class="capsule-sep"></span><span>◎</span></div>
+      </div>
+    </div>
+
+    <div class="page">
+      <div class="tv2-head-row">
+        <div class="tv2-pill-nav">
+          <span class="tv2-nav-step">‹</span>
+          <span class="tv2-nav-title num">12月24日 周四</span>
+          <span class="tv2-nav-step">›</span>
+        </div>
+        <div class="tv2-seg-2" style="width: 112px;">
+          <div class="tv2-seg-btn">周</div>
+          <div class="tv2-seg-btn on">日</div>
+        </div>
+      </div>
+
+      <div class="tv2-day-strip">
+        <span class="tv2-tag tv2-tag-brand num">今天 · 第 14 周 · 共 3 节</span>
+        <div class="tv2-toggle-pill">
+          <span class="tv2-toggle-dot"></span>
+          <span>隐藏已下课（已收起 1 节）</span>
+        </div>
+      </div>
+
+      <!-- 纵向时间轴：按用户自填作息真实时刻落位；未填作息自动降级为等高节次卡 -->
+      <div class="tv2-timeline">
+        <div class="tv2-tl-row">
+          <div class="tv2-tl-time num">
+            <span>10:00</span>
+            <span>11:30</span>
+          </div>
+          <div class="tv2-tl-card active" style="min-height: 92px;">
+            <div class="tv2-stripe" style="background: #146b5e;"></div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+              <div class="tv2-row-between">
+                <span class="t-nav">形势与政策</span>
+                <span class="tv2-tag tv2-tag-brand">正在上课</span>
+              </div>
+              <div class="t-foot" style="color: var(--lg-text-2);">第 3–4 节 · 10:00–11:30</div>
+              <div class="t-foot" style="color: var(--lg-text-2);">阶梯教室 102 · 王老师</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tv2-tl-gap">午休空档 · 11:30 – 14:30（3 小时）</div>
+
+        <div class="tv2-tl-row">
+          <div class="tv2-tl-time num">
+            <span>14:30</span>
+            <span>16:00</span>
+          </div>
+          <div class="tv2-tl-card" style="min-height: 92px;">
+            <div class="tv2-stripe" style="background: #264d80;"></div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+              <div class="tv2-row-between">
+                <span class="t-nav">数据库原理与实训</span>
+                <span class="tv2-tag tv2-tag-neutral num">第 5–6 节</span>
+              </div>
+              <div class="t-foot" style="color: var(--lg-text-2);">14:30–16:00 · 实训楼 A305 · 张老师</div>
+              <div class="t-foot" style="color: var(--lg-text-2);">本机随手记：带实验报告第 4 章</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tv2-card">
+        <div class="tv2-row-between">
+          <div style="flex: 1; min-width: 0;">
+            <div class="t-body" style="font-weight: 600;">导出今日课表图片</div>
+            <div class="t-foot" style="color: var(--lg-text-2);">前往海报页「今日课表」标签，含当日全部课程、固定浅色可读版式。</div>
+          </div>
+          <div class="tv2-btn-secondary">去海报页 ›</div>
+        </div>
+      </div>
+
+      <div class="t-foot" style="color: var(--lg-text-2); text-align: center;">左右滑动可翻看前一天 / 后一天 · 未填作息时自动按节次等高排列</div>
+    </div>
+  </div>
+</body>
+</html>

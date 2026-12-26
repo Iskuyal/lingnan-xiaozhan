@@ -9,7 +9,32 @@
  * - **不预置任何默认时刻**：空字符串是合法值（这一节没填），服务端不替学生编出时刻；
  * - **倒置与重叠一律拒绝**：同一时刻只能有一节在上课，错了要说清是哪两节，而不是笼统地「参数不合法」。
  */
-import { DEFAULT_TOTAL_WEEKS, MAX_SECTION, MAX_WEEK, SectionTime, TimetableSettingsFields } from './types';
+import { DEFAULT_TOTAL_WEEKS, MAX_SECTION, MAX_WEEK, SectionTime, SemesterRecord, TimetableSettingsFields } from './types';
+
+/** 最多允许保存的学期数量（防止异常灌水）。 */
+const MAX_SEMESTERS = 16;
+const SEMESTER_ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
+
+function sanitizeSemesters(raw: unknown): SemesterRecord[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const list: SemesterRecord[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.slice(0, MAX_SEMESTERS)) {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const id = clockText(rec.id);
+    if (!SEMESTER_ID_PATTERN.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    const name = clockText(rec.name).slice(0, MAX_SEMESTER_NAME);
+    const startDateRaw = clockText(rec.startDate);
+    const startDate = isValidStartDate(startDateRaw) ? startDateRaw : '';
+    const totalWeeks = typeof rec.totalWeeks === 'number' && Number.isInteger(rec.totalWeeks) && rec.totalWeeks >= 1
+      ? Math.min(rec.totalWeeks, MAX_WEEK)
+      : DEFAULT_TOTAL_WEEKS;
+    list.push({ id, name, startDate, totalWeeks });
+  }
+  return list.length > 0 ? list : null;
+}
 
 /** 学期设置所在的集合：一条记录一个用户，按调用上下文的 openid 读写。 */
 export const SETTINGS_COLLECTION = 'timetable_settings';
@@ -137,7 +162,18 @@ export function normalizeSettingsFields(input: unknown): NormalizedSettings {
     }
   }
 
-  return { ok: true, value: { semesterName, startDate, totalWeeks, sectionTimes } };
+  const base: TimetableSettingsFields = { semesterName, startDate, totalWeeks, sectionTimes };
+  const semesters = sanitizeSemesters(source.semesters);
+  if (semesters !== null) {
+    const rawCurrent = clockText(source.currentSemesterId);
+    const current = semesters.find((item) => item.id === rawCurrent) ?? semesters[0];
+    base.semesters = semesters;
+    base.currentSemesterId = current.id;
+    base.semesterName = current.name;
+    base.startDate = current.startDate;
+    base.totalWeeks = current.totalWeeks;
+  }
+  return { ok: true, value: base };
 }
 
 /**
@@ -157,10 +193,21 @@ export function readStoredSettings(input: unknown): TimetableSettingsFields {
   const totalWeeks = typeof source.totalWeeks === 'number' && Number.isInteger(source.totalWeeks) && source.totalWeeks >= 1
     ? Math.min(source.totalWeeks, MAX_WEEK)
     : DEFAULT_TOTAL_WEEKS;
-  return {
+  const base: TimetableSettingsFields = {
     semesterName: clockText(source.semesterName).slice(0, MAX_SEMESTER_NAME),
     startDate: isValidStartDate(startDate) ? startDate : '',
     totalWeeks,
     sectionTimes,
   };
+  const semesters = sanitizeSemesters(source.semesters);
+  if (semesters !== null) {
+    const rawCurrent = clockText(source.currentSemesterId);
+    const current = semesters.find((item) => item.id === rawCurrent) ?? semesters[0];
+    base.semesters = semesters;
+    base.currentSemesterId = current.id;
+    base.semesterName = current.name;
+    base.startDate = current.startDate;
+    base.totalWeeks = current.totalWeeks;
+  }
+  return base;
 }

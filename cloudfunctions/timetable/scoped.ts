@@ -17,12 +17,12 @@ interface State { courses: RecordCourse[]; batch: string | null; totalWeeks: num
 export interface ScopedContext {
   db: ScopedDatabase;
   collection: string;
-  headId(owner: string): string;
-  load(owner: string): Promise<State>;
+  headId(owner: string, semesterId?: string): string;
+  load(owner: string, semesterId?: string): Promise<State>;
 }
 interface Receipt {
   kind: 'scoped-change'; receiptOwner: string; receiptCreatedAt: string;
-  fingerprint: string; batch: string | null; originalDocId: string;
+  fingerprint: string; batch: string | null; semesterId?: string; originalDocId: string;
   before: Record<string, unknown>; after: Record<string, unknown>;
   createdDocId: string; created: Record<string, unknown> | null; reverted: boolean;
 }
@@ -80,8 +80,8 @@ function tokenOf(value: unknown): string {
 function digest(owner: string, token: string): string {
   return crypto.createHash('sha256').update(owner + '\n' + token).digest('hex');
 }
-async function checkBatch(tx: Transaction, context: ScopedContext, owner: string, expected: string | null) {
-  const head = await maybe(tx.collection(context.collection).doc(context.headId(owner)));
+async function checkBatch(tx: Transaction, context: ScopedContext, owner: string, expected: string | null, semesterId?: string) {
+  const head = await maybe(tx.collection(context.collection).doc(context.headId(owner, semesterId)));
   if ((head === null ? null : head.activeBatch) !== expected) throw new Error('课表已重新导入，请刷新后重新识别通知');
   return head;
 }
@@ -99,7 +99,7 @@ async function unchanged(tx: Transaction, context: ScopedContext, receipt: Recei
   }
 }
 
-export async function applyScopedChange(context: ScopedContext, owner: string, event: Record<string, unknown>) {
+export async function applyScopedChange(context: ScopedContext, owner: string, event: Record<string, unknown>, semesterId = '') {
   const weeks = scopedWeeks(event.weeks);
   const token = tokenOf(event.requestId);
   const id = typeof event.id === 'string' ? event.id : '';
@@ -116,7 +116,7 @@ export async function applyScopedChange(context: ScopedContext, owner: string, e
     && JSON.stringify(target.sectionRanges) === JSON.stringify(expected.sectionRanges)) throw new Error('时间和地点没有变化，无需应用');
   const fingerprint = JSON.stringify({ id, weeks, expected: business(expected), target: business(target) });
   const key = digest(owner, token);
-  const state = await context.load(owner);
+  const state = await context.load(owner, semesterId);
   const selected = state.courses.find((course) => course.id === id);
   if (selected === undefined || typeof selected._id !== 'string') throw new Error('未找到本人的课程，请刷新后核对');
   const now = new Date().toISOString();
@@ -127,11 +127,11 @@ export async function applyScopedChange(context: ScopedContext, owner: string, e
       const receipt = receiptOf(previous, owner);
       if (receipt.fingerprint !== fingerprint) throw new Error('操作编号对应另一份提案，请重新识别通知');
       if (receipt.reverted) throw new Error('这次调课已经撤销，请重新识别通知');
-      await checkBatch(tx, context, owner, receipt.batch);
+      await checkBatch(tx, context, owner, receipt.batch, receipt.semesterId ?? semesterId);
       await unchanged(tx, context, receipt);
       return { ok: true, id, operationId: token, repeated: true };
     }
-    const head = await checkBatch(tx, context, owner, state.batch);
+    const head = await checkBatch(tx, context, owner, state.batch, semesterId);
     const originalDoc = tx.collection(context.collection).doc(selected._id as string);
     const current = await maybe(originalDoc);
     if (current === null || current.owner !== owner || current.id !== id) throw new Error('课程已删除或不属于本人');
@@ -151,15 +151,15 @@ export async function applyScopedChange(context: ScopedContext, owner: string, e
     const createdDocId = kept.length > 0 ? 'notice-course-' + key : '';
     const created = kept.length > 0 ? { ...before, ...target, id: 'tc_' + key.slice(0, 24), createdAt: now, updatedAt: now } : null;
     // 与导入切换写同一标记文档，利用事务写冲突避免覆盖并发的新批次。
-    if (head !== null) await tx.collection(context.collection).doc(context.headId(owner)).set({ data: { ...clean(head), scopedRevision: token } });
+    if (head !== null) await tx.collection(context.collection).doc(context.headId(owner, semesterId)).set({ data: { ...clean(head), scopedRevision: token } });
     await originalDoc.set({ data: after });
     if (created !== null) await tx.collection(context.collection).doc(createdDocId).set({ data: created });
     const receipt: Receipt = { kind: 'scoped-change', receiptOwner: owner, receiptCreatedAt: now,
-      fingerprint, batch: state.batch, originalDocId: selected._id as string, before, after, createdDocId, created, reverted: false };
+      fingerprint, batch: state.batch, ...(semesterId !== '' ? { semesterId } : {}), originalDocId: selected._id as string, before, after, createdDocId, created, reverted: false };
     await receiptDoc.set({ data: { ...receipt } });
     return { ok: true, id, operationId: token, repeated: false };
   });
-  const latest = await maybe(context.db.collection(context.collection).doc(context.headId(owner)));
+  const latest = await maybe(context.db.collection(context.collection).doc(context.headId(owner, semesterId)));
   if ((latest?.activeBatch ?? null) !== state.batch) throw new Error('课表同时被重新导入，本次调整已被新课表覆盖；请刷新重新核对');
   return result;
 }
@@ -171,17 +171,18 @@ export async function undoScopedChange(context: ScopedContext, owner: string, ev
     const raw = await maybe(doc);
     if (raw === null) throw new Error('调课记录已过期或不属于本人，无法撤销');
     const receipt = receiptOf(raw, owner);
-    if (receipt.reverted) return { ok: true, operationId: token, repeated: true, batch: receipt.batch };
-    const head = await checkBatch(tx, context, owner, receipt.batch);
+    const targetSemesterId = receipt.semesterId ?? '';
+    if (receipt.reverted) return { ok: true, operationId: token, repeated: true, batch: receipt.batch, semesterId: targetSemesterId };
+    const head = await checkBatch(tx, context, owner, receipt.batch, targetSemesterId);
     await unchanged(tx, context, receipt);
-    if (head !== null) await tx.collection(context.collection).doc(context.headId(owner)).set({ data: { ...clean(head), scopedRevision: token } });
+    if (head !== null) await tx.collection(context.collection).doc(context.headId(owner, targetSemesterId)).set({ data: { ...clean(head), scopedRevision: token } });
     await tx.collection(context.collection).doc(receipt.originalDocId).set({ data: receipt.before });
     if (receipt.created !== null) await tx.collection(context.collection).doc(receipt.createdDocId).remove();
     await doc.set({ data: { ...receipt, reverted: true } });
-    return { ok: true, operationId: token, repeated: false, batch: receipt.batch };
+    return { ok: true, operationId: token, repeated: false, batch: receipt.batch, semesterId: targetSemesterId };
   });
   if (!result.repeated) {
-    const latest = await maybe(context.db.collection(context.collection).doc(context.headId(owner)));
+    const latest = await maybe(context.db.collection(context.collection).doc(context.headId(owner, result.semesterId)));
     if ((latest?.activeBatch ?? null) !== result.batch) throw new Error('课表同时被重新导入，请刷新核对；不会修改新导入的课程');
   }
   return { ok: result.ok, operationId: result.operationId, repeated: result.repeated };

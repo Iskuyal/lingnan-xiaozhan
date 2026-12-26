@@ -13,7 +13,8 @@
  */
 import { Course, SectionRange } from '../../services/timetable/types';
 import { GridLayout, WEEKDAY_SHORT, coursesForWeek, sectionLabelOf, weekdayLabel } from '../../services/timetable/view';
-import { TimetableSettings, sectionTimeAt } from '../../services/timetable/settings';
+import { courseColor } from '../../services/timetable/palette';
+import { TimetableSettings, minutesOfClock, sectionTimeAt } from '../../services/timetable/settings';
 import { weekDateFullLabels, weekDateLabels } from '../../services/timetable/semester';
 
 /** 设计稿 02/51 的尺寸：7 列 × 74px、节次轴 36px、每个大节（两小节）112px。 */
@@ -192,12 +193,16 @@ export function scrollLeftForWeekday(weekday: number, viewportPx = 300): number 
   return Math.min(raw, max);
 }
 
+export type AgendaStatus = 'ongoing' | 'upcoming' | 'ended' | 'unscheduled';
+
 export interface AgendaRow {
   key: string;
   courseId: string;
   name: string;
   /** 来自用户作息的「10:10 – 11:45」；未填时为空字符串，只显示节次。 */
   timeLabel: string;
+  startTime: string;
+  endTime: string;
   sectionLabel: string;
   /** 该段起始节，仅用于排序，不直接展示。 */
   start: number;
@@ -205,6 +210,10 @@ export interface AgendaRow {
   teacher: string;
   solid: string;
   changed: boolean;
+  status: AgendaStatus;
+  statusLabel: string;
+  gapBeforeLabel: string;
+  minHeightPx: number;
 }
 
 export interface DayView {
@@ -214,6 +223,11 @@ export interface DayView {
   dateLabel: string;
   today: boolean;
   rows: AgendaRow[];
+  totalCount: number;
+  hiddenEndedCount: number;
+  canHideEnded: boolean;
+  hideEnded: boolean;
+  allEndedHidden: boolean;
   emptyText: string;
   timeHint: string;
 }
@@ -232,12 +246,48 @@ function rangesOf(course: Course): SectionRange[] {
   return [];
 }
 
-/** 作息时刻：起止两节都填了才显示，否则空字符串（不编造钟点）。 */
-function timeLabelOf(settings: TimetableSettings, range: SectionRange): string {
+/** 作息时刻：起止两节都填了才返回起止字符串与分钟数，否则为空（不编造钟点）。 */
+function timeBoundsOf(settings: TimetableSettings, range: SectionRange): {
+  label: string;
+  startTime: string;
+  endTime: string;
+  startMin: number | null;
+  endMin: number | null;
+} {
   const from = sectionTimeAt(settings, range.start);
   const to = sectionTimeAt(settings, range.end);
-  if (from === null || to === null) return '';
-  return `${from.start} – ${to.end}`;
+  if (from === null || to === null) {
+    return { label: '', startTime: '', endTime: '', startMin: null, endMin: null };
+  }
+  return {
+    label: `${from.start} – ${to.end}`,
+    startTime: from.start,
+    endTime: to.end,
+    startMin: minutesOfClock(from.start),
+    endMin: minutesOfClock(to.end),
+  };
+}
+
+function formatGapDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours > 0 && mins > 0) return `${hours} 小时 ${mins} 分钟`;
+  if (hours > 0) return `${hours} 小时`;
+  return `${mins} 分钟`;
+}
+
+/** 根据触摸起止点判断水平翻页方向；纵向滚动或位移小于阈值返回 null。 */
+export function resolveSwipeDirection(
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+  threshold = 48,
+): 'prev' | 'next' | null {
+  const dx = endX - startX;
+  const dy = endY - startY;
+  if (Math.abs(dx) < threshold || Math.abs(dy) >= Math.abs(dx)) return null;
+  return dx < 0 ? 'next' : 'prev';
 }
 
 export function presentDayChips(courses: Course[], week: number, settings: TimetableSettings, todayWeekday: number): DayChip[] {
@@ -252,64 +302,134 @@ export function presentDayChips(courses: Course[], week: number, settings: Timet
   }));
 }
 
-/** 某一天的安排：时间取自用户作息，节次始终给出；空白天给出明确空态而不是空白。 */
+/** 某一天的安排：时间取自用户作息，节次始终给出；看今天且填了作息时支持隐藏已下课与状态高亮。 */
 export function presentDayView(
   courses: Course[],
   week: number,
   weekday: number,
   settings: TimetableSettings,
-  options: { highlightIds?: string[]; todayWeekday?: number } = {},
+  options: { highlightIds?: string[]; todayWeekday?: number; clockMinutes?: number; hideEnded?: boolean } = {},
 ): DayView {
   const highlight = new Set(options.highlightIds ?? []);
   const labels = weekDateLabels({ startDate: settings.startDate, totalWeeks: settings.totalWeeks }, week);
   const inWeek = coursesForWeek(courses, week);
-  const rows: AgendaRow[] = [];
+  const isToday = options.todayWeekday === weekday;
+  const clock = typeof options.clockMinutes === 'number' && Number.isFinite(options.clockMinutes)
+    ? options.clockMinutes
+    : null;
+
+  interface RawAgendaRow extends AgendaRow {
+    startMin: number | null;
+    endMin: number | null;
+  }
+
+  const rawRows: RawAgendaRow[] = [];
   for (const course of inWeek) {
     if (course.weekday !== weekday) continue;
+    const solid = courseColor(course.name, course.color).solid;
     const ranges = rangesOf(course);
     if (ranges.length === 0) {
-      rows.push({
+      rawRows.push({
         key: `${course.id}:0`,
         courseId: course.id,
         name: course.name,
         timeLabel: '',
+        startTime: '',
+        endTime: '',
         sectionLabel: sectionLabelOf(course),
         start: 0,
         location: course.location,
         teacher: course.teacher,
-        solid: '',
+        solid,
         changed: highlight.has(course.id),
+        status: 'unscheduled',
+        statusLabel: '',
+        gapBeforeLabel: '',
+        minHeightPx: 76,
+        startMin: null,
+        endMin: null,
       });
       continue;
     }
     for (const range of ranges) {
-      rows.push({
+      const bounds = timeBoundsOf(settings, range);
+      let status: AgendaStatus = 'unscheduled';
+      let statusLabel = '';
+      if (isToday && clock !== null && bounds.startMin !== null && bounds.endMin !== null) {
+        if (clock >= bounds.endMin) {
+          status = 'ended';
+        } else if (clock >= bounds.startMin) {
+          status = 'ongoing';
+          statusLabel = '正在上课';
+        } else {
+          status = 'upcoming';
+        }
+      }
+      const duration = bounds.startMin !== null && bounds.endMin !== null && bounds.endMin > bounds.startMin
+        ? bounds.endMin - bounds.startMin
+        : 0;
+      const minHeightPx = duration > 0 ? Math.max(76, Math.min(156, Math.round(duration * 0.95))) : 76;
+      rawRows.push({
         key: `${course.id}:${range.start}`,
         courseId: course.id,
         name: course.name,
-        timeLabel: timeLabelOf(settings, range),
+        timeLabel: bounds.label,
+        startTime: bounds.startTime,
+        endTime: bounds.endTime,
         sectionLabel: range.start === range.end ? `第 ${range.start} 节` : `第 ${range.start}-${range.end} 节`,
         start: range.start,
         location: course.location,
         teacher: course.teacher,
-        solid: '',
+        solid,
         changed: highlight.has(course.id),
+        status,
+        statusLabel,
+        gapBeforeLabel: '',
+        minHeightPx,
+        startMin: bounds.startMin,
+        endMin: bounds.endMin,
       });
     }
   }
-  rows.sort((a, b) => a.start - b.start || a.name.localeCompare(b.name, 'zh-Hans-CN'));
+  rawRows.sort((a, b) => a.start - b.start || a.name.localeCompare(b.name, 'zh-Hans-CN'));
+
+  const totalCount = rawRows.length;
+  const canHideEnded = isToday && clock !== null && rawRows.some((row) => row.endMin !== null);
+  const hideEnded = canHideEnded && options.hideEnded === true;
+  const visible = hideEnded ? rawRows.filter((row) => row.status !== 'ended') : rawRows;
+  const hiddenEndedCount = totalCount - visible.length;
+
+  // 为相邻课间 >= 45 分钟的条目计算空档提示（例如午休或下午空档）
+  const rows: AgendaRow[] = visible.map((row, index) => {
+    let gapBeforeLabel = '';
+    if (index > 0) {
+      const prev = visible[index - 1];
+      if (prev.endMin !== null && row.startMin !== null && row.startMin - prev.endMin >= 45) {
+        const prefix = prev.endMin <= 13 * 60 && row.startMin >= 13 * 60 ? '午休空档' : '课间空档';
+        gapBeforeLabel = `${prefix} · ${prev.endTime} – ${row.startTime}（${formatGapDuration(row.startMin - prev.endMin)}）`;
+      }
+    }
+    const { startMin: _s, endMin: _e, ...clean } = row;
+    return { ...clean, gapBeforeLabel };
+  });
+
   const label = weekdayLabel(weekday);
   return {
     weekday,
     label: label === '' ? '未选择日期' : label,
     shortLabel: weekday >= 1 && weekday <= 7 ? `周${WEEKDAY_SHORT[weekday - 1]}` : '',
     dateLabel: labels[weekday - 1] ?? '',
-    today: options.todayWeekday === weekday,
+    today: isToday,
     rows,
+    totalCount,
+    hiddenEndedCount,
+    canHideEnded,
+    hideEnded,
+    allEndedHidden: totalCount > 0 && rows.length === 0 && hiddenEndedCount > 0,
     emptyText: inWeek.length === 0 ? '本周没有安排课程' : '这一天没有安排课程',
-    timeHint: rows.some((row) => row.timeLabel !== '')
-      ? '具体时刻来自你填写的作息。'
-      : '还没填这些节次的作息，只显示节次。',
+    timeHint: rawRows.some((row) => row.timeLabel !== '')
+      ? '具体时刻来自你填写的作息；左右滑动可切换前一天 / 后一天。'
+      : '还没填这些节次的作息，只显示节次；左右滑动可切换日期。',
   };
 }
 

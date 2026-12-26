@@ -11,7 +11,15 @@
    - `05_运行与提交说明.md`、`06_评审意见落实说明.md` 与 `07_文件校验.json`（`submitted: false`）双层 CRC 与逐文件 SHA-256 全部核验通过。
 3. **未代办与保留边界**：本轮仅在本地生成交付包，未推送远端、未登录官网、未代交学校或取得提交回执；微信开发者工具模拟器视频/截图边界、部门 14 题人工签字、双端真机与 3–5 名学生体验版试用表均如实标注，未伪造任何数据。
 
-## 2026年12月24日 国赛全量规划与数据自主增强落地（纯客户端分支 `feat/plancraft-national-upgrade`，本地待推送）
+## 2026年12月25日 课表 v2 体验融合分支（`feat/timetable-v2-fusion`）完成设计定稿、实现与双轴审查修复
+
+基于 `origin/main` 新开分支 `feat/timetable-v2-fusion`，完成 [课表 v2 体验融合 01–05 屏设计定稿](design/timetable-v2-fusion-2026-12/README.md) 与全链路实现（严守不出现参考项目名称/标识、不照搬代码、不编造作息时刻、零付费 AI 调用）：
+
+- **客户端体验升级**：课表日视图升级为含课程色条、正在上课高亮、午休/课间空档、分钟级「隐藏已下课」与左右滑动翻页的时间轴；周课表接入纯本机背景图（网格底层透出、0–100% 浓度、写失败回滚且换图删旧图）、堆叠卡角标留白与长按快捷删课；现有海报页 `pages/poster` 统一收口新增「今日课表」固定浅色竖版导出（支持多段课程展开与条件隐藏日语分班课）；课程管理页新增纯前端零依赖 OpenXML `.xlsx` 导出分享（不引入 SheetJS、零主包体积膨胀，直连云函数解析器通过无损回环单测）。
+- **多学期与双轴审查修复**：`cloudfunctions/timetable` 与客户端设置/管理页向后兼容扩展多学期列表、批次头按学期隔离与级联删除；经 Standards + Spec 双轴审查并修复跨学期暂存批次清理串删、默认学期查询泄漏、`.week-grid` 遮挡背景图、删剩单学期保存回滚、空学期缺少切换器、`loadSettings` 失败误覆写及深色模式令牌与 AA 对比度问题，已补入端到端回归单测。
+- **验证边界**：本地 `npm run typecheck`、`npm run build`、`npm test`、`npm run check:national:static`、`npm run check:defense-g0`、`npm run docs:check` 与 `git diff --check` 全部通过；`cloudfunctions/timetable` 云函数尚未部署至云端环境，微信真机交互与双端实拍待后续验收。
+
+## 2026年12月24日 国赛全量规划与数据自主增强落地（纯客户端分支 `feat/plancraft-national-upgrade`，已并入主线待推送）
 
 基于已合入 `main` 的 `785074f` 切出分支 `feat/plancraft-national-upgrade`，先完成 [四屏设计图](design/plancraft-national-2026-12/README.md) 的 320px 与 390px 双宽渲染校验（4/4 零横向溢出），随后全量交付 8 项纯客户端高价值能力（**`cloudfunctions/**` 零变更、0 付费 AI 云调用、尚未推送远端**）：
 

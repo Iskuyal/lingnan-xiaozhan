@@ -14,7 +14,30 @@
  * 测试注入：`onLoad({ today: 'YYYY-MM-DD' })` 可以固定「今天」，预览文案因此不随真实日期漂移；
  * 真机不传这个参数，用本地日期。
  */
-import { SECTION_COUNT, SectionTime, SettingsFailure, TimetableSettings, emptySettings, failureOf, loadSettings, minutesOfClock, saveSettings, validateSettings } from '../../../services/timetable/settings';
+import {
+  SECTION_COUNT,
+  SectionTime,
+  SemesterRecord,
+  SettingsFailure,
+  TimetableSettings,
+  addSemesterToSettings,
+  emptySettings,
+  failureOf,
+  loadSettings,
+  minutesOfClock,
+  removeSemesterFromSettings,
+  resolveSemesterList,
+  saveSettings,
+  switchSemesterInSettings,
+  validateSettings,
+} from '../../../services/timetable/settings';
+import { deleteSemesterCourses } from '../../../services/timetable/index';
+import {
+  clearTimetableBackground,
+  loadTimetableBackground,
+  replaceTimetableBackground,
+  setTimetableBackgroundOpacity,
+} from '../../../services/timetable/background';
 import { DEFAULT_TOTAL_WEEKS, isMonday, normalizeTotalWeeks, weekIndexOf, weekdayOf } from '../../../services/timetable/semester';
 
 type Status = 'loading' | 'ready';
@@ -56,7 +79,11 @@ interface SectionGroup {
 }
 
 interface GroupToggleEvent {
-  currentTarget: { dataset: { index?: string | number } };
+  currentTarget: { dataset: { index?: string | number; id?: string; source?: string } };
+}
+
+interface SliderEvent {
+  detail: { value: number };
 }
 
 /** 分组的依据是学校的作息节律（上午 / 下午 / 晚上），与设计图 16 一致。 */
@@ -158,12 +185,20 @@ Page({
     openGroupIndexes: [0],
     groups: buildGroups(BLANK.sectionTimes, [0]),
     preview: '',
+    semesters: [] as SemesterRecord[],
+    currentSemesterId: '',
+    bgPath: '',
+    bgOpacity: 30,
   },
   /** 预览与「第几周」用的今天；测试可经 onLoad 注入，真机取本地日期。 */
   today: '',
+  /** 只要云端曾存过 semesters 数组或本页新增/删除过学期，保存时始终显式提交 semesters 防旧数组残留。 */
+  hasMultiSemesterRecord: false,
   onLoad(query: Query) {
     const injected = query !== null && query !== undefined && typeof query.today === 'string' ? query.today : '';
     this.today = DATE_PATTERN.test(injected) ? injected : localToday();
+    const bg = loadTimetableBackground();
+    this.setData({ bgPath: bg.path, bgOpacity: bg.opacity });
     return this.reload();
   },
   /** 读设置；`loadSettings` 不会 reject（读失败会降级为空设置并把原因放在 loadError 上）。 */
@@ -179,6 +214,10 @@ Page({
   applySettings(settings: TimetableSettings) {
     const sectionTimes = settings.sectionTimes.map((time) => ({ start: time.start, end: time.end }));
     const openGroupIndexes = openGroupsFor(sectionTimes);
+    if (Array.isArray(settings.semesters) && settings.semesters.length > 0) {
+      this.hasMultiSemesterRecord = true;
+    }
+    const { semesters, currentId } = resolveSemesterList(settings);
     this.setData({
       semesterName: settings.semesterName,
       startDate: settings.startDate,
@@ -189,6 +228,8 @@ Page({
       groups: buildGroups(sectionTimes, openGroupIndexes),
       startDateHint: mondayHint(settings.startDate),
       preview: previewText(settings.startDate, settings.totalWeeks, this.today),
+      semesters,
+      currentSemesterId: currentId,
     });
   },
   /** 总周数输入框里的文本 → 周数；空或写坏都按 `normalizeTotalWeeks` 的默认跨度处理。 */
@@ -260,13 +301,159 @@ Page({
       },
     });
   },
+  syncedSemesters(): SemesterRecord[] {
+    const name = this.data.semesterName.trim();
+    const startDate = this.data.startDate;
+    const totalWeeks = this.totalWeeksValue();
+    return this.data.semesters.map((item) => (
+      item.id === this.data.currentSemesterId
+        ? { ...item, name: name || item.name, startDate, totalWeeks }
+        : { ...item }
+    ));
+  },
   collect(): TimetableSettings {
-    return {
-      semesterName: this.data.semesterName.trim(),
-      startDate: this.data.startDate,
-      totalWeeks: this.totalWeeksValue(),
-      sectionTimes: this.data.sectionTimes.map((time) => ({ start: time.start, end: time.end })),
+    const name = this.data.semesterName.trim();
+    const startDate = this.data.startDate;
+    const totalWeeks = this.totalWeeksValue();
+    const sectionTimes = this.data.sectionTimes.map((time) => ({ start: time.start, end: time.end }));
+    const base: TimetableSettings = {
+      semesterName: name,
+      startDate,
+      totalWeeks,
+      sectionTimes,
     };
+    if (this.hasMultiSemesterRecord || this.data.semesters.length > 1) {
+      base.semesters = this.syncedSemesters();
+      base.currentSemesterId = this.data.currentSemesterId;
+    }
+    return base;
+  },
+  async onSwitchSemester(event: GroupToggleEvent) {
+    const targetId = event.currentTarget.dataset.id;
+    if (!targetId || targetId === this.data.currentSemesterId || this.data.saving) return;
+    const synced = this.syncedSemesters();
+    const next = switchSemesterInSettings({
+      ...this.collect(),
+      semesters: synced,
+      currentSemesterId: this.data.currentSemesterId,
+    }, targetId);
+    const problem = validateSettings(next);
+    if (problem !== '') {
+      this.setData({ saveError: `填写有误：${problem}` });
+      wx.showToast({ title: '请先修正作息或学期填写错误', icon: 'none' });
+      return;
+    }
+    this.setData({ saving: true, saveError: '' });
+    try {
+      const saved = await saveSettings(next);
+      this.hasMultiSemesterRecord = true;
+      this.applySettings(saved);
+      this.setData({ saving: false });
+      wx.showToast({ title: `已切换至 ${saved.semesterName || '所选学期'}`, icon: 'success' });
+    } catch (error) {
+      const failure = failureOf(error);
+      this.setData({ saving: false, saveError: failureText(failure) });
+    }
+  },
+  async onAddSemester() {
+    if (this.data.saving) return;
+    if (this.data.semesters.length >= 16) {
+      wx.showToast({ title: '最多保存 16 个学期', icon: 'none' });
+      return;
+    }
+    const synced = this.syncedSemesters();
+    const next = addSemesterToSettings({
+      ...this.collect(),
+      semesters: synced,
+      currentSemesterId: this.data.currentSemesterId,
+    }, {
+      name: `新学期 ${synced.length + 1}`,
+      startDate: '',
+      totalWeeks: DEFAULT_TOTAL_WEEKS,
+    });
+    const problem = validateSettings(next);
+    if (problem !== '') {
+      this.setData({ saveError: `填写有误：${problem}` });
+      wx.showToast({ title: '请先修正作息填写错误再新建学期', icon: 'none' });
+      return;
+    }
+    this.setData({ saving: true, saveError: '' });
+    try {
+      const saved = await saveSettings(next);
+      this.hasMultiSemesterRecord = true;
+      this.applySettings(saved);
+      this.setData({ saving: false });
+      wx.showToast({ title: '已新建并切换到新学期', icon: 'success' });
+    } catch (error) {
+      const failure = failureOf(error);
+      this.setData({ saving: false, saveError: failureText(failure) });
+    }
+  },
+  onDeleteSemester(event: GroupToggleEvent) {
+    const targetId = event.currentTarget.dataset.id;
+    if (!targetId || this.data.semesters.length <= 1 || this.data.saving) return;
+    const synced = this.syncedSemesters();
+    const next = removeSemesterFromSettings({
+      ...this.collect(),
+      semesters: synced,
+      currentSemesterId: this.data.currentSemesterId,
+    }, targetId);
+    const problem = validateSettings(next);
+    if (problem !== '') {
+      this.setData({ saveError: `填写有误：${problem}` });
+      wx.showToast({ title: '当前表单存在填写错误，请先修正后再删除学期', icon: 'none' });
+      return;
+    }
+    const target = synced.find((item: SemesterRecord) => item.id === targetId);
+    wx.showModal({
+      title: '删除这个学期？',
+      content: `将删除「${target?.name || '该学期'}」及其名下全部课程，无法撤销。`,
+      confirmText: '删除',
+      confirmColor: '#c41c23',
+      success: async (res) => {
+        if (!res.confirm) return;
+        this.setData({ saving: true, saveError: '' });
+        try {
+          await deleteSemesterCourses(targetId);
+          const saved = await saveSettings(next);
+          this.hasMultiSemesterRecord = true;
+          this.applySettings(saved);
+          this.setData({ saving: false });
+          wx.showToast({ title: '学期及名下课程已删除', icon: 'success' });
+        } catch (error) {
+          const failure = failureOf(error);
+          this.setData({ saving: false, saveError: failureText(failure) });
+        }
+      },
+    });
+  },
+  onPickBackground(event: GroupToggleEvent) {
+    const sourceType: Array<'album' | 'camera'> = event.currentTarget.dataset.source === 'camera' ? ['camera'] : ['album'];
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sourceType,
+      success: (res) => {
+        const tempPath = res.tempFiles?.[0]?.tempFilePath ?? '';
+        if (tempPath === '') return;
+        try {
+          const saved = replaceTimetableBackground(tempPath);
+          this.setData({ bgPath: saved.path, bgOpacity: saved.opacity });
+          wx.showToast({ title: '课表背景图已更新（仅存本机）', icon: 'success' });
+        } catch {
+          wx.showToast({ title: '保存背景图失败，请重试', icon: 'none' });
+        }
+      },
+    });
+  },
+  onBgOpacityChange(event: SliderEvent) {
+    const saved = setTimetableBackgroundOpacity(Number(event.detail.value));
+    this.setData({ bgOpacity: saved.opacity });
+  },
+  onClearBackground() {
+    const cleared = clearTimetableBackground();
+    this.setData({ bgPath: cleared.path, bgOpacity: cleared.opacity });
+    wx.showToast({ title: '已移除背景图并清理本机文件', icon: 'none' });
   },
   async save() {
     if (this.data.saving === true) return;

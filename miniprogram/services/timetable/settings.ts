@@ -33,6 +33,15 @@ export interface SectionTime {
   end: string;
 }
 
+export interface SemesterRecord {
+  id: string;
+  name: string;
+  startDate: string;
+  totalWeeks: number;
+}
+
+export const DEFAULT_SEMESTER_ID = 'sem_default';
+
 export interface TimetableSettings {
   /** 如「2026-2027学年第一学期」；空字符串表示未命名。 */
   semesterName: string;
@@ -42,6 +51,10 @@ export interface TimetableSettings {
   totalWeeks: number;
   /** 固定 12 条，顺序即第 1..12 节。 */
   sectionTimes: SectionTime[];
+  /** 多学期列表（可选；缺省时回退顶层单学期字段）。 */
+  semesters?: SemesterRecord[];
+  /** 当前选中学期 ID（可选）。 */
+  currentSemesterId?: string;
 }
 
 /**
@@ -234,11 +247,112 @@ export function normalizeSettings(input: unknown): TimetableSettings {
     });
   }
   const startDate = typeof source.startDate === 'string' ? source.startDate.trim() : '';
-  return {
+  const base: TimetableSettings = {
     semesterName: typeof source.semesterName === 'string' ? source.semesterName.trim().slice(0, MAX_SEMESTER_NAME) : '',
     startDate: isValidStartDate(startDate) ? startDate : '',
     totalWeeks: normalizeTotalWeeks(source.totalWeeks),
     sectionTimes,
+  };
+  if (Array.isArray(source.semesters) && source.semesters.length > 0) {
+    const list: SemesterRecord[] = [];
+    const seen = new Set<string>();
+    for (const rawItem of source.semesters.slice(0, 16)) {
+      if (rawItem === null || typeof rawItem !== 'object') continue;
+      const rec = rawItem as Record<string, unknown>;
+      const id = typeof rec.id === 'string' ? rec.id.trim() : '';
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || seen.has(id)) continue;
+      seen.add(id);
+      const sd = typeof rec.startDate === 'string' ? rec.startDate.trim() : '';
+      list.push({
+        id,
+        name: typeof rec.name === 'string' ? rec.name.trim().slice(0, MAX_SEMESTER_NAME) : '',
+        startDate: isValidStartDate(sd) ? sd : '',
+        totalWeeks: normalizeTotalWeeks(rec.totalWeeks),
+      });
+    }
+    if (list.length > 0) {
+      const rawCurrent = typeof source.currentSemesterId === 'string' ? source.currentSemesterId.trim() : '';
+      const current = list.find((item) => item.id === rawCurrent) ?? list[0];
+      base.semesters = list;
+      base.currentSemesterId = current.id;
+      base.semesterName = current.name;
+      base.startDate = current.startDate;
+      base.totalWeeks = current.totalWeeks;
+    }
+  }
+  return base;
+}
+
+/** 从设置中解析出非空学期列表与当前学期 ID（旧单学期数据自动归入 sem_default）。 */
+export function resolveSemesterList(settings: TimetableSettings): { semesters: SemesterRecord[]; currentId: string } {
+  if (Array.isArray(settings.semesters) && settings.semesters.length > 0) {
+    const current = settings.semesters.find((item) => item.id === settings.currentSemesterId) ?? settings.semesters[0];
+    return { semesters: settings.semesters.map((item) => ({ ...item })), currentId: current.id };
+  }
+  const fallback: SemesterRecord = {
+    id: DEFAULT_SEMESTER_ID,
+    name: settings.semesterName || '默认学期',
+    startDate: settings.startDate,
+    totalWeeks: settings.totalWeeks,
+  };
+  return { semesters: [fallback], currentId: fallback.id };
+}
+
+/** 切换当前学期并返回同步顶层字段后的新设置对象。 */
+export function switchSemesterInSettings(settings: TimetableSettings, targetId: string): TimetableSettings {
+  const { semesters } = resolveSemesterList(settings);
+  const target = semesters.find((item) => item.id === targetId);
+  if (!target) return settings;
+  return {
+    ...settings,
+    semesters,
+    currentSemesterId: target.id,
+    semesterName: target.name,
+    startDate: target.startDate,
+    totalWeeks: target.totalWeeks,
+  };
+}
+
+/** 新增一个学期并切换为当前学期。 */
+export function addSemesterToSettings(
+  settings: TimetableSettings,
+  input: { id?: string; name: string; startDate: string; totalWeeks: number },
+): TimetableSettings {
+  const { semesters } = resolveSemesterList(settings);
+  const id = input.id && /^[A-Za-z0-9_-]{1,40}$/.test(input.id)
+    ? input.id
+    : `sem_${Date.now().toString(36)}`;
+  const record: SemesterRecord = {
+    id,
+    name: input.name.trim().slice(0, MAX_SEMESTER_NAME) || `学期 ${semesters.length + 1}`,
+    startDate: isValidStartDate(input.startDate) ? input.startDate : '',
+    totalWeeks: normalizeTotalWeeks(input.totalWeeks),
+  };
+  const nextList = [...semesters.filter((item) => item.id !== id), record];
+  return {
+    ...settings,
+    semesters: nextList,
+    currentSemesterId: record.id,
+    semesterName: record.name,
+    startDate: record.startDate,
+    totalWeeks: record.totalWeeks,
+  };
+}
+
+/** 从学期列表中移除指定学期；至少保留 1 个学期（不允许删空）。 */
+export function removeSemesterFromSettings(settings: TimetableSettings, targetId: string): TimetableSettings {
+  const { semesters, currentId } = resolveSemesterList(settings);
+  if (semesters.length <= 1) return settings;
+  const remaining = semesters.filter((item) => item.id !== targetId);
+  if (remaining.length === 0) return settings;
+  const nextCurrent = remaining.find((item) => item.id === currentId) ?? remaining[0];
+  return {
+    ...settings,
+    semesters: remaining,
+    currentSemesterId: nextCurrent.id,
+    semesterName: nextCurrent.name,
+    startDate: nextCurrent.startDate,
+    totalWeeks: nextCurrent.totalWeeks,
   };
 }
 
