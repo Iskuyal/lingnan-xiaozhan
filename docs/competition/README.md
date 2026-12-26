@@ -1,8 +1,10 @@
 # 赛事要求与核实清单
 
-2026年11月17日图文重做版（三份PDF为4、6、8页）：[最新材料与提交包](submission-latest/README.md)按负责人提供的图证截图排为01至08八项：三份用途不同的PDF、视频、源码ZIP、运行与提交说明、评审意见落实说明和文件校验JSON。根目录不附DOCX或额外附件。视频沿用负责人确认的原文件，不再审查内容；历史技术证据保留，未代为提交赛事。
+**2026年12月26日国赛正式提交包已就绪（本地未代交）**：基于固定提交 `326415db`（32 原生页、4 云函数、1873/1873 单测通过）与官网实时复核要求，已由 `scripts/build-national-2026-package.py` 生成 01–08 八项国赛交付包 `submission-output/national-20261225/第九届传智杯-AI小程序赛道-岭南小栈.zip`（25,698,289 字节 / 约 24.51 MB，SHA-256：`d5f1be07d0c22fac27840d406148118f527c6f4101fed7ac677b025ec1c9674c`；视频已重录为 32 页十章连续 30fps 实操录屏，无 PPT 动画）。官网 12-03 与 12-14 最新通知确认：**国赛作品提交最终截止 2026-12-27 15:00**（逾期无补交），本赛道入选国赛专项奖金（统一评奖前三名各 1000 元），详见 [赛事信息核实](verification.md) 与 [提交清单](submission.md)。
 
-**国赛 2026-12 筹备入口**（不覆盖上方 11-17 归档包）：[国赛筹备工作台与收口指南](national-2026-12-prep/README.md)、[本校学生体验版试用模板](national-2026-12-prep/student-pilot-template.md)、[新版 3 分 30 秒真机演示分镜脚本](national-2026-12-prep/demo-video-storyboard.md)。
+2026年11月17日省赛归档版（三份PDF为4、6、8页，保留不覆盖）：[历史省赛材料与提交包](submission-latest/README.md)按负责人提供的图证截图排为01至08八项。
+
+**国赛 2026-12 筹备入口**（不覆盖上方归档包）：[国赛筹备工作台与收口指南](national-2026-12-prep/README.md)、[本校学生体验版试用模板](national-2026-12-prep/student-pilot-template.md)、[新版 3 分 30 秒真机演示分镜脚本](national-2026-12-prep/demo-video-storyboard.md)。
 
 ## 参赛约束
 
